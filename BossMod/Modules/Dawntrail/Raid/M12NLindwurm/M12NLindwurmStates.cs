@@ -1,0 +1,28 @@
+﻿namespace BossMod.Dawntrail.Raid.M12NLindwurm;
+
+sealed class M12NLindwurmStates : StateMachineBuilder
+{
+    public M12NLindwurmStates(BossModule module) : base(module)
+    {
+        TrivialPhase()
+            .ActivateOnEnter<ArenaChanges>()
+            .ActivateOnEnter<TheFixer>()
+            .ActivateOnEnter<SerpentineScourge>()
+            .ActivateOnEnter<RavenousReach>()
+            .ActivateOnEnter<Burst>()
+            .ActivateOnEnter<VisceralBurst>()
+            .ActivateOnEnter<Splattershed>()
+            .ActivateOnEnter<BringDownTheHouse>()
+            .ActivateOnEnter<FloorBreak>()
+            .ActivateOnEnter<SplitScourge>()
+            .ActivateOnEnter<VenomousScourge>()
+            .ActivateOnEnter<GrandEntrance>()
+            .ActivateOnEnter<BurstingGrotesquerie>()
+            .ActivateOnEnter<MindlessFlesh>()
+            .ActivateOnEnter<MindlessFleshBig>()
+            .ActivateOnEnter<FleshTele>()
+            .ActivateOnEnter<CruelCoil>()
+            .ActivateOnEnter<SharedGrotesquerie>()
+            .ActivateOnEnter<DirectedGrotesquerie>();
+    }
+}
