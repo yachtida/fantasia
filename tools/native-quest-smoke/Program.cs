@@ -82,4 +82,12 @@ var wrapped=NativeFinderLayout.Wrap([new(longLine,true),new("最後の警告")],
 C(wrapped.Count>NativeFinderLayout.DetailRows);C(string.Concat(wrapped.Take(wrapped.Count-1).Select(x=>x.Text))==longLine);
 C(wrapped.Take(wrapped.Count-1).All(x=>x.Important));C(wrapped.Last().Text=="最後の警告");
 C(NativeFinderLayout.PageCount(25)==3);C(NativeFinderLayout.ClampPage(4,25)==2);
-Console.WriteLine($"PASS {n}/{n} native quest pagination, memo lifecycle and complete text paging checks");
+var wind=new NativeNavItem(NativeNavKind.FieldCurrent,2818048,397,null,false,"クルザス西部高地：風脈 1","フィールド風脈","交感は手動","X:12.1 Y:32.5",[new(NativeNavAction.Move,"移動")]);
+C(NativeQuestModel.WindMatches("西部高地","クルザス西部高地",wind));
+C(NativeQuestModel.WindMatches("32.5","クルザス西部高地",wind));
+C(NativeQuestModel.WindMatches(" ","クルザス西部高地",wind));
+C(!NativeQuestModel.WindMatches("ドラヴァニア","クルザス西部高地",wind));
+var windAreas=new[]{(Territory:397u,Expansion:1u),(Territory:1190u,Expansion:5u),(Territory:614u,Expansion:2u),(Territory:398u,Expansion:1u)};
+C(NativeQuestModel.OrderWindAreas(windAreas,614,x=>x.Territory,x=>x.Expansion).Select(x=>x.Territory).SequenceEqual(new uint[]{614,397,398,1190}));
+C(NativeQuestModel.OrderWindAreas(windAreas,0,x=>x.Territory,x=>x.Expansion).Select(x=>x.Territory).SequenceEqual(new uint[]{397,398,614,1190}));
+Console.WriteLine($"PASS {n}/{n} native quest pagination, memo lifecycle and wind-current search checks");

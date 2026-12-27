@@ -83,7 +83,8 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     private TextButtonNode? _prev,_next,_stop,_refreshDuties;
     private TextInputNode? _search;
     private NativeNavTab _tab=NativeNavTab.Quests;
-    private string _filter="";
+    private string _filter="",_windFilter="";
+    private uint _windTerritory;
     private int _page,_selectedIndex,_pendingFocus;
     private long _refresh,_lastPageChange;
     private readonly NativeBumperCapture _bumpers=bumpers;
@@ -110,8 +111,9 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
         AddBar(0,29,ContentSize.X,1,new(.66f,.54f,.32f,.6f));
         _status=AddText(0,35,ContentSize.X-110,22,12,Muted);
         _search=new TextInputNode{Position=ContentStartPosition+new Vector2(0,34),Size=new(280,26),MaxCharacters=100,ShowLimitText=false,PlaceholderString="ID名で検索",AutoSelectAll=false,NavIndex=8,
-            OnInputReceived=text=>{_filter=text.ToString();_cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;}};
+            OnInputReceived=text=>{if(_tab==NativeNavTab.Currents)_windFilter=text.ToString();else _filter=text.ToString();_cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;}};
         _search.AttachNode(this);
+        _search.SetValueSilent(_tab==NativeNavTab.Currents?_windFilter:_filter);
         _refreshDuties=AddButton(286,34,100,"更新",()=>Safe(guide.NativeRefreshDuties),6);
         _stop=AddButton(ContentSize.X-104,34,104,"移動中止",()=>Safe(guide.NativeStop),7);
         _header=AddText(0,62,ListWidth,22,13,Gold);
@@ -156,7 +158,9 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     private void ChangeTab(NativeNavTab tab)
     {
         if(!enabled()||tab==_tab)return;
-        _search?.ClearFocus();_pendingFocus=0;_tab=tab;_cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;
+        _search?.ClearFocus();_pendingFocus=0;_tab=tab;
+        _search?.SetValueSilent(tab==NativeNavTab.Currents?_windFilter:_filter);
+        _cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;
         if(tab==NativeNavTab.Duties)Safe(guide.NativeRefreshDuties);
         Refresh();
     }
@@ -245,7 +249,9 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     private void Refresh()
     {
         _refresh=Environment.TickCount64+750;
-        var data=guide.NativePage(_tab,_filter);
+        if(_tab==NativeNavTab.Currents&&_windTerritory!=Service.ClientState.TerritoryType)
+        {_windTerritory=Service.ClientState.TerritoryType;_cards.Clear();_selected=null;_page=0;_selectedIndex=0;}
+        var data=guide.NativePage(_tab,_tab==NativeNavTab.Currents?_windFilter:_filter);
         var previous=_selected;
         _cards=NativeQuestModel.StableCards(_cards,data.Items);
         _page=NativeQuestModel.ClampPage(_page,_cards.Count);
@@ -255,13 +261,15 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
             if(old>=0&&old/NativeQuestModel.PageSize==_page)_selectedIndex=old;
         }
         if(_header!=null)Set(_header,NativeQuestModel.Compact(_tab==NativeNavTab.Quests?$"{data.Header}  {_cards.Count}件":data.Header,30));
-        bool duties=_tab==NativeNavTab.Duties;
-        if(_search!=null)_search.IsVisible=duties;
+        bool duties=_tab==NativeNavTab.Duties,currents=_tab==NativeNavTab.Currents;
+        if(_search!=null){_search.IsVisible=duties||currents;_search.PlaceholderString=currents?"エリア・クエスト検索":"ID名で検索";}
         if(_refreshDuties!=null)_refreshDuties.IsVisible=duties;
         if(_stop!=null){_stop.IsVisible=guide.NativeMoveBusy;_stop.IsEnabled=guide.NativeMoveBusy;}
         if(_status!=null)
         {
             _status.IsVisible=!duties;
+            _status.Position=ContentStartPosition+new Vector2(currents?286:0,35);
+            _status.Size=new(ContentSize.X-(currents?396:110),22);
             string status=guide.NativeQuestStatus;
             if(status.StartsWith("風脈を選ぶ")&&_tab!=NativeNavTab.Currents)status="上下：項目選択　決定：右側へ　左：一覧へ";
             if(_bumpers.Failed)status="LB/RB専有を開始できません。タブを直接選んでください。";

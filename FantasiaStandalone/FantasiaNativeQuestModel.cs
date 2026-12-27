@@ -56,6 +56,13 @@ internal static class NativeQuestModel
         if(canStart)buttons.Add(new(NativeNavAction.Start,"自動進行"));
         return buttons;
     }
+    public static IEnumerable<T> OrderWindAreas<T>(IEnumerable<T> areas,uint current,Func<T,uint> territory,Func<T,uint> expansion)
+        =>areas.OrderByDescending(a=>territory(a)==current).ThenBy(expansion).ThenBy(territory);
+    public static bool WindMatches(string? filter,string area,NativeNavItem item)
+    {
+        var query=(filter??"").Trim();
+        return query.Length==0||new[]{area,item.Title,item.Quest?.Name??"",item.Objective,item.Place}.Any(x=>x.Contains(query,StringComparison.OrdinalIgnoreCase));
+    }
     public static string Compact(string? text,int max)
     {
         var value=(text??"").Replace('\n',' ').Replace('\r',' ').Trim();
