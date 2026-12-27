@@ -99,3 +99,5 @@ jobs:
           fi
           gh release create "$tag" dist/latest.zip dist/pluginmaster.json --target "$GITHUB_SHA" --title "Fantasia $VERSION" --notes "Dalamud API 15. Build and automated tests passed; in-game verification pending." --latest
 
+
+# Retry MTR integration build after syntax correction.

@@ -496,7 +496,8 @@ internal sealed class FantasiaCurrentMove : IDisposable
     {
         if(_realmTask is {} route)
         {
-            try {if(!route.IsCompleted)_realm!.Stop(); // MTR Stop is scoped to the IPC caller}
+            // MTR Stop is scoped to the IPC caller.
+            try {if(!route.IsCompleted)_realm!.Stop();}
             catch(Exception e){Status="MTRの停止通知に失敗しました。MTR側で停止してください。";Service.Logger.Debug(e,"Fantasia MTR stop");return false;}
             _realmTask=null;
             _=route.ContinueWith(t=>{_=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);
