@@ -106,3 +106,5 @@ jobs:
 # Correct independent test counter name.
 
 # Retry native journal smoke after selecting LINQ Reverse.
+
+# Retry gear smoke with its existing Check helper.
