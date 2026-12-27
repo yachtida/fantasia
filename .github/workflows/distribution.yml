@@ -1,5 +1,5 @@
 name: Fantasia Release
-# Richer CF and live duty guides; use non-LINQ ordering.
+# Standalone build; legacy BMR is offline data reference only.
 on:
   push:
     branches: [main]
@@ -10,7 +10,7 @@ on:
       version:
         description: 'Assembly version (four numbers)'
         required: true
-        default: '0.11.2.0'
+        default: '0.12.0.0'
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.11.2.0' }}
+      VERSION: ${{ inputs.version || '0.12.0.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          dotnet build BossMod/BossModReborn.csproj -c Release -p:EnableWindowsTargeting=true -p:Version="$VERSION"
+          dotnet build FantasiaStandalone/Fantasia.csproj -c Release -p:EnableWindowsTargeting=true -p:Version="$VERSION"
           dotnet run --project tools/current-move-smoke/CurrentMoveSmoke.csproj
           dotnet run --project tools/questionable-smoke/QuestionableSmoke.csproj
           dotnet run --project tools/quest-guide-smoke/QuestGuideSmoke.csproj
@@ -51,14 +51,9 @@ jobs:
           dotnet run --project tools/ja-hints/Smoke/Smoke.csproj
           dotnet run --project tools/hud-smoke/HudSmoke.csproj
           dotnet run --project tools/fantasia-smoke/FantasiaSmoke.csproj
-          if grep -Eq 'HidSharp|HookFromAddress|FilterGamepadInputs|ReadLoop|Task.Run' BossMod/Fantasia/FantasiaController.cs; then
-            echo "Unsafe controller path reintroduced"; exit 1
-          fi
-          if grep -q 'PackageReference Include="HidSharp"' BossMod/BossModReborn.csproj; then
-            echo "HidSharp must not be distributed"; exit 1
-          fi
+          dotnet run --project tools/standalone-smoke/StandaloneSmoke.csproj -- FantasiaStandalone/bin/Release/Fantasia.dll "$VERSION"
       - name: Package Dalamud distribution
-        run: python tools/distribution/package.py --build-dir BossMod/bin/Release --output dist --version "$VERSION" --repo "$GITHUB_REPOSITORY"
+        run: python tools/distribution/package.py --build-dir FantasiaStandalone/bin/Release --output dist --version "$VERSION" --repo "$GITHUB_REPOSITORY"
       - name: Publish a versioned GitHub release
         shell: bash
         env:
@@ -71,3 +66,4 @@ jobs:
             exit 1
           fi
           gh release create "$tag" dist/latest.zip dist/pluginmaster.json --target "$GITHUB_SHA" --title "Fantasia $VERSION" --notes "Dalamud API 15. Build and automated tests passed; in-game verification pending." --latest
+

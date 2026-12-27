@@ -1,4 +1,4 @@
-namespace BossMod;
+namespace Fantasia;
 
 // Activity is evidence-driven: a despawn, phase reset or party wipe alone never advances a stage.
 internal sealed class DutyGuideProgress
@@ -30,3 +30,4 @@ internal sealed class DutyGuideProgress
     public void Wipe(){Active=-1;}
     public void Finish(){Ended=true;Active=-1;Completed=Count-1;}
 }
+

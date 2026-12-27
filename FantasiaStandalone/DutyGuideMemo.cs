@@ -1,4 +1,4 @@
-namespace BossMod;
+namespace Fantasia;
 
 internal enum DutyGuideMemoKind { Critical, Note, Mechanic, Status }
 internal readonly record struct DutyGuideMemoEntry(string Text, DutyGuideMemoKind Kind);
@@ -48,3 +48,4 @@ internal static class DutyGuideMemo
         return rows;
     }
 }
+

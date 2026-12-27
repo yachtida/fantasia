@@ -1,4 +1,4 @@
-namespace BossMod;
+namespace Fantasia;
 
 // A dedicated temporary profile, not a fork or a modification of the provider's quest data.
 // The profile uses the provider's documented configuration sections.
@@ -36,3 +36,4 @@ internal static class FantasiaQuestionableProfile
     public static string? QuestId(uint excelId) => excelId is > 65536 and < 131072
         ? (excelId & 0xffff).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
 }
+

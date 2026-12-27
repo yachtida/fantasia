@@ -2,7 +2,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Ipc;
 
-namespace BossMod;
+namespace Fantasia;
 
 // Optional wrapper of actual Questionable IPC. No quest path, input, interaction, or combat
 // implementation lives here. StartSingleQuest retains the provider's own compatibility checks.
@@ -189,3 +189,4 @@ internal sealed class FantasiaQuestionable(FantasiaCurrentMove currentMove) : ID
         if(Owned)Stop();
     }
 }
+

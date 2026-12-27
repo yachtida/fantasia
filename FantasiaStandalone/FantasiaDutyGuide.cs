@@ -1,37 +1,35 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.DutyState;
+using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Game.ClientState.Objects.Enums;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel.Sheets;
 using GameAction= Lumina.Excel.Sheets.Action;
 
-namespace BossMod;
+namespace Fantasia;
 
 internal sealed class FantasiaDutyGuide: IDisposable
 {
     private readonly FantasiaOptions _options;
-    private readonly BossModuleManager _manager;
     private readonly FantasiaHud _hud;
     private readonly DutyGuideCatalog _catalog=new();
     private readonly DutyGuideProgress _progress=new();
     private readonly Dictionary<uint,string> _dutyNames=[];
     private readonly Dictionary<uint,string> _actionNames=[];
     private readonly Dictionary<uint,string> _actorNames=[];
-    private Actor? _lastActor;
-    private BossModule? _active;
-    private BossModule? _trash;
-    private DutyGuideStage? _trashData;
-    private int _observedActorStage=-1;
+    private readonly DutyEncounterTracker _tracker;
+    private long _nextScan;
     private uint _cfc;
     private int _manual=-1;
     private long _lastLog;
     private string _search="";
     private uint _searchDuty, _lastFinderDuty;
-    internal BossModule? CombatModule => _active ?? _trash;
-    internal FantasiaDutyGuide(FantasiaOptions options,BossModuleManager manager,FantasiaHud hud)
+    internal IReadOnlyList<EncounterCue> CombatCues=>_tracker.Cues;
+    internal FantasiaDutyGuide(FantasiaOptions options,FantasiaHud hud)
     {
-        _options=options;_manager=manager;_hud=hud;
+        _options=options;_hud=hud;_tracker=new(_progress);
         Service.DutyState.DutyStarted+=OnStart;
         Service.DutyState.DutyWiped+=OnWipe;
         Service.DutyState.DutyCompleted+=OnComplete;
@@ -39,14 +37,14 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private void Reset(uint cfc)
     {
         _cfc=cfc;_progress.Enter(cfc,_catalog.Bosses(cfc).Count);
-        _manual=-1;_lastActor=null;_active=null;_trash=null;_trashData=null;_observedActorStage=-1;
+        _manual=-1;_tracker.Clear();_nextScan=0;
     }
     private void OnStart(IDutyStateEventArgs _)=>Reset(Service.DutyState.ContentFinderCondition.RowId);
     private void OnWipe(IDutyStateEventArgs _)
     {
-        _progress.Wipe();_lastActor=null;_active=null;_observedActorStage=-1;
+        _progress.Wipe();_tracker.Clear();
     }
-    private void OnComplete(IDutyStateEventArgs _)=>_progress.Finish();
+    private void OnComplete(IDutyStateEventArgs _){_progress.Finish();_tracker.Clear();}
     private string DutyName(uint cfc)
     {
         if(!_dutyNames.TryGetValue(cfc,out var name))
@@ -78,78 +76,41 @@ internal sealed class FantasiaDutyGuide: IDisposable
         }
         return name;
     }
-    private static int VariantFor(Actor actor,uint cfc)
-        => cfc==2 ? (actor.PosRot.X>-10f?1:actor.PosRot.X is >-25f and <-15f?2:3):0;
-    private int IndexFor(IReadOnlyList<DutyGuideStage> stages,BossModule? module,Actor actor)
+    internal void UpdateProgress()
     {
-        var full=module?.GetType().FullName;
-        for(int i=0;i<stages.Count;i++)
-        {
-            var s=stages[i];
-            if(full!=null&&s.Module==full&&(! (s.Cfc==2 && s.Variant>0) || s.Variant==VariantFor(actor,s.Cfc)))return i;
-        }
-        // Researched encounters without a BMR module (e.g. two early Toto-Rak bosses).
-        if(_lastActor?.InstanceID==actor.InstanceID&&_observedActorStage>=0)return _observedActorStage;
-        for(int i=Math.Max(0,_progress.Completed+1);i<stages.Count;i++)
-            if(stages[i].IsSynthetic&&stages[i].NameId==actor.NameID)return i;
-        return -1;
-    }
-    private void UpdateProgress()
-    {
-        uint cfc=_manager.WorldState.CurrentCFCID;
+        if(!_catalog.IsLoaded)return;
+        uint cfc=Service.DutyState.ContentFinderCondition.RowId;
         if(cfc!=_cfc)Reset(cfc);
-        if(cfc==0||!_catalog.Has(cfc)||_progress.Ended){_active=null;_trash=null;_trashData=null;return;}
-        var stages=_catalog.Bosses(cfc);
-        // A verified kill or explicitly modeled surrender advances, not disappearance.
-        if(_lastActor!=null && _observedActorStage>=0 && _observedActorStage<stages.Count)
+        if(cfc==0 || !_catalog.Has(cfc) || _progress.Ended || !Service.PlayerState.IsLoaded || Service.ClientState.IsPvP ||
+            Service.Condition[ConditionFlag.BetweenAreas] || Service.ObjectTable.LocalPlayer is not {} player)
+        { _tracker.Clear();return; }
+        long now=Environment.TickCount64;
+        if(now<_nextScan)return;
+        _nextScan=now+100;
+        List<EncounterActor> actors=[];
+        foreach(var obj in Service.ObjectTable)
         {
-            var stage=stages[_observedActorStage];
-            bool defeated=_lastActor.IsDead || (_lastActor.HPMP.MaxHP>0 && _lastActor.HPMP.CurHP==0)
-                || (stage.Cfc==4&&stage.Module.Contains("CaptainMadison",StringComparison.Ordinal)&&_lastActor.IsAlly);
-            if(defeated)
-            {
-                _progress.Defeated(_observedActorStage,true);
-                _lastActor=null;_observedActorStage=-1;
-            }
+            if(obj is not IBattleNpc npc || Vector3.DistanceSquared(npc.Position,player.Position)>80f*80f)continue;
+            var flags=npc.StatusFlags;
+            bool hostile=(flags&StatusFlags.Hostile)!=0;
+            bool combat=(flags&StatusFlags.InCombat)!=0;
+            uint action=npc.IsCasting?npc.CastActionId:0;
+            actors.Add(new(npc.GameObjectId,npc.BaseId,npc.NameId,npc.Position.X,hostile,combat,
+                npc.IsDead||(npc.MaxHp>0&&npc.CurrentHp==0),action,action!=0?Math.Max(0,npc.TotalCastTime-npc.CurrentCastTime):0,action!=0&&npc.IsCastInterruptible));
         }
-        _active=null;_trash=null;_trashData=null;
-        int selected=-1;
-        foreach(var m in _manager.LoadedModules)
-        {
-            if(m.StateMachine.ActiveState==null||m.PrimaryActor.IsDeadOrDestroyed)continue;
-            var info=BossModuleRegistry.FindByType(m.GetType());
-            if(info?.GroupID!=cfc)continue;
-            int i=IndexFor(stages,m,m.PrimaryActor);
-            if(i>=0&&i>_progress.Completed&&i>selected){selected=i;_active=m;}
-            if(i<0)
-                foreach(var t in _catalog.Trash(cfc))
-                    if(t.Module==m.GetType().FullName&&(t.Notes.Length>0||t.Cards.Length>0)){_trash=m;_trashData=t;break;}
-        }
-        if(selected>=0&&_active!=null)
-        {
-            _progress.Observe(selected);
-            _lastActor=_active.PrimaryActor;_observedActorStage=selected;
-        }
-        else
-        {
-            var pc=_manager.WorldState.Party[0];
-            if(pc!=null)
-                foreach(var actor in _manager.WorldState.Actors)
-                {
-                    if(!actor.InCombat||actor.IsAlly||actor.IsDeadOrDestroyed||actor.Type!=ActorType.Enemy||(actor.Position-pc.Position).LengthSq()>2500)continue;
-                    int i=IndexFor(stages,null,actor);
-                    if(i<0||i<=_progress.Completed)continue;
-                    _progress.Observe(i);_lastActor=actor;_observedActorStage=i;break;
-                }
-        }
-        // If a boss vanishes without defeat, retain the current/next stage; do not advance.
+        _tracker.Update(_catalog.Bosses(cfc),_catalog.Trash(cfc),actors);
+    }
+    internal string CueText(EncounterCue cue)
+    {
+        if(cue.Action==0)return cue.Text;
+        string name=ActionName(cue.Action);
+        return (name.Length==0?"現在の詠唱":name)+"： "+cue.Text;
     }
     public void Draw(int preview=0)
     {
         if(!_catalog.IsLoaded)return;
         try
         {
-            UpdateProgress();
             if(!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||Service.GameGui.GameUiHidden||
                 Service.Condition[ConditionFlag.WatchingCutscene]||Service.Condition[ConditionFlag.OccupiedInCutSceneEvent]||
                 Service.Condition[ConditionFlag.WatchingCutscene78]||Service.Condition[ConditionFlag.BetweenAreas])return;
@@ -255,7 +216,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
         var index=_manual>=0?_manual:_progress.Visible;
         if(index<0||index>=rows.Count)return;
         var stage=rows[index];
-        var inBoss=_manual<0&&_progress.Active==index&&(_active!=null||_lastActor?.InCombat==true);
+        var inBoss=_manual<0&&_progress.Active==index&&_tracker.Active!=null;
         List<FantasiaHudLine> lines = [
             new($"{(inBoss?"戦闘中":"次の戦闘")}　{index+1}/{rows.Count}　{ActorName(stage)}", FantasiaHudTone.Title)
         ];
@@ -263,32 +224,28 @@ internal sealed class FantasiaDutyGuide: IDisposable
         {
             foreach(var note in _catalog.Route(_cfc)) if(note.Before==index+1)
                 lines.Add(new(note.Text, FantasiaHudTone.Warning));
-            if(_trash!=null&&_trashData!=null)
+            if(_tracker.TrashStage is {} trash)
             {
-                lines.Add(new("特殊な敵： "+ActorName(_trashData), FantasiaHudTone.Title));
-                AddCurrentCast(lines,_trashData,_trash.PrimaryActor);
-                AddCards(lines,_trashData,Math.Min(4,_options.GuideMemoLines));
+                lines.Add(new("特殊な敵： "+ActorName(trash), FantasiaHudTone.Title));
+                AddCurrentCasts(lines);
+                AddCards(lines,trash,Math.Min(4,_options.GuideMemoLines));
             }
         }
         if(inBoss)
         {
-            if(_active!=null&&_active.StateMachine.Phases.Count>1)
-                lines.Add(new($"フェーズ {_active.StateMachine.ActivePhaseIndex+1}/{_active.StateMachine.Phases.Count}"));
-            AddCurrentCast(lines,stage,_active?.PrimaryActor??_lastActor);
+            AddCurrentCasts(lines);
         }
         AddCards(lines,stage,_options.GuideMemoLines);
         _hud.Guide(lines);
     }
-    private void AddCurrentCast(List<FantasiaHudLine> lines,DutyGuideStage stage,Actor? actor)
+    private void AddCurrentCasts(List<FantasiaHudLine> lines)
     {
-        if(actor?.CastInfo is not {}cast||!cast.IsSpell())return;
-        foreach(var card in stage.Cards)
-            if(card.Action==cast.Action.ID)
-            {
-                var action=ActionName(card.Action);
-                lines.Add(new((action.Length==0?"現在の詠唱":action)+"： "+card.Text, FantasiaHudTone.Warning));
-                return;
-            }
+        int n=0;
+        foreach(var cue in _tracker.Cues)
+        {
+            lines.Add(new(CueText(cue),FantasiaHudTone.Warning));
+            if(++n>=3)break;
+        }
     }
     private void AddCards(List<FantasiaHudLine> lines,DutyGuideStage stage,int max)
     {
@@ -314,3 +271,4 @@ internal sealed class FantasiaDutyGuide: IDisposable
         Service.DutyState.DutyCompleted-=OnComplete;
     }
 }
+

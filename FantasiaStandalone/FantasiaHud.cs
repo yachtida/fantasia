@@ -3,7 +3,7 @@ using Dalamud.Interface.GameFonts;
 using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Plugin;
 
-namespace BossMod;
+namespace Fantasia;
 
 // Presentation owned by Fantasia. The encounter engine supplies plain text only.
 internal enum FantasiaHudTone { Normal, Title, Warning, Safe }
@@ -151,3 +151,4 @@ internal sealed class FantasiaHud : IDisposable
         _axisSmall.Dispose();
     }
 }
+

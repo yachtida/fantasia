@@ -7,7 +7,7 @@ Human-authored, source-checked notes are maintained separately in research-ja.js
 import json, re, pathlib, collections, gzip
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 MODULES=ROOT/'BossMod'/'Modules'
-OUT=ROOT/'BossMod'/'Fantasia'/'GuideData'/'catalog-ja.json'
+OUT=ROOT/'FantasiaStandalone'/'GuideData'/'catalog-ja.json'
 FILES=list(MODULES.rglob('*.cs'))
 PATTERN=re.compile(r'\[ModuleInfo\((.*?)\)\]\s*(?:(?://[^\n]*\n|/\*.*?\*/)\s*)*(?:public |internal |sealed |unsafe |partial )*class\s+(\w+)',re.S)
 ENUM=re.compile(r'\benum\s+AID\s*:\s*uint\s*\{(.*?)\n\}',re.S)
@@ -63,6 +63,19 @@ def read_actions(src):
         for m in ENTRY.finditer(en[1]):
             found[m[1]]=(int(m[2],0),m[3] or '')
     return found
+def read_oids(src):
+    found={}
+    for en in re.finditer(r'\benum\s+OID\s*:\s*uint\s*\{(.*?)\n\}',src,re.S):
+        for m in ENTRY.finditer(en[1]):
+            found[m[1]]=int(m[2],0)
+    return found
+
+def actor_oid(attrs, own, scope):
+    explicit=re.search(r'PrimaryActorOID\s*=\s*(?:\(uint\)\s*)?(?:OID\.(\w+)|(0x[\da-fA-F]+|\d+))',attrs)
+    if explicit and explicit[2]:return int(explicit[2],0)
+    key=explicit[1] if explicit else 'Boss'
+    return read_oids(own).get(key,read_oids(scope).get(key,0))
+
 notes=json.loads((OUT.parent/'research-ja.json').read_text()) if (OUT.parent/'research-ja.json').exists() else {'bosses':{},'routes':{}}
 # Specific warnings present in source hint methods, not generic shape advice.
 # Keep the exact translated instruction; don't infer a mechanic from a method or action name.
@@ -152,8 +165,8 @@ for f,(ns,s) in texts.items():
         critical=notes.get('critical',{}).get(key,[])
         if not critical and is_dungeon and unique_module:
             critical=source_warnings(s)
-        result.append({'cfc':cfc,'nameId':nid,'module':ns+'.'+name,'kind':kind,'dungeon':is_dungeon,'sort':sort,
-                       'maturity':maturity,'cards':ordered,'notes':manual,'critical':critical,'source':str(f.relative_to(ROOT))})
+        result.append({'cfc':cfc,'nameId':nid,'oid':actor_oid(attrs,s,scope),'module':ns+'.'+name,'kind':kind,'dungeon':is_dungeon,'sort':sort,
+                       'maturity':maturity,'cards':ordered,'liveRules':notes.get('liveRules',{}).get(key,[]),'notes':manual,'critical':critical,'source':str(f.relative_to(ROOT))})
 special=[]
 for row in result:
     if row['cfc']==2 and row['module'].endswith('.D021VoidSoulcounter'):
@@ -169,3 +182,4 @@ encoded=(json.dumps(catalog,ensure_ascii=False,separators=(',',':'))+'\n').encod
 OUT.write_bytes(encoded)
 OUT.with_suffix('.json.gz').write_bytes(gzip.compress(encoded,compresslevel=9,mtime=0))
 print('CFC',len({x['cfc'] for x in result}),'dungeons',len({x['cfc'] for x in result if x['dungeon']}),'modules',len(result),'cards',sum(len(x['cards']) for x in result),'trash',sum(x['kind']=='trash' and bool(x['cards'] or x['notes']) for x in result),'curated',sum(bool(x['notes']) for x in result),'bytes',OUT.stat().st_size)
+

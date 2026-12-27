@@ -1,4 +1,4 @@
-using BossMod;
+using Fantasia;
 using Dalamud.Game.ClientState.Conditions;
 using System.Text.Json;
 var api=Service.PluginInterface;

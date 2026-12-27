@@ -57,7 +57,7 @@ namespace Dalamud.Bindings.ImGui
         public sealed class DrawList { public void AddText(Vector2 p,uint c,string text)=>Texts.Add((p,c,text,Pushed)); public void AddRectFilled(Vector2 min,Vector2 max,uint c,float radius)=>Rects.Add((min,max,c)); }
     }
 }
-namespace BossMod
+namespace Fantasia
 {
     public sealed class FantasiaOptions
     {

@@ -1,15 +1,9 @@
 using System;
-namespace BossMod;
+namespace Fantasia;
 
 // No game dependencies: these rules can be tested without FFXIV or Dalamud.
 internal static class FantasiaLogic
 {
-    public static int Decode(ReadOnlySpan<byte> report)
-    {
-        if (report.Length != 34 || report[0] != 1) return -1;
-        return (report[10]&1) | (((report[10]>>1)&1)<<1) |
-               (((report[8]>>5)&1)<<2) | (((report[8]>>2)&1)<<3);
-    }
     public static string Classify(string text)
     {
         var t=text.ToLowerInvariant().Trim();
@@ -50,3 +44,4 @@ internal sealed class FantasiaGreetingWait(bool waitForMovement, int delaySecond
         return now>=_due.Value;
     }
 }
+

@@ -11,7 +11,7 @@ using Level = Lumina.Excel.Sheets.Level;
 using Map = Lumina.Excel.Sheets.Map;
 using GamePlayer = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState;
 
-namespace BossMod;
+namespace Fantasia;
 
 internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQuestionable questionable)
 {
@@ -205,8 +205,10 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
     {
         if(!Service.PlayerState.IsLoaded){ImGui.TextDisabled("ログイン後に利用できます。");return;}
         if(!questionable.Running&&ImGui.SmallButton("地図の旗へ移動"))currentMove.StartFlag();
+        if(!questionable.Running&&ImGui.SmallButton("最寄りへテレポして移動（ギル消費）"))currentMove.StartFlagNearest();
         if(currentMove.Busy){ImGui.SameLine();if(ImGui.SmallButton("移動中止##flag"))currentMove.Cancel();}
         ImGui.TextWrapped(currentMove.Status);
+        if(currentMove.TeleportDecision.Length>0)ImGui.TextWrapped("移動選択："+currentMove.TeleportDecision);
         if(ImGui.BeginTabBar("GuideTabs"))
         {
             if(ImGui.BeginTabItem("風脈")){DrawCurrents();ImGui.EndTabItem();}
@@ -372,6 +374,57 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
         return FantasiaQuestGuideLogic.Select(seq,candidates);
     }
 
+    private readonly Dictionary<uint,Dictionary<uint,List<string>>> _questTextCache=[];
+    private Dictionary<uint,List<string>> ReadQuestText(Quest q)
+    {
+        if(_questTextCache.TryGetValue(q.RowId,out var cached))return cached;
+        Dictionary<uint,List<string>> result=[];
+        if(_questTextCache.Count>=256)_questTextCache.Clear();
+        _questTextCache[q.RowId]=result;
+        try
+        {
+            var sheetName=FantasiaQuestGuideLogic.QuestTextSheet(q.RowId,q.Id.ToString());
+            if(sheetName==null)return result;
+            var sheet=Service.LuminaGameData.Excel.GetSheet<RawRow>(Lumina.Data.Language.Japanese,sheetName);
+            int index=0;
+            foreach(var todo in q.TodoParams)
+            {
+                // TODO_00..23 are indexed by the quest's TodoParams array, not by sequence.
+                var row=sheet.GetRowOrDefault((uint)(24+index));
+                var suffix=$"_TODO_{index:D2}";
+                index++;
+                if(todo.ToDoCompleteSeq==0 || row is not {} raw || raw.Columns.Count<2 ||
+                    !raw.ReadStringColumn(0).ExtractText().EndsWith(suffix,StringComparison.Ordinal))continue;
+                var text=FantasiaQuestGuideLogic.PreviewText(raw.ReadStringColumn(1).ExtractText());
+                if(!result.TryGetValue(todo.ToDoCompleteSeq,out var texts))result[todo.ToDoCompleteSeq]=texts=[];
+                if(text.Length>0&&!texts.Contains(text))texts.Add(text);
+            }
+        }
+        catch(Exception e){Service.Logger.Debug(e,"Fantasia quest future text");}
+        return result;
+    }
+    private void DrawNextQuest(Quest q,uint sequence,bool unaccepted)
+    {
+        var text=ReadQuestText(q);
+        List<uint> seqs=[];
+        foreach(var todo in q.TodoParams)if(todo.ToDoCompleteSeq!=0)seqs.Add(todo.ToDoCompleteSeq);
+        var next=FantasiaQuestGuideLogic.NextSequence(sequence,seqs);
+        if(!next.HasValue)return;
+        var step=next.Value;
+        ImGui.TextColored(new Vector4(.72f,.82f,1f,1),unaccepted?"受注後の予定":"次の予定（進行で変わる場合あり）");
+        if(text.TryGetValue(step,out var labels)&&labels.Count>0)
+            foreach(var label in labels)ImGui.TextWrapped("・"+label);
+        else if(step==255)ImGui.TextWrapped("・報告・完了");
+        else ImGui.TextDisabled("次の目的の文章は未取得です。");
+        var destinations=StaticQuestPoints(q,(byte)step);
+        int max=0;
+        foreach(var point in destinations)
+        {
+            ImGui.TextDisabled(QuestPointText(point));
+            if(++max>=2)break;
+        }
+    }
+
     private unsafe void DrawQuestDestination(Quest q,string id,bool windCurrent)
     {
         ImGui.PushID(id);
@@ -398,10 +451,12 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
                     {
                         ImGui.TextWrapped(QuestPointText(point));
                         if(ImGui.SmallButton("受注地点をマーク"))FlagQuestPoint(point);
+                        DrawNextQuest(q,0,true);
                         return;
                     }
                 }
                 ImGui.TextDisabled("受注地点が不明です。");
+                DrawNextQuest(q,0,true);
                 return;
             }
             questionable.DrawStartButton(q.RowId);
@@ -414,6 +469,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
             if(points.Count==0)
             {
                 ImGui.TextDisabled("現在の段階の目的地は取得できません。クエストジャーナルを確認してください。");
+                DrawNextQuest(q,seq,false);
                 return;
             }
             for(int i=0;i<points.Count;i++)
@@ -423,6 +479,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
                 if(ImGui.SmallButton("目的地をマーク"))FlagQuestPoint(points[i]);
                 ImGui.PopID();
             }
+            DrawNextQuest(q,seq,false);
         }
         finally {ImGui.PopID();}
     }
@@ -471,3 +528,4 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
         }
     }
 }
+

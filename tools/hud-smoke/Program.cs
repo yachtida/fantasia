@@ -1,4 +1,4 @@
-using BossMod;
+using Fantasia;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.GameFonts;
 using Dalamud.Plugin;

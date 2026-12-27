@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-PLUGIN_FILES = ("Fantasia.dll", "Fantasia.json", "RebornMaterial.dll", "RebornPresets.json")
+PLUGIN_FILES = ("Fantasia.dll", "Fantasia.json")
 LICENSE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
 
 def main():
@@ -50,9 +50,10 @@ def main():
     (args.output / "pluginmaster.json").write_text(json.dumps([index], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     with ZipFile(archive) as z:
         assert z.testzip() is None
-        assert set(PLUGIN_FILES).issubset(z.namelist())
+        assert set(z.namelist()) == set(PLUGIN_FILES) | set(LICENSE_FILES) | {"README-Fantasia.md"}
         assert json.loads(z.read("Fantasia.json"))["AssemblyVersion"] == index["AssemblyVersion"]
     print(f"Packaged {args.version}: {archive.stat().st_size} bytes")
 
 if __name__ == "__main__":
     main()
+

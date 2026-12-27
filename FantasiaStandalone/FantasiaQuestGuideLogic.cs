@@ -1,4 +1,4 @@
-namespace BossMod;
+namespace Fantasia;
 
 internal readonly record struct QuestGuidePoint(uint Territory, uint Map, Vector3 Position)
 {
@@ -21,6 +21,34 @@ internal static class FantasiaQuestGuideLogic
         return results;
     }
 
+    public static uint? NextSequence(uint current,IEnumerable<uint> sequences)
+    {
+        uint? next=null;
+        foreach(var seq in sequences)
+            if(seq>current&&seq<=255&&(!next.HasValue||seq<next.Value))next=seq;
+        return next;
+    }
+
+    // The game uses script file IDs, e.g. HeaVnz401_01819, in the corresponding quest/018 sheet.
+    public static string? QuestTextSheet(uint id,string script)
+    {
+        if(id<65536||id>=131072||string.IsNullOrWhiteSpace(script))return null;
+        foreach(var c in script)if(!char.IsAsciiLetterOrDigit(c)&&c!='_')return null;
+        uint number=id&0xffff;
+        if(!script.EndsWith("_"+number.ToString("D5",System.Globalization.CultureInfo.InvariantCulture),StringComparison.Ordinal))return null;
+        return $"quest/{number/100:D3}/{script}";
+    }
+
+    // A dynamic text payload may be stripped from a future objective. Do not invent its target.
+    public static string PreviewText(string text)
+    {
+        text=text.Trim();
+        if(text.Length==0)return "";
+        if(text.StartsWith("を")||text.StartsWith("に")||text.StartsWith("と")||text.StartsWith("の"))
+            return "対象"+text+"（詳細は進行時に確定）";
+        return text;
+    }
+
     // Confirmed corrections for raw AetherCurrent rows that reference the wrong quest.
     // Apply only if the game's original mapping still matches the known erroneous pair.
     public static uint CurrentQuest(uint current, uint quest) => (current, quest) switch
@@ -33,3 +61,4 @@ internal static class FantasiaQuestGuideLogic
         _ => quest
     };
 }
+

@@ -1,4 +1,4 @@
-using BossMod;
+using Fantasia;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
@@ -112,7 +112,10 @@ unsafe
     smart.Cancel();
     // No teleport when direct travel is closer.
     Service.ObjectTable.LocalPlayer.Position=new(800,0,0);before=api.Requests;smart.StartFlag();
-    Check(!smart.WaitingTeleport&&api.Requests==before+1&&tp.Calls==1);smart.Cancel();
+    Check(smart.PlanningTeleport&&api.Requests==before+1&&tp.Calls==1);
+    api.Next.SetResult([new(900,0,0)]);smart.Update();Check(smart.PlanningTeleport&&api.Requests==before+2);
+    api.Next.SetResult([new(900,0,0)]);smart.Update();
+    Check(!smart.WaitingTeleport&&smart.Busy&&api.Requests==before+3&&tp.Calls==1);smart.Cancel();
     // Snapshot protects against flag changes and user-request cancellation.
     Service.ClientState.TerritoryType=10;map->CurrentMapId=50;Service.ObjectTable.LocalPlayer.Position=default;
     smart.StartFlag();Check(smart.WaitingTeleport&&tp.Calls==2);smart.Cancel();Check(!smart.Busy);
@@ -126,7 +129,11 @@ unsafe
     // Same-territory teleport must observe an actual transition/discontinuous movement.
     Service.ClientState.TerritoryType=11;map->CurrentMapId=51;Service.ObjectTable.LocalPlayer.Position=default;
     AgentMap.Markers[0]=new(){TerritoryId=11,MapId=51,XFloat=900,YFloat=0};
-    smart.StartFlag();Check(smart.WaitingTeleport&&tp.Calls==4);
+    smart.StartFlag();Check(smart.PlanningTeleport);
+    // A long or unreachable direct route can be beaten by a short crystal route.
+    api.Next.SetResult([new(0,0,500),new(900,0,0)]);smart.Update();Check(smart.PlanningTeleport);
+    api.Next.SetResult([new(900,0,0)]);smart.Update();Check(smart.WaitingTeleport&&tp.Calls==4);
+    before=api.Requests;
     smart.Update();Check(smart.WaitingTeleport);
     Service.ObjectTable.LocalPlayer.Position=cheap.Position;smart.Update();Thread.Sleep(530);smart.Update();
     Check(!smart.WaitingTeleport&&smart.Busy&&api.Requests==before+1);smart.Cancel();
@@ -134,6 +141,14 @@ unsafe
     smart.AutoTeleport=false;smart.TeleportMaxGil=0;Service.ClientState.TerritoryType=10;map->CurrentMapId=50;
     Service.ObjectTable.LocalPlayer.Position=default;smart.StartFlag(true);
     Check(!smart.Busy&&tp.Calls==4);
+    // Check that cancellation during the measured phase never spends gil.
+    smart.AutoTeleport=true;smart.TeleportMaxGil=500;Service.ClientState.TerritoryType=11;map->CurrentMapId=51;
+    Service.ObjectTable.LocalPlayer.Position=default;
+    smart.StartFlag();Check(smart.PlanningTeleport);
+    var stalePlan=api.Next;smart.Cancel();stalePlan.SetResult([new(900,0,0)]);smart.Update();
+    Check(!smart.Busy&&tp.Calls==4);
+    smart.StartFlagNearest();Check(smart.WaitingTeleport&&tp.Calls==5);
+    smart.Cancel();
 }
 // Default field movement continues through incidental combat, but never mounts in combat or enters duties.
 Service.ClientState.TerritoryType=10;Service.ObjectTable.LocalPlayer!.Position=default;
@@ -149,6 +164,15 @@ api.Next.SetResult([dest]);follow.Update();Check(follow.Busy&&api.Running);
 Service.Condition[ConditionFlag.Unconscious]=true;follow.Update();Check(!follow.Busy&&!api.Running);
 Service.Condition[ConditionFlag.Unconscious]=false;Service.Condition[ConditionFlag.InCombat]=false;
 follow.Dispose();
+// Churning Mists map marker data: 214 (95% scale), Aetheryte 79 at 466,1322.
+var marker=FantasiaTeleportPlanner.MarkerWorld(466,1322,95,0,0);
+Check(marker.HasValue&&Math.Abs(marker.Value.X+587.3684f)<.02f&&Math.Abs(marker.Value.Z-313.6842f)<.02f);
+Check(FantasiaTeleportPlanner.MarkerWorld(466,1322,0,0,0)==null);
+Check(FantasiaTeleportPlanner.ChooseMeasured(100,false,[(cheap,50f)])==null);
+Check(FantasiaTeleportPlanner.ChooseMeasured(1000,false,[(cheap,50f)])==cheap);
+Check(FantasiaTeleportPlanner.ChooseMeasured(float.PositiveInfinity,false,[(cheap,50f)])==cheap);
+Check(FantasiaTeleportPlanner.RouteLength(default,new(9,0,0),[new(0,0,10),new(9,0,0)])>20f);
+Check(FantasiaTeleportPlanner.RouteLength(default,new(9,0,0),[new(0,0,1)])==null);
 Console.WriteLine($"PASS {n}/{n} vnavmesh and teleport integration checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService
 {
@@ -157,3 +181,4 @@ sealed class FakeTeleport:IFantasiaTeleportService
     public IReadOnlyList<FantasiaCrystal> Candidates(FantasiaFlag flag)=>Crystals;
     public bool TryTeleport(FantasiaCrystal c){Calls++;return true;}
 }
+

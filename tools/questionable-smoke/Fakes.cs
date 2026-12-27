@@ -17,7 +17,7 @@ namespace Dalamud.Plugin.Ipc {
     public interface ICallGateSubscriber<A,R>{R InvokeFunc(A a);}
     public interface ICallGateSubscriber<A,B,R>{R InvokeFunc(A a,B b);}
 }
-namespace BossMod {
+namespace Fantasia {
     using Dalamud.Game.ClientState.Conditions;
     using Dalamud.Plugin.Ipc;
     internal static class Service {

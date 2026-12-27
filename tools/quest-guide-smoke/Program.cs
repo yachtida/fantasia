@@ -1,4 +1,4 @@
-using BossMod;
+using Fantasia;
 int n=0;
 void Check(bool v){n++;if(!v)throw new Exception($"Check {n} failed");}
 var first=new QuestGuidePoint(1,2,new(5,6,7));
@@ -22,3 +22,13 @@ Check(FantasiaQuestGuideLogic.CurrentQuest(2818328,70030)==69793);
 Check(FantasiaQuestGuideLogic.CurrentQuest(2818065,99999)==99999);
 Check(FantasiaQuestGuideLogic.CurrentQuest(123,67328)==67328);
 Console.WriteLine($"PASS {n}/{n} objective selection checks");
+
+Check(FantasiaQuestGuideLogic.NextSequence(1,[1u,255u,3u,2u])==2);
+Check(FantasiaQuestGuideLogic.NextSequence(2,[1u,255u,2u])==255);
+Check(FantasiaQuestGuideLogic.NextSequence(255,[1u,255u])==null);
+Check(FantasiaQuestGuideLogic.QuestTextSheet(67355,"HeaVnz401_01819")=="quest/018/HeaVnz401_01819");
+Check(FantasiaQuestGuideLogic.QuestTextSheet(67364,"HeaVnz410_01828")=="quest/018/HeaVnz410_01828");
+Check(FantasiaQuestGuideLogic.QuestTextSheet(67364,"../x_01828")==null);
+Check(FantasiaQuestGuideLogic.PreviewText("うろうろモーグリに報告")=="うろうろモーグリに報告");
+Check(FantasiaQuestGuideLogic.PreviewText("を討伐").Contains("詳細は進行時"));
+Console.WriteLine($"PASS {n}/{n} current and next quest objectives");

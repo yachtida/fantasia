@@ -1,6 +1,6 @@
 """Check catalog coverage against FFXIV public data CSVs (optional argv[1])."""
 import csv, gzip, json, pathlib, sys
-base=pathlib.Path(__file__).resolve().parents[2]/'BossMod/Fantasia/GuideData'
+base=pathlib.Path(__file__).resolve().parents[2]/'FantasiaStandalone/GuideData'
 with gzip.open(base/'catalog-ja.json.gz','rt',encoding='utf-8') as f:
     catalog=json.load(f)
 if (base/'catalog-ja.json').exists():
@@ -32,3 +32,9 @@ assert any('攻撃しない' in w for m in bosses if m['cfc']==40 for w in m.get
 assert all(isinstance(w,str) and w.strip() for m in modules for w in m.get('critical',[]))
 print(f'PASS {sum(bool(m.get("critical")) for m in bosses)} boss stages with priority warnings; Tam-Tara Hard regression')
 print('PASS catalog structural checks')
+
+
+assert sum(bool(m.get("oid")) for m in modules)>=900
+assert sum(len(m.get("liveRules",[])) for m in modules)>=11
+assert all(r.get("text") and (r.get("cast") or r.get("oids")) for m in modules for r in m.get("liveRules",[]))
+print("PASS independent encounter identities and live event rule schema")

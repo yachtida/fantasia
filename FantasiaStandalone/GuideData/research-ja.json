@@ -768,5 +768,96 @@
       "マーカー対象は球を外周のプレートとプレートの間に捨てる。召喚阻止に使うプレート上を危険地帯にしない。",
       "妖異召喚は光柱の数と同じ人数が同時にプレートへ乗る。1→2→3人と増えるので他人と協力。"
     ]
+  },
+  "liveRules": {
+    "24:D241Liavinne": [
+      {
+        "oids": [
+          3048
+        ],
+        "type": "special",
+        "text": "ベストマンを直接攻撃しない！ 矢の対象者はベストマンへ誘導。",
+        "priority": 30
+      }
+    ],
+    "24:D242SpareBody": [
+      {
+        "oids": [
+          3051,
+          3052
+        ],
+        "type": "special",
+        "text": "紫の球をパイヨ・レイヨへ届く前に接触して消す。",
+        "priority": 30
+      }
+    ],
+    "24:D243AvereBravearm": [
+      {
+        "oids": [
+          3056
+        ],
+        "type": "special",
+        "text": "中央へ這うグルーム・トゥ・ビーを優先して倒す！",
+        "priority": 30
+      }
+    ],
+    "31:D051DemonTome": [
+      {
+        "cast": 3518,
+        "type": "special",
+        "text": "本の側面から背後へ。正面に残ると即死級。",
+        "priority": 30
+      },
+      {
+        "cast": 4818,
+        "type": "special",
+        "text": "本の背後へ移動！",
+        "priority": 30
+      },
+      {
+        "cast": 3517,
+        "type": "special",
+        "text": "床が凍る。短い移動入力で滑りを制御。",
+        "priority": 20
+      }
+    ],
+    "31:D052Byblos": [
+      {
+        "oids": [
+          4279
+        ],
+        "type": "special",
+        "text": "64ページが出現。優先して倒し、光球をボスに当てる。",
+        "priority": 30
+      },
+      {
+        "oids": [
+          4292
+        ],
+        "type": "special",
+        "text": "光球をビブロスへ誘導。かまいたちを避ける。",
+        "priority": 30
+      }
+    ],
+    "31:D053EverlivingBibliotaph": [
+      {
+        "cast": 3524,
+        "type": "special",
+        "text": "妖異召喚！ 光柱の本数分の人数でプレートに乗り封印する。",
+        "priority": 30
+      },
+      {
+        "cast": 3528,
+        "type": "special",
+        "text": "ボスの近くへ。外周のドーナツ範囲を避ける。",
+        "priority": 20
+      },
+      {
+        "cast": 3529,
+        "type": "special",
+        "text": "ボスから離れて中央の円範囲を避ける。",
+        "priority": 20
+      }
+    ]
   }
 }

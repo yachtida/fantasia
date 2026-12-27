@@ -9,7 +9,7 @@ namespace Dalamud.Plugin.Ipc
     public interface ICallGateSubscriber<A,B,R>{ void InvokeAction(A a,B b); }
     public interface ICallGateSubscriber<A,B,C,D,R>{ R InvokeFunc(A a,B b,C c,D d); }
 }
-namespace BossMod
+namespace Fantasia
 {
     using Dalamud.Game.ClientState.Conditions;
     using Dalamud.Plugin.Ipc;
@@ -80,3 +80,4 @@ namespace FFXIVClientStructs.FFXIV.Client.UI.Agent
         public static AgentMap* Instance()=>_instance;
     }
 }
+

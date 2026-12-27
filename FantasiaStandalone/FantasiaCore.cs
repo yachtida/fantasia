@@ -12,7 +12,7 @@ using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.System.Input;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 
-namespace BossMod;
+namespace Fantasia;
 
 public sealed class FantasiaOptions
 {
@@ -21,6 +21,8 @@ public sealed class FantasiaOptions
     public int ControllerSafetyVersion;
     public bool ControllerBridgeExtended;
     public bool Hints = true;
+    public bool ShowGlobalHints=true;
+    public bool ShowMechanicHints=true;
     public bool FollowDutyGuide = true;
     public bool FinderGuide = true;
     public bool GuideLock; // legacy preference retained for settings migration
@@ -62,15 +64,12 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly IDalamudPluginInterface _pi;
     private readonly string _path;
     private readonly FantasiaOptions _config;
-    private readonly FantasiaController _controller;
     private readonly FantasiaGuide _guide;
     private readonly FantasiaCurrentMove _currentMove;
     private readonly FantasiaQuestionable _questionable;
     private readonly FantasiaDutyGuide _dutyGuide;
     private bool _open;
     private readonly FantasiaHud _hud;
-    private readonly BossModuleManager _manager;
-    private readonly ZoneModuleManager _zoneManager;
     private long _previewUntil;
     private int _guidePreview; // 1 CF, 2 in-duty
     private long _lastHudError;
@@ -84,22 +83,14 @@ internal sealed class FantasiaSuite : IDisposable
     internal static FantasiaSuite? Current;
     private readonly HashSet<string> _present = new(), _previous = new();
     private long _lastSound;
-    internal FantasiaSuite(IDalamudPluginInterface pi,BossModuleManager manager,ZoneModuleManager zoneManager)
+    internal FantasiaSuite(IDalamudPluginInterface pi)
     {
         _pi = pi;
-        _manager = manager; _zoneManager = zoneManager;
         _path = Path.Combine(pi.ConfigDirectory.FullName, "fantasia-options.json");
         try { _config = JsonSerializer.Deserialize<FantasiaOptions>(File.ReadAllText(_path)) ?? new(); }
         catch { _config = new(); }
-        if (_config.ControllerSafetyVersion < 2)
-        {
-            // Prevent a crash-on-start loop after upgrading a previously enabled controller.
-            _config.Controller=false;
-            _config.ControllerSafeParty=false;
-            _config.ControllerSafetyVersion=2;
-            Save();
-        }
-        if (_config.Bindings.Length != 4) _config.Bindings = new FantasiaOptions().Bindings;
+        // Existing settings are migrated without re-enabling in-process controller input.
+        _config.Controller=false;_config.ControllerSafeParty=false;
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
         _currentMove = new(new FantasiaGameTeleport()){PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
@@ -107,15 +98,14 @@ internal sealed class FantasiaSuite : IDisposable
         _questionable = new(_currentMove);
         _guide = new(_currentMove,_questionable);
         _hud = new(pi, _config);
-        _dutyGuide = new(_config,manager,_hud);
-        _controller = new(_config);
+        _dutyGuide = new(_config,_hud);
         Current = this;
         pi.UiBuilder.Draw += Draw;
         Service.Framework.Update += Update;
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia stop 移動中止" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -152,7 +142,8 @@ internal sealed class FantasiaSuite : IDisposable
         if (_disposed) return;
         try
         {
-            _controller.Update();
+            try{_dutyGuide.UpdateProgress();}
+            catch(Exception e){if(Environment.TickCount64-_lastHudError>10000){_lastHudError=Environment.TickCount64;Service.Logger.Error(e,"Fantasia encounter scan");}}
             if(!_config.Navigation&&_currentMove.Busy)_currentMove.Cancel();
             _currentMove.Update();
             _questionable.Update();
@@ -194,30 +185,8 @@ internal sealed class FantasiaSuite : IDisposable
             {
                 if (ImGui.BeginTabItem("操作"))
                 {
-                    var dirty = ImGui.Checkbox("追加ボタン入力診断（安全モード）", ref _config.Controller);
-                    dirty |= ImGui.Checkbox("PT選択だけ有効（任意）",ref _config.ControllerSafeParty);
-                    ImGui.TextWrapped("クラッシュ報告を受け、ネイティブWXHB入力フックと生活パレット切替を無効にしています。まず入力診断で4ボタンを確認してください。");
-
-
-                    dirty |= ImGui.Checkbox("F13～F16を使用（割り当てられる場合）",ref _config.ControllerBridgeExtended);
-                    ImGui.TextWrapped(_config.ControllerBridgeExtended
-                        ? "OpenControllerで L4=F13、R4=F14、PL=F15、PR=F16 を割り当てます。"
-                        : "OpenControllerで L4=Ctrl+Alt+Shift+F9、R4=Ctrl+Alt+Shift+F10、PL=Ctrl+Alt+Shift+F11、PR=Ctrl+Alt+Shift+F12 を割り当てます。");
-                    ImGui.TextWrapped("通常の操作は外部の仮想Xboxコントローラーで行います。HIDの直接読み取りはクラッシュ対策のため廃止しました。キーは押している間だけ送る設定にしてください。");
-                    ImGui.Text($"入力: {_controller.Status}");
-                    ImGui.Text($"L4 {(_controller.Mask & 1)}   R4 {((_controller.Mask >> 1)&1)}   PL {((_controller.Mask >> 2)&1)}   PR {((_controller.Mask >> 3)&1)}");
-                    string[] labels = ["L4", "R4", "PL", "PR"];
-                    string[] options = ["なし", "WXHB左", "WXHB右", "PT前", "PT次", "生活パレット"];
-                    for (int i = 0; i < 4; ++i)
-                    {
-                        if (ImGui.BeginCombo(labels[i], _config.Bindings[i]))
-                        {
-                            foreach (var option in options) if (ImGui.Selectable(option, _config.Bindings[i] == option)) { _config.Bindings[i] = option; dirty = true; }
-                            ImGui.EndCombo();
-                        }
-                    }
-                    ImGui.TextWrapped("WXHBと生活パレットの割り当ては保存しますが安全モードでは動作しません。");
-                    if (dirty) Save();
+                    ImGui.TextWrapped("コントローラーのボタン拡張は外部の入力ソフトに委ねます。Fantasiaはゲーム内の入力フック・HID読み取りを行いません。");
+                    ImGui.TextWrapped("ゲーム内マクロに /fantasia（設定）、/fantasia moveflag（旗へ移動）、/fantasia stop（移動停止）を登録してホットバーから使えます。");
                     ImGui.EndTabItem();
                 }
                 if (ImGui.BeginTabItem("攻略"))
@@ -244,9 +213,9 @@ internal sealed class FantasiaSuite : IDisposable
                     dirty |= ImGui.Checkbox("方向・行動アイコン", ref _config.Icons);
                     dirty |= ImGui.Checkbox("新しい指示でSEを鳴らす", ref _config.Sound);
                     dirty |= ImGui.SliderInt("SE音量", ref _config.Volume, 0, 100);
-                    var hintConfig = BossModuleManager.Config;
-                    if (ImGui.Checkbox("全体攻撃のヒント", ref hintConfig.ShowGlobalHints)) hintConfig.Modified.Fire();
-                    if (ImGui.Checkbox("個人へのヒント", ref hintConfig.ShowPlayerHints)) hintConfig.Modified.Fire();
+                    dirty |= ImGui.Checkbox("全体攻撃のヒント", ref _config.ShowGlobalHints);
+                    dirty |= ImGui.Checkbox("その他の技のヒント", ref _config.ShowMechanicHints);
+                    ImGui.TextWrapped("独自の詠唱検知・攻略データを使用。未移植の複合ギミックや非詠唱ギミックは進行メモを確認してください。");
                     ImGui.TextWrapped("メモの位置・濃度はプレビューしながら調整できます。設定を閉じるとプレビューが終了します。");
                     if (ImGui.Button("SEテスト")) PlayCue("散開");
                     ImGui.SameLine(); if(ImGui.Button("通知プレビュー（8秒）")) { _previewUntil=Environment.TickCount64+8000; _open=false; }
@@ -268,7 +237,7 @@ internal sealed class FantasiaSuite : IDisposable
                         changed|=ImGui.Checkbox("戦闘状態になってもフィールド移動を継続",ref _config.ContinueInCombat);
                         changed|=ImGui.Checkbox("旗へ移動するとき時短テレポート（ギル消費あり）",ref _config.AutoTeleport);
                         changed|=ImGui.SliderInt("1回のテレポ上限ギル",ref _config.TeleportMaxGil,0,99999);
-                        ImGui.TextWrapped("テレポは解放済みで同じ目的地地図・上限内のものだけ。近い旗は直接移動します。/fantasia moveflag tp で一回だけ許可。");
+                        ImGui.TextWrapped("テレポは解放済みで同じ目的地地図・上限内のものだけ。同一エリアでは実際の経路を比較します。/fantasia moveflag tp で一回だけ許可。nearest で最寄りへ明示テレポ。");
                         changed|=ImGui.Checkbox("飛行可能なら飛行を優先",ref _config.AutoFly);
                         changed|=ImGui.Checkbox("到着時に通知音",ref _config.ArrivalSound);
                         changed|=ImGui.SliderInt("到着通知音の音量",ref _config.ArrivalVolume,0,100);
@@ -319,34 +288,22 @@ internal sealed class FantasiaSuite : IDisposable
             List<FantasiaHudLine> rows = [];
             HashSet<string> seen = [];
             _present.Clear();
-            var settings = BossModuleManager.Config;
-            var module = _dutyGuide.CombatModule ?? _manager.ActiveModule;
-            var zone = _zoneManager.ActiveModule;
-            if (settings.ShowGlobalHints && module?.StateMachine.ActivePhase == null && zone?.WantDrawHints() == true)
+            foreach(var cue in _dutyGuide.CombatCues)
             {
-                foreach (var hint in zone.CalculateGlobalHints()) Add(hint, FantasiaHudTone.Title);
-            }
-            else if (module != null && module.Raid[PartyState.PlayerSlot] is {} player)
-            {
-                if (module.StateMachine.ActiveState == null && settings.ShowPrePullHints && module.Info is { HasPrePullHints: true } info && settings.ShowPrePullHintsFor(info.PrimaryActorOID))
-                    foreach (var hint in module.PrePullHints) Add(hint, FantasiaHudTone.Normal);
-                // Draw the player's immediate risks first; don't hide global messages behind guide cards.
-                if (settings.ShowPlayerHints)
-                    foreach (var (hint,risk) in module.CalculateHintsForRaidMember(PartyState.PlayerSlot, player))
-                        Add(hint, risk ? FantasiaHudTone.Warning : FantasiaHudTone.Safe);
-                if (settings.ShowGlobalHints)
-                    foreach (var hint in module.CalculateGlobalHints(player)) Add(hint, FantasiaHudTone.Title);
+                bool raidwide=cue.Type=="raidwide";
+                if(raidwide&&!_config.ShowGlobalHints || !raidwide&&!_config.ShowMechanicHints)continue;
+                var text=_dutyGuide.CueText(cue);
+                string category=cue.Type switch {"raidwide"=>"全体攻撃","stack"=>"集合","spread"=>"散開","gaze"=>"背を向ける","interrupt"=>"中断","tank"=>"強攻撃","special"=>"ギミック",_=>"回避"};
+                Add(text,raidwide?FantasiaHudTone.Title:FantasiaHudTone.Warning,category);
             }
             _hud.Combat(rows);
             _previous.Clear();
             _previous.UnionWith(_present);
 
-            void Add(string raw, FantasiaHudTone tone)
+            void Add(string text, FantasiaHudTone tone,string cue)
             {
-                if (rows.Count >= 7 || string.IsNullOrWhiteSpace(raw)) return;
-                var text = HintTranslation.Translate(raw);
+                if (rows.Count >= 7 || string.IsNullOrWhiteSpace(text)) return;
                 if (!seen.Add(text)) return;
-                var cue = FantasiaLogic.Classify(raw);
                 rows.Add(new(text,tone,cue));
                 if (cue.Length > 0 && _present.Add(cue) && !_previous.Contains(cue) && _config.Sound && Environment.TickCount64-_lastSound > 900)
                 {
@@ -410,8 +367,8 @@ internal sealed class FantasiaSuite : IDisposable
         _questionable.Dispose();
         _currentMove.Arrived -= PlayArrival;
         _currentMove.Dispose();
-        _controller.Dispose();
         if (OperatingSystem.IsWindows()) PlaySoundW(null,0,0);
         Current = null;
     }
 }
+

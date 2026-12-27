@@ -1,4 +1,4 @@
-using BossMod;
+using Fantasia;
 int n=0;
 void Check(bool ok){n++;if(!ok)throw new Exception($"Check {n} failed");}
 var p=new DutyGuideProgress();
@@ -35,3 +35,45 @@ var gubal=catalog.Bosses(31);Check(gubal.Count==3);
 Check(DutyGuideMemo.Build(gubal[2],8,id=>$"技{id}").Any(x=>x.Text.Contains("プレート")&&x.Text.Contains("球")));
 Check(DutyGuideMemo.Build(gubal[1],8,id=>$"技{id}").Any(x=>x.Text.Contains("ボーンシェイカー")));
 Console.WriteLine($"PASS {n}/{n} progression and richer memo checks");
+
+// Independent encounter tracking: match the actual BMR-derived OID, not speculative name text.
+var stages=catalog.Bosses(24);
+Check(stages.All(x=>x.Oid!=0));
+var progress2=new DutyGuideProgress();progress2.Enter(24,stages.Count);
+var tracker=new DutyEncounterTracker(progress2);
+EncounterActor A(ulong id,uint oid,uint name,bool hostile=true,bool combat=true,bool dead=false,uint cast=0,float x=0)=>new(id,oid,name,x,hostile,combat,dead,cast,3,false);
+var boss1=A(11,stages[0].Oid,stages[0].NameId);
+var add=A(12,0xBE8,999);
+tracker.Update(stages,[],[add]);Check(progress2.Active==-1);
+tracker.Update(stages,[],[boss1,add]);Check(progress2.Active==0&&tracker.Active?.Id==11);
+Check(tracker.Cues.Any(x=>x.Text.Contains("直接攻撃しない")));
+tracker.Update(stages,[],[boss1 with {Cast=2393},add]);Check(tracker.Cues.Any(x=>x.Action==2393));
+tracker.Update(stages,[],[]);Check(progress2.Completed==-1);
+tracker.Update(stages,[],[boss1 with {Dead=true}]);Check(progress2.Completed==0&&progress2.Next==1);
+var boss2=A(21,stages[1].Oid,stages[1].NameId);
+tracker.Update(stages,[],[boss2,A(22,0xBEB,0,hostile:false)]);Check(progress2.Active==1&&tracker.Cues.Any(x=>x.Text.Contains("紫の球")));
+progress2.Wipe();tracker.Clear();Check(progress2.Next==1&&tracker.Cues.Count==0);
+tracker.Update(stages,[],[boss2 with {Dead=true}]);Check(progress2.Completed==0);
+var boss3=A(31,stages[2].Oid,stages[2].NameId);
+tracker.Update(stages,[],[boss3,A(32,0xBF0,0)]);Check(progress2.Active==2&&tracker.Cues.Any(x=>x.Text.Contains("グルーム")));
+tracker.Update(stages,[],[boss3 with {Dead=true}]);Check(progress2.Ended);
+var gubal2=catalog.Bosses(31);progress2.Enter(31,gubal2.Count);tracker.Clear();
+var book=A(41,gubal2[0].Oid,gubal2[0].NameId,cast:3518);
+tracker.Update(gubal2,[],[book]);Check(tracker.Cues.Any(x=>x.Action==3518&&x.Text.Contains("背後")));
+tracker.Update(gubal2,[],[book with {Dead=true}]);Check(progress2.Completed==0);
+var byblos=A(42,gubal2[1].Oid,gubal2[1].NameId);
+tracker.Update(gubal2,[],[byblos,A(43,0x10B7,0)]);Check(tracker.Cues.Any(x=>x.Text.Contains("64ページ")));
+var final=A(44,gubal2[2].Oid,gubal2[2].NameId,cast:3524);
+tracker.Update(gubal2,[],[final]);Check(progress2.Active==2&&tracker.Cues.Any(x=>x.Action==3524&&x.Text.Contains("光柱")));
+var variants=catalog.Bosses(2);
+for(int i=0;i<3;i++)
+{
+    float x=i==0?0:i==1?-20:-35;
+    Check(DutyEncounterTracker.FindStage(variants,A(50,variants[i].Oid,variants[i].NameId,x:x),0)==i);
+}
+int verified=0;
+foreach(var duty in catalog.Duties)
+    foreach(var stage in catalog.Bosses(duty))
+        if(stage.Oid!=0)verified++;
+Check(verified>=850);
+Console.WriteLine($"PASS {n}/{n} independent encounter and guide checks; {verified} registered boss OIDs");

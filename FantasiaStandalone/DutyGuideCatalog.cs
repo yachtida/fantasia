@@ -3,7 +3,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Text.Json;
 
-namespace BossMod;
+namespace Fantasia;
 
 internal sealed class DutyGuideCard
 {
@@ -12,10 +12,19 @@ internal sealed class DutyGuideCard
     public string Text { get; set; } = "";
     public int Priority { get; set; }
 }
+internal sealed class DutyLiveRule
+{
+    public uint Cast {get;set;}
+    public uint[] Oids {get;set;}=[];
+    public string Type {get;set;}="";
+    public string Text {get;set;}="";
+    public int Priority {get;set;}=20;
+}
 internal sealed class DutyGuideStage
 {
     public uint Cfc { get; set; }
     public uint NameId { get; set; }
+    public uint Oid { get; set; }
     public string Module { get; set; } = "";
     public string Kind { get; set; } = "boss";
     public bool Dungeon { get; set; }
@@ -23,6 +32,7 @@ internal sealed class DutyGuideStage
     public int Variant { get; set; }
     public string Maturity { get; set; } = "";
     public DutyGuideCard[] Cards { get; set; } = [];
+    public DutyLiveRule[] LiveRules {get;set;}=[];
     public string[] Notes { get; set; } = [];
     public string[] Critical { get; set; } = [];
     public string Source { get; set; } = "";
@@ -83,3 +93,4 @@ internal sealed class DutyGuideCatalog
     public IEnumerable<uint> Duties=>_bosses.Keys;
     public bool Has(uint cfc)=>_bosses.ContainsKey(cfc);
 }
+

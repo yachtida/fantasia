@@ -7,3 +7,5 @@ logs/
 
 # Uncompressed generated catalog (embedded gzip is tracked).
 /BossMod/Fantasia/GuideData/catalog-ja.json
+
+/FantasiaStandalone/GuideData/catalog-ja.json
