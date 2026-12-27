@@ -323,15 +323,19 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
     private void QuestPointButtons(QuestGuidePoint point,bool issuer,uint questId,byte sequence)
     {
         if(ImGui.SmallButton(issuer?"受注地点をマーク":"目的地をマーク"))
+        {
+            if(issuer)NoteQuestIntent(questId);
             _questMoveStatus=FlagQuestPoint(ResolveNpc(point),true)?"":"旗を設定できませんでした。ゲームの状態を確認してください。";
+        }
         ImGui.SameLine();
         ImGui.BeginDisabled(questionable.Running||currentMove.WaitingTeleport||currentMove.PlanningTeleport);
-        if(ImGui.SmallButton(issuer?"受注地点へ移動":"目的地へ移動"))MoveQuestPoint(point,questId,sequence);
+        if(ImGui.SmallButton(issuer?"受注地点へ移動":"目的地へ移動")){if(issuer)NoteQuestIntent(questId);MoveQuestPoint(point,questId,sequence);}
         ImGui.EndDisabled();
     }
 
     internal unsafe void MoveSelectedQuest()
     {
+        UpdateAutoTrack(true);
         if(options.SelectedQuestId==0){_questMoveStatus="";currentMove.StartFlag();return;}
         var mgr=QuestManager.Instance();
         if(mgr==null||!Service.PlayerState.IsLoaded)return;
@@ -714,10 +718,11 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
                 NativeQuestCommand(quest,action switch{NativeNavAction.Track=>NativeQuestAction.Track,NativeNavAction.Mark=>NativeQuestAction.Mark,NativeNavAction.Start=>NativeQuestAction.Start,_=>NativeQuestAction.Move});
                 return;
             }
-            if(action==NativeNavAction.Start&&questionable.Connected){questionable.Start(quest.Id);return;}
+            if(action==NativeNavAction.Start&&questionable.Connected){NoteQuestIntent(quest.Id);questionable.Start(quest.Id);return;}
             if(Sheet<Quest>()?.GetRowOrDefault(quest.Id) is Quest q&&q.IssuerLocation.IsValid)
             {
                 var point=Point(q.IssuerLocation.Value);
+                if(action is NativeNavAction.Mark or NativeNavAction.Move)NoteQuestIntent(quest.Id);
                 if(action==NativeNavAction.Mark)_questMoveStatus=FlagQuestPoint(ResolveNpc(point),true)?"旗を設定しました。":"旗を設定できませんでした。";
                 else if(action==NativeNavAction.Move)MoveQuestPoint(point,quest.Id,0);
             }

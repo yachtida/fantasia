@@ -8,11 +8,11 @@ try
 {
     var path=Path.Combine(directory,"fantasia-options.json");
     var initial=FantasiaConfigStore.Load(path);
-    Check(initial.NativeExclusiveBumpers);
+    Check(initial.NativeExclusiveBumpers&&initial.AutoTrackNewQuest);
     Check(initial.FinderLoadingMemo&&initial.FinderEntrySeconds==15&&initial.FinderCloseOnAttack&&initial.FinderNativeWindow&&initial.Bookmarks.Count==0);
     Check(initial.Navigation&&initial.Hints&&!initial.AutoTeleport&&initial.FinderMemoLines==5);
     var set=new FantasiaOptions {Navigation=false,Hints=false,ShowGlobalHints=false,ShowMechanicHints=false,FollowDutyGuide=false,FinderGuide=false,FinderLoadingMemo=false,FinderEntrySeconds=30,FinderCloseOnAttack=false,FinderNativeWindow=false,Bookmarks=[new(1,"宿屋",130,1,1.25f,12.5f,-24.75f,true),new(2,"旗",131,2,99,0,42,false)],
-        NavigationWindowOpen=true,NativeExclusiveBumpers=false,SelectedQuestId=67355,NotificationSize=40,NotificationWarningColor=0xFF1122FF,NotificationRaidwideColor=0xFF880033,NotificationNormalColor=0xFF123456,NotificationBackground=71,HintX=11,HintY=12,GuideX=22,GuideY=23,FinderX=34,FinderY=35,FinderBackground=44,GuideBackground=55,FinderMemoLines=7,GuideMemoLines=10,
+        NavigationWindowOpen=true,NativeExclusiveBumpers=false,AutoTrackNewQuest=false,SelectedQuestId=67355,NotificationSize=40,NotificationWarningColor=0xFF1122FF,NotificationRaidwideColor=0xFF880033,NotificationNormalColor=0xFF123456,NotificationBackground=71,HintX=11,HintY=12,GuideX=22,GuideY=23,FinderX=34,FinderY=35,FinderBackground=44,GuideBackground=55,FinderMemoLines=7,GuideMemoLines=10,
         PreferRealm=false,AutoSprint=false,AutoTeleport=true,TeleportMaxGil=554,AutoFly=false,AutoMount=false,AutoDismount=true,ContinueInCombat=false,ArrivalSound=false,ArrivalVolume=70,Volume=18,
         Greetings=true,Start="こんにちは！",End="またね！",StartDelay=6,EndDelay=8,Icons=false,Sound=true,Gear=false};
     FantasiaConfigStore.Save(path,set);

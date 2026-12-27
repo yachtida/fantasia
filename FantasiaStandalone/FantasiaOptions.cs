@@ -35,6 +35,7 @@ public sealed class FantasiaOptions
     public bool NavigationWindowOpen;
     public bool NativeExclusiveBumpers = true;
     public uint SelectedQuestId;
+    public bool AutoTrackNewQuest=true;
     public List<FantasiaBookmark> Bookmarks=[];
     public bool PreferRealm = true;
     public bool AutoFly = true;

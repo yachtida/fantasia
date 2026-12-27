@@ -123,3 +123,23 @@ internal static class FantasiaQuestGuideLogic
     };
 }
 
+
+// Detect newly accepted quests from the complete live quest list. The first
+// readable sample for each character is a baseline, never an acceptance event.
+// A manually cleared selection stays cleared until a genuinely new quest arrives.
+internal sealed class QuestAutoTracker
+{
+    private ulong _owner;
+    private HashSet<uint>? _previous;
+    public void Reset(){_owner=0;_previous=null;}
+    public uint Observe(ulong owner,IEnumerable<uint> accepted,uint preferred=0)
+    {
+        if(owner==0){Reset();return 0;}
+        var current=accepted.Where(id=>id>=0x10000&&id<0x20000).ToHashSet();
+        if(owner!=_owner||_previous==null){_owner=owner;_previous=current;return 0;}
+        var added=current.Where(x=>!_previous.Contains(x)).ToArray();
+        _previous=current;
+        if(preferred!=0&&added.Contains(preferred))return preferred;
+        return added.Length==1?added[0]:0;
+    }
+}

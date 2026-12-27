@@ -124,6 +124,7 @@ internal sealed class FantasiaSuite : IDisposable
             if(!_config.Navigation&&_currentMove.Busy)_currentMove.Cancel();
             _currentMove.Update();
             _questionable.Update();
+            _guide.UpdateAutoTrack();
             _nativeQuests.Update();
             _nativeFinder.Update();
             TryArmEntryGreeting();
@@ -291,6 +292,8 @@ internal sealed class FantasiaSuite : IDisposable
                         if(ImGui.SmallButton("到着音テスト"))PlayCue("移動到着",_config.ArrivalVolume);
                         if(changed){_currentMove.PreferRealm=_config.PreferRealm;_currentMove.AutoMount=_config.AutoMount;_currentMove.AutoSprint=_config.AutoSprint;_currentMove.AutoDismount=_config.AutoDismount;_currentMove.ContinueInCombat=_config.ContinueInCombat;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
                         ImGui.Separator();
+                        if(ImGui.Checkbox("新規受注クエストを自動追跡（questflag）",ref _config.AutoTrackNewQuest))Save();
+                        ImGui.TextDisabled("受注時に追跡対象を更新。手動設定・解除も可能です。");
                         if(ImGui.Button(_config.NavigationWindowOpen?"探索ナビを閉じる":"探索ナビを別ウィンドウで開く"))ToggleNavigationWindow();
                         ImGui.TextWrapped("風脈・進行中クエスト・自動進行・未解放IDは独立ウィンドウで操作できます。 /fantasia nav でも開閉できます。");
                         if(ImGui.Button(_nativeQuests.IsOpen?"ネイティブ探索ナビを閉じる":"ネイティブ探索ナビを開く（実験的）"))_nativeQuests.Toggle();

@@ -82,3 +82,15 @@ Check(FantasiaQuestGuideLogic.PickGateway([localGate,crystalGate])==localGate);
 Check(FantasiaQuestGuideLogic.PickGateway([farGate,crystalGate])==crystalGate);
 Check(FantasiaQuestGuideLogic.PickGateway([crystalGate with{Distance=float.NaN}])==null);
 Console.WriteLine($"PASS {n}/{n} area radius, verified NPC and gateway selection checks");
+
+var tracking=new QuestAutoTracker();
+Check(tracking.Observe(123,[0x10001,0x10002])==0); // do not select old quests at plugin load
+Check(tracking.Observe(123,[0x10001,0x10002,0x10003])==0x10003);
+Check(tracking.Observe(123,[0x10001,0x10002,0x10003])==0); // manual override/clear is untouched
+Check(tracking.Observe(123,[0x10001,0x10002])==0); // completion doesn't choose a random old quest
+Check(tracking.Observe(123,[0x10001,0x10002,0x10004,0x10005],0x10005)==0x10005);
+Check(tracking.Observe(123,[0x10001,0x10002,0x10004,0x10005,0x10006,0x10007])==0); // ambiguous batch
+Check(tracking.Observe(456,[0x10011])==0); // character change
+Check(tracking.Observe(456,[0x10011,0x10012])==0x10012);
+tracking.Reset();Check(tracking.Observe(456,[0x10011,0x10012])==0); // after turning setting back on
+Console.WriteLine($"PASS {n}/{n} quest tracking, area radius, NPC and gateway selection checks");
