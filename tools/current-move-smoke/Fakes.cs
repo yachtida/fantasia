@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace Dalamud.Game.ClientState.Conditions
 {
-    public enum ConditionFlag { InCombat, BoundByDuty, BetweenAreas, WatchingCutscene, WatchingCutscene78, OccupiedInCutSceneEvent, Mounted, InFlight, Diving }
+    public enum ConditionFlag { InCombat, BoundByDuty, BetweenAreas, WatchingCutscene, WatchingCutscene78, OccupiedInCutSceneEvent, Mounted, InFlight, Diving, Unconscious }
 }
 namespace Dalamud.Plugin.Ipc
 {

@@ -4,7 +4,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Dalamud.Game.ClientState.Conditions;
 var api=Service.PluginInterface;
-var nav=new FantasiaCurrentMove(){AutoMount=false};
+var nav=new FantasiaCurrentMove(){AutoMount=false,ContinueInCombat=false};
 int arrivals=0;nav.Arrived+=()=>arrivals++;
 int n=0;
 void Check(bool result){n++;if(!result)throw new Exception($"check {n} failed: {nav.Status}");}
@@ -135,6 +135,20 @@ unsafe
     Service.ObjectTable.LocalPlayer.Position=default;smart.StartFlag(true);
     Check(!smart.Busy&&tp.Calls==4);
 }
+// Default field movement continues through incidental combat, but never mounts in combat or enters duties.
+Service.ClientState.TerritoryType=10;Service.ObjectTable.LocalPlayer!.Position=default;
+var follow=new FantasiaCurrentMove(){AutoMount=false};
+follow.Start(10,dest);api.Next.SetResult([dest]);follow.Update();
+int stops=api.Stops;Service.Condition[ConditionFlag.InCombat]=true;follow.Update();
+Check(follow.Busy&&api.Running&&api.Stops==stops);
+Service.Condition[ConditionFlag.BoundByDuty]=true;follow.Update();Check(!follow.Busy&&api.Stops==stops+1);
+Service.Condition[ConditionFlag.BoundByDuty]=false;Service.Condition[ConditionFlag.InCombat]=false;
+follow.AutoMount=true;follow.Start(10,dest);int mounts=ActionManager.MountRequests;
+Service.Condition[ConditionFlag.InCombat]=true;follow.Update();Check(follow.Busy&&ActionManager.MountRequests==mounts&&!api.LastFindFly);
+api.Next.SetResult([dest]);follow.Update();Check(follow.Busy&&api.Running);
+Service.Condition[ConditionFlag.Unconscious]=true;follow.Update();Check(!follow.Busy&&!api.Running);
+Service.Condition[ConditionFlag.Unconscious]=false;Service.Condition[ConditionFlag.InCombat]=false;
+follow.Dispose();
 Console.WriteLine($"PASS {n}/{n} vnavmesh and teleport integration checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService
 {

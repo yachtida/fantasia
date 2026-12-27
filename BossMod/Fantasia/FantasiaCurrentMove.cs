@@ -37,6 +37,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private const uint MountRoulette = 9;
     public bool PreferFlight {get;set;}=true;
     public bool AutoMount {get;set;}=true;
+    public bool ContinueInCombat {get;set;}=true;
     public event Action? Arrived;
     private bool _ownsPath;
     private long _started;
@@ -46,12 +47,12 @@ internal sealed class FantasiaCurrentMove : IDisposable
     public string Status { get; private set; } = "風脈を選ぶとvnavmeshで移動します。交感は手動です。";
     public bool Busy => WaitingTeleport || _waitingMount || _pending != null || _ownsPath;
 
-    private static bool CanMove() => Service.PlayerState.IsLoaded && Service.ObjectTable.LocalPlayer != null &&
-        !Service.ClientState.IsPvP && !Service.Condition[ConditionFlag.InCombat] &&
+    private static bool CanMove(bool continueCombat=false) => Service.PlayerState.IsLoaded && Service.ObjectTable.LocalPlayer != null &&
+        !Service.ClientState.IsPvP && !Service.Condition[ConditionFlag.Unconscious] && (continueCombat || !Service.Condition[ConditionFlag.InCombat]) &&
         !Service.Condition[ConditionFlag.BoundByDuty] && !Service.Condition[ConditionFlag.BetweenAreas] &&
         !Service.Condition[ConditionFlag.WatchingCutscene] && !Service.Condition[ConditionFlag.WatchingCutscene78] &&
         !Service.Condition[ConditionFlag.OccupiedInCutSceneEvent] && !Service.Condition[ConditionFlag.Diving];
-    private bool SameContext() => CanMove() && _territory == Service.ClientState.TerritoryType &&
+    private bool SameContext() => CanMove(ContinueInCombat) && _territory == Service.ClientState.TerritoryType &&
         _player == Service.PlayerState.ContentId;
     private static bool Finite(Vector3 p) => float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z);
 
@@ -252,7 +253,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             try{UpdateTeleport();}catch(Exception e){Cancel("テレポ後の移動に失敗しました。");Service.Logger.Debug(e,"Fantasia teleport continuation");}
             return;
         }
-        if (!SameContext()) { Cancel("エリア・キャラクター・戦闘状態の変化により中止しました。"); return; }
+        if (!SameContext()) { Cancel("移動できない状態またはエリア・キャラクターの変化により中止しました。"); return; }
         try
         {
             var here = Service.ObjectTable.LocalPlayer!.Position;
@@ -263,7 +264,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
                 if(Vector3.Distance(here,_start)>5f||_running.InvokeFunc()||_otherPending.InvokeFunc())
                 {Cancel("別の移動が始まったため中止しました。");return;}
                 if(Mounted){BeginPath(PreferFlight&&CanFlyHere());return;}
-                if(!AutoMount){BeginPath(false);return;}
+                if(!AutoMount||Service.Condition[ConditionFlag.InCombat]){BeginPath(false);return;}
                 if(!_mountAttempted)
                 {
                     _mountAttempted=true;

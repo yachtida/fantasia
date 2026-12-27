@@ -30,3 +30,23 @@ internal static class FantasiaLogic
         return true;
     }
 }
+
+// Timings are measured only while controllable. Ignore movement during cutscenes/loading.
+internal sealed class FantasiaGreetingWait(bool waitForMovement, int delaySeconds)
+{
+    private System.Numerics.Vector3? _origin;
+    private long? _due;
+    public bool Ready(long now, bool blocked, System.Numerics.Vector3 position)
+    {
+        if(blocked){_origin=null;_due=null;return false;}
+        if(_due is {} due)return now>=due;
+        if(waitForMovement)
+        {
+            if(_origin is not {} origin){_origin=position;return false;}
+            var delta=position-origin;
+            if(delta.X*delta.X+delta.Z*delta.Z<0.25f*0.25f)return false;
+        }
+        _due=now+Math.Clamp(delaySeconds,0,15)*1000L;
+        return now>=_due.Value;
+    }
+}

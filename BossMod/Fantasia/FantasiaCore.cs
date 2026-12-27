@@ -39,6 +39,7 @@ public sealed class FantasiaOptions
     public bool Navigation = true;
     public bool AutoFly = true;
     public bool AutoMount = true;
+    public bool ContinueInCombat = true;
     public bool AutoTeleport;
     public int TeleportMaxGil=2000;
     public bool ArrivalSound = true;
@@ -73,7 +74,7 @@ internal sealed class FantasiaSuite : IDisposable
     private long _lastHudError;
     private uint _duty;
     private string? _pending;
-    private long _due;
+    private FantasiaGreetingWait? _greetingWait;
     private uint _pendingTerritory;
     private ulong _pendingPlayer;
     private bool _sentStart, _sentEnd;
@@ -99,7 +100,7 @@ internal sealed class FantasiaSuite : IDisposable
         if (_config.Bindings.Length != 4) _config.Bindings = new FantasiaOptions().Bindings;
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
-        _currentMove = new(new FantasiaGameTeleport()){PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
+        _currentMove = new(new FantasiaGameTeleport()){PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
         _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
         _guide = new(_currentMove,_questionable);
@@ -126,23 +127,23 @@ internal sealed class FantasiaSuite : IDisposable
         var id = Service.DutyState.ContentFinderCondition.RowId;
         if (id == 0 || (_duty == id && _sentStart)) return;
         _duty = id; _sentStart = true; _sentEnd = false;
-        Schedule(_config.Start, _config.StartDelay);
+        Schedule(_config.Start, _config.StartDelay, true);
     }
     private void DutyCompleted(Dalamud.Game.DutyState.IDutyStateEventArgs _)
     {
         var id = Service.DutyState.ContentFinderCondition.RowId;
         if (id == 0 || _sentEnd) return;
         _duty = id; _sentEnd = true;
-        Schedule(_config.End, _config.EndDelay);
+        Schedule(_config.End, _config.EndDelay, false);
     }
-    private void Schedule(string text, int delay)
+    private void Schedule(string text, int delay, bool waitForMovement)
     {
         _pending = null;
         if (!_config.Greetings || !FantasiaLogic.SafeGreeting(text)) return;
         _pending = text.Trim();
         _pendingTerritory = Service.ClientState.TerritoryType;
         _pendingPlayer = Service.PlayerState.ContentId;
-        _due = Environment.TickCount64 + Math.Clamp(delay, 0, 15) * 1000;
+        _greetingWait = new(waitForMovement,delay);
     }
     private void Update(IFramework _)
     {
@@ -156,7 +157,8 @@ internal sealed class FantasiaSuite : IDisposable
             if (_pending != null && (!_config.Greetings || !Service.PlayerState.IsLoaded ||
                 Service.PlayerState.ContentId != _pendingPlayer || Service.ClientState.TerritoryType != _pendingTerritory ||
                 Service.DutyState.ContentFinderCondition.RowId != _duty)) _pending = null;
-            if (_pending != null && Environment.TickCount64 >= _due)
+            if (_pending != null && _greetingWait != null && Service.ObjectTable.LocalPlayer is {} player &&
+                _greetingWait.Ready(Environment.TickCount64, GreetingBlocked(), player.Position))
             {
                 var msg = _pending; _pending = null;
                 if (Service.PartyList.Length > 1) SendCommand("/p " + msg);
@@ -164,6 +166,11 @@ internal sealed class FantasiaSuite : IDisposable
         }
         catch (Exception e) { _pending = null; Service.Logger.Error(e, "Fantasia update"); }
     }
+    private static bool GreetingBlocked() =>
+        Service.Condition[ConditionFlag.BetweenAreas] || Service.Condition[ConditionFlag.BetweenAreas51] ||
+        Service.Condition[ConditionFlag.WatchingCutscene] || Service.Condition[ConditionFlag.WatchingCutscene78] ||
+        Service.Condition[ConditionFlag.OccupiedInCutSceneEvent] || Service.Condition[ConditionFlag.OccupiedInEvent] ||
+        Service.Condition[ConditionFlag.Unconscious] || Service.PartyList.Length <= 1;
     internal static unsafe void SendCommand(string command)
     {
         if (!Service.PlayerState.IsLoaded || UIModule.Instance() == null) return;
@@ -254,6 +261,7 @@ internal sealed class FantasiaSuite : IDisposable
                     if (_config.Navigation)
                     {
                         var changed=ImGui.Checkbox("マウント可能なら自動騎乗",ref _config.AutoMount);
+                        changed|=ImGui.Checkbox("戦闘状態になってもフィールド移動を継続",ref _config.ContinueInCombat);
                         changed|=ImGui.Checkbox("旗へ移動するとき時短テレポート（ギル消費あり）",ref _config.AutoTeleport);
                         changed|=ImGui.SliderInt("1回のテレポ上限ギル",ref _config.TeleportMaxGil,0,99999);
                         ImGui.TextWrapped("テレポは解放済みで同じ目的地地図・上限内のものだけ。近い旗は直接移動します。/fantasia moveflag tp で一回だけ許可。");
@@ -261,7 +269,7 @@ internal sealed class FantasiaSuite : IDisposable
                         changed|=ImGui.Checkbox("到着時に通知音",ref _config.ArrivalSound);
                         changed|=ImGui.SliderInt("到着通知音の音量",ref _config.ArrivalVolume,0,100);
                         if(ImGui.SmallButton("到着音テスト"))PlayCue("移動到着",_config.ArrivalVolume);
-                        if(changed){_currentMove.AutoMount=_config.AutoMount;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
+                        if(changed){_currentMove.AutoMount=_config.AutoMount;_currentMove.ContinueInCombat=_config.ContinueInCombat;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
                         _guide.DrawNavigation();
                     }
                     ImGui.EndTabItem();
@@ -270,10 +278,10 @@ internal sealed class FantasiaSuite : IDisposable
                 {
                     var dirty = ImGui.Checkbox("開始・終了の定型文を送信", ref _config.Greetings);
                     dirty |= ImGui.InputText("開始", ref _config.Start, 100);
-                    dirty |= ImGui.SliderInt("開始から (秒)", ref _config.StartDelay, 0, 15);
+                    dirty |= ImGui.SliderInt("初回移動から (秒)", ref _config.StartDelay, 0, 15);
                     dirty |= ImGui.InputText("終了", ref _config.End, 100);
                     dirty |= ImGui.SliderInt("終了から (秒)", ref _config.EndDelay, 0, 15);
-                    ImGui.TextWrapped("パーティーチャットに一度だけ送信します。退出・切断・別コンテンツへの移動で取り消します。");
+                    ImGui.TextWrapped("開始はムービー終了後、実際に移動してから指定秒数後。終了もムービーが終わってから送信します。退出・切断・別コンテンツへの移動で取り消します。");
                     if (dirty) Save();
                     ImGui.EndTabItem();
                 }

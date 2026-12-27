@@ -1,5 +1,5 @@
 name: Fantasia Release
-# API 15 compiler-qualified teleport action type.
+# Continue field movement by preference; greet only after the player moves.
 on:
   push:
     branches: [main]
@@ -10,7 +10,7 @@ on:
       version:
         description: 'Assembly version (four numbers)'
         required: true
-        default: '0.11.0.0'
+        default: '0.11.1.0'
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.11.0.0' }}
+      VERSION: ${{ inputs.version || '0.11.1.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
