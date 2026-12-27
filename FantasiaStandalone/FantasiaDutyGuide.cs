@@ -7,6 +7,7 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel.Sheets;
 using GameAction= Lumina.Excel.Sheets.Action;
+using GameContentsFinder=FFXIVClientStructs.FFXIV.Client.Game.UI.ContentsFinder;
 
 namespace Fantasia;
 
@@ -16,6 +17,8 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private readonly FantasiaHud _hud;
     private readonly DutyGuideCatalog _catalog=new();
     private readonly DutyGuideProgress _progress=new();
+    private readonly DutyEntryMemo _entryMemo=new();
+    private DutyMemoView _memoView;
     private readonly Dictionary<uint,string> _dutyNames=[];
     private readonly Dictionary<uint,string> _actionNames=[];
     private readonly Dictionary<uint,string> _actorNames=[];
@@ -80,6 +83,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     {
         if(!_catalog.IsLoaded)return;
         uint cfc=Service.DutyState.ContentFinderCondition.RowId;
+        UpdateEntryMemo(cfc);
         if(cfc!=_cfc)Reset(cfc);
         if(cfc==0 || !_catalog.Has(cfc) || _progress.Ended || !Service.PlayerState.IsLoaded || Service.ClientState.IsPvP ||
             Service.Condition[ConditionFlag.BetweenAreas] || Service.ObjectTable.LocalPlayer is not {} player)
@@ -100,6 +104,34 @@ internal sealed class FantasiaDutyGuide: IDisposable
         }
         _tracker.Update(_catalog.Bosses(cfc),_catalog.Trash(cfc),actors);
     }
+    private static bool IsLoading()=>Service.Condition[ConditionFlag.BetweenAreas]||Service.Condition[ConditionFlag.BetweenAreas51];
+    private static bool IsCutscene()=>Service.Condition[ConditionFlag.WatchingCutscene]||
+        Service.Condition[ConditionFlag.OccupiedInCutSceneEvent]||Service.Condition[ConditionFlag.WatchingCutscene78];
+    internal bool WantsLoadingMemo=>_options.FinderGuide&&_options.FinderLoadingMemo&&_memoView.LoadingDuty!=0&&IsLoading()&&!IsCutscene()&&!Service.ClientState.IsPvP;
+    private unsafe void UpdateEntryMemo(uint cfc)
+    {
+        if(!_options.FinderGuide||Service.ClientState.IsPvP){_entryMemo.Reset();_memoView=default;return;}
+        bool loading=IsLoading();
+        var finder=GameContentsFinder.Instance();
+        uint match=0;int token=0;bool roulette=false;
+        DutyMemoQueueState queue=DutyMemoQueueState.None;
+        if(finder!=null)
+        {
+            var info=finder->QueueInfo;
+            queue=(DutyMemoQueueState)(byte)info.QueueState;
+            token=info.QueueReadyTimestamp;
+            roulette=info.QueuedContentRouletteId!=0||info.PoppedQueueEntry.ContentType==ContentsType.Roulette;
+            if((queue is DutyMemoQueueState.Ready or DutyMemoQueueState.Accepted)&&info.PoppedQueueEntry.ContentType==ContentsType.Regular)
+                match=info.PoppedQueueEntry.Id;
+        }
+        bool bound=Service.Condition[ConditionFlag.BoundByDuty]||Service.Condition[ConditionFlag.BoundByDuty56]||
+            Service.Condition[ConditionFlag.BoundByDuty95]||Service.DutyState.IsDutyStarted;
+        uint actual=bound||loading?cfc:0;
+        bool readable=Service.PlayerState.IsLoaded&&bound&&!loading&&!IsCutscene()&&!Service.GameGui.GameUiHidden;
+        if(!readable&&!loading&&!bound&&queue==DutyMemoQueueState.None&&!Service.PlayerState.IsLoaded){_entryMemo.Reset();_memoView=default;return;}
+        _memoView=_entryMemo.Update(Environment.TickCount64,queue,token,match,roulette,actual,loading,readable,_options.FinderEntrySeconds);
+        if(_memoView.EntryDuty!=0)_lastFinderDuty=_memoView.EntryDuty;
+    }
     internal string CueText(EncounterCue cue)
     {
         if(cue.Action==0)return cue.Text;
@@ -111,12 +143,20 @@ internal sealed class FantasiaDutyGuide: IDisposable
         if(!_catalog.IsLoaded)return;
         try
         {
-            if(!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||Service.GameGui.GameUiHidden||
-                Service.Condition[ConditionFlag.WatchingCutscene]||Service.Condition[ConditionFlag.OccupiedInCutSceneEvent]||
-                Service.Condition[ConditionFlag.WatchingCutscene78]||Service.Condition[ConditionFlag.BetweenAreas])return;
+            // Loading is the sole exception to the ordinary HUD visibility gate.
+            // We only draw an already identified duty; nothing is guessed from a roulette ID.
+            if(WantsLoadingMemo){DrawFinderMemo(_memoView.LoadingDuty,"突入ロード中");return;}
+            if(!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||Service.GameGui.GameUiHidden||IsCutscene()||IsLoading())return;
             if(preview==1){DrawFinderMemo(24);return;}
             if(preview==2){DrawGuidePreview();return;}
-            if(_options.FinderGuide && DrawFinder())return;
+            if(_options.FinderGuide)
+            {
+                if(_memoView.EntryDuty!=0&&_options.FinderEntrySeconds>0&&!_progress.Ended)
+                {DrawFinderMemo(_memoView.EntryDuty,$"突入直後・残り{_memoView.RemainingSeconds}秒");return;}
+                if(_memoView.MatchedDuty!=0){_lastFinderDuty=_memoView.MatchedDuty;DrawFinderMemo(_memoView.MatchedDuty,"突入確認");return;}
+                if(_memoView.WaitingForRoulette){DrawRouletteWaiting();return;}
+                if(DrawFinder())return;
+            }
             if(_options.FollowDutyGuide&&_cfc!=0&&_catalog.Has(_cfc)&&!_progress.Ended)DrawRun();
         }
         catch(Exception e)
@@ -129,14 +169,18 @@ internal sealed class FantasiaDutyGuide: IDisposable
         var addon=(AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address;
         if(addon==null||!addon->IsVisible)return false;
         var agent=AgentContentsFinder.Instance();
-        if(agent==null||agent->SelectedDuty.ContentType!=ContentsType.Regular||agent->SelectedDuty.Id==0)return false;
+        if(agent==null||agent->SelectedDuty.Id==0)return false;
+        if(agent->SelectedDuty.ContentType==ContentsType.Roulette&&_cfc==0){DrawRouletteWaiting();return true;}
+        if(agent->SelectedDuty.ContentType!=ContentsType.Regular)return false;
         _lastFinderDuty=agent->SelectedDuty.Id;
         DrawFinderMemo(_lastFinderDuty);
         return true;
     }
-    private void DrawFinderMemo(uint duty)
+    private void DrawRouletteWaiting()=>_hud.Finder([new("コンテンツルーレット",FantasiaHudTone.Title),new("行き先が確定した時点で攻略メモを表示します。")]);
+    private void DrawFinderMemo(uint duty,string context="")
     {
         List<FantasiaHudLine> lines = [new(DutyName(duty), FantasiaHudTone.Title)];
+        if(context.Length>0)lines.Add(new(context,FantasiaHudTone.Safe));
         var rows = _catalog.Bosses(duty);
         for(int i=0;i<rows.Count;i++)
         {

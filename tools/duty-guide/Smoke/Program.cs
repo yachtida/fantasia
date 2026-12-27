@@ -77,3 +77,42 @@ foreach(var duty in catalog.Duties)
         if(stage.Oid!=0)verified++;
 Check(verified>=850);
 Console.WriteLine($"PASS {n}/{n} independent encounter and guide checks; {verified} registered boss OIDs");
+
+int memoStart=n;
+var entry=new DutyEntryMemo();
+DutyMemoView S(long now,DutyMemoQueueState queue=DutyMemoQueueState.None,int ticket=0,uint match=0,bool roulette=false,uint actual=0,bool load=false,bool readable=false,int seconds=15)
+    =>entry.Update(now,queue,ticket,match,roulette,actual,load,readable,seconds);
+Check(S(0,DutyMemoQueueState.Queued,roulette:true)==default);
+Check(S(100,DutyMemoQueueState.Ready,1,roulette:true).WaitingForRoulette);
+Check(S(200,DutyMemoQueueState.Ready,1,31,true).MatchedDuty==31);
+Check(S(300,DutyMemoQueueState.Accepted,1,31,true).MatchedDuty==31);
+Check(S(400,DutyMemoQueueState.Accepted,1,0,true,load:true).LoadingDuty==31);
+Check(S(500,DutyMemoQueueState.InContent,actual:31,load:true).LoadingDuty==31);
+Check(S(10000,DutyMemoQueueState.InContent,actual:31,load:true).RemainingSeconds==15);
+Check(S(11000,DutyMemoQueueState.InContent,actual:31).EntryDuty==0); // cutscene, no reading
+var entered=S(20000,DutyMemoQueueState.InContent,actual:31,readable:true);
+Check(entered.EntryDuty==31&&entered.RemainingSeconds==15);
+Check(S(21000,DutyMemoQueueState.InContent,actual:31,readable:true).RemainingSeconds==14);
+Check(S(22000,DutyMemoQueueState.InContent,actual:31,readable:false).RemainingSeconds==14);
+Check(S(32000,DutyMemoQueueState.InContent,actual:31,readable:true).RemainingSeconds==14);
+for(int i=1;i<=14;i++)S(32000+i*1000,DutyMemoQueueState.InContent,actual:31,readable:true);
+Check(S(47000,DutyMemoQueueState.InContent,actual:31,readable:true).EntryDuty==0);
+Check(S(48000,DutyMemoQueueState.InContent,actual:31,load:true).LoadingDuty==0); // leaving, not initial load
+Check(S(49000).EntryDuty==0);
+entry.Reset();
+Check(S(0,DutyMemoQueueState.Ready,1,31,true).MatchedDuty==31);
+Check(S(10).MatchedDuty==0);
+Check(S(20,DutyMemoQueueState.Ready,2,roulette:true).WaitingForRoulette);
+Check(S(30,DutyMemoQueueState.Accepted,2,roulette:true,load:true).LoadingDuty==0);
+Check(S(40,DutyMemoQueueState.InContent,actual:24,load:true).LoadingDuty==24); // real duty not known until zoning in
+Check(S(50,DutyMemoQueueState.InContent,actual:24,readable:true).EntryDuty==24);
+Check(S(60,DutyMemoQueueState.InContent,actual:24,readable:true,seconds:0).EntryDuty==0);
+entry.Reset();
+Check(S(0,DutyMemoQueueState.Ready,1,31,true).MatchedDuty==31);
+Check(S(10,DutyMemoQueueState.Ready,2,roulette:true).WaitingForRoulette); // changed match ticket
+Check(S(20,DutyMemoQueueState.Accepted,2,40,true).MatchedDuty==40);
+Check(S(30,DutyMemoQueueState.None,load:true).LoadingDuty==40); // transient state during accepted load
+Check(S(40,DutyMemoQueueState.None,load:false).LoadingDuty==0);
+entry.Reset();
+Check(S(0,DutyMemoQueueState.InContent,actual:31,readable:true,seconds:0).EntryDuty==0);
+Console.WriteLine($"PASS {n-memoStart}/{n-memoStart} roulette, loading and timed entry memo checks");

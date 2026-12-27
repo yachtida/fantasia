@@ -114,8 +114,8 @@ internal sealed class FantasiaSuite : IDisposable
         if (_disposed) return;
         try
         {
-            try{_dutyGuide.UpdateProgress();}
-            catch(Exception e){if(Environment.TickCount64-_lastHudError>10000){_lastHudError=Environment.TickCount64;Service.Logger.Error(e,"Fantasia encounter scan");}}
+            try{_dutyGuide.UpdateProgress();_pi.UiBuilder.DisableUserUiHide=_dutyGuide.WantsLoadingMemo;}
+            catch(Exception e){_pi.UiBuilder.DisableUserUiHide=false;if(Environment.TickCount64-_lastHudError>10000){_lastHudError=Environment.TickCount64;Service.Logger.Error(e,"Fantasia encounter scan");}}
             if(!_config.Navigation&&_currentMove.Busy)_currentMove.Cancel();
             _currentMove.Update();
             _questionable.Update();
@@ -161,6 +161,8 @@ internal sealed class FantasiaSuite : IDisposable
     }
     private void Draw()
     {
+        // While loading only the explicitly enabled, confirmed-duty memo may bypass UI hiding.
+        if(_dutyGuide.WantsLoadingMemo){_dutyGuide.Draw();return;}
         if(!_open)_guidePreview=0;
         if(_guidePreview!=3)_dutyGuide.Draw(_guidePreview);
         DrawCombatHud();
@@ -177,7 +179,9 @@ internal sealed class FantasiaSuite : IDisposable
                 if (ImGui.BeginTabItem("攻略"))
                 {
                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
-                    dirty |= ImGui.Checkbox("コンテンツファインダーで選択した攻略ガイド",ref _config.FinderGuide);
+                    dirty |= ImGui.Checkbox("CF・突入時の攻略メモ",ref _config.FinderGuide);
+                    dirty |= ImGui.Checkbox("突入ロード中もCFメモを表示",ref _config.FinderLoadingMemo);
+                    dirty |= ImGui.SliderInt("突入後のCFメモ表示秒数（0でオフ）",ref _config.FinderEntrySeconds,0,60);
                     dirty |= ImGui.Checkbox("進行連動ガイド（道中・ボス）",ref _config.FollowDutyGuide);
                     dirty |= ImGui.SliderInt("通知の横位置 (%)", ref _config.HintX, 0, 100);
                     dirty |= ImGui.SliderInt("通知の縦位置 (%)", ref _config.HintY, 0, 85);
@@ -381,6 +385,7 @@ internal sealed class FantasiaSuite : IDisposable
     {
         _disposed = true; _pending = null;
         _nativeQuests.StopRequests();
+        _pi.UiBuilder.DisableUserUiHide=false;
         _pi.UiBuilder.Draw -= Draw;
         Service.Framework.Update -= Update;
         Service.DutyState.DutyStarted -= DutyStarted;

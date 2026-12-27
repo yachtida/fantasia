@@ -7,6 +7,8 @@ public sealed class FantasiaOptions
     public bool ShowMechanicHints=true;
     public bool FollowDutyGuide = true;
     public bool FinderGuide = true;
+    public bool FinderLoadingMemo = true;
+    public int FinderEntrySeconds = 15;
     public bool GuideLock; // legacy preference retained for settings migration
     public int NotificationSize=24;
     public uint NotificationWarningColor=0xFF9CC8FF;
