@@ -1,5 +1,5 @@
 name: Fantasia Release
-# One-click quest destination travel.
+# Persist settings fields and remove controller-only tab.
 on:
   push:
     branches: [main]
@@ -10,7 +10,7 @@ on:
       version:
         description: 'Assembly version (four numbers)'
         required: true
-        default: '0.12.1.0'
+        default: '0.12.2.0'
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.12.1.0' }}
+      VERSION: ${{ inputs.version || '0.12.2.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -51,6 +51,7 @@ jobs:
           dotnet run --project tools/ja-hints/Smoke/Smoke.csproj
           dotnet run --project tools/hud-smoke/HudSmoke.csproj
           dotnet run --project tools/fantasia-smoke/FantasiaSmoke.csproj
+          dotnet run --project tools/config-smoke/ConfigSmoke.csproj
           dotnet run --project tools/standalone-smoke/StandaloneSmoke.csproj -- FantasiaStandalone/bin/Release/Fantasia.dll "$VERSION"
       - name: Package Dalamud distribution
         run: python tools/distribution/package.py --build-dir FantasiaStandalone/bin/Release --output dist --version "$VERSION" --repo "$GITHUB_REPOSITORY"

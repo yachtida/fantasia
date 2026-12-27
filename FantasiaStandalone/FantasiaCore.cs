@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Text.Json;
 using System.Threading;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
@@ -14,51 +13,6 @@ using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 
 namespace Fantasia;
 
-public sealed class FantasiaOptions
-{
-    public bool Controller;
-    public bool ControllerSafeParty;
-    public int ControllerSafetyVersion;
-    public bool ControllerBridgeExtended;
-    public bool Hints = true;
-    public bool ShowGlobalHints=true;
-    public bool ShowMechanicHints=true;
-    public bool FollowDutyGuide = true;
-    public bool FinderGuide = true;
-    public bool GuideLock; // legacy preference retained for settings migration
-    public int HintX = 50;
-    public int HintY = 22;
-    public int GuideX = 3;
-    public int GuideY = 29;
-    public int FinderX = 62;
-    public int FinderY = 15;
-    public int FinderBackground = 92;
-    public int GuideBackground = 0;
-    public int FinderMemoLines = 5;
-    public int GuideMemoLines = 8;
-    public bool Icons = true;
-    public bool Sound;
-    public int Volume = 45;
-    public bool Gear = true;
-    public bool Navigation = true;
-    public bool AutoFly = true;
-    public bool AutoMount = true;
-    public bool ContinueInCombat = true;
-    public bool AutoTeleport;
-    public int TeleportMaxGil=2000;
-    public bool ArrivalSound = true;
-    public int ArrivalVolume = 60;
-    public bool Greetings;
-    public string Start = "よろしくお願いします！";
-    public string End = "お疲れ様でした！";
-    public int StartDelay = 3;
-    public int EndDelay = 2;
-    public int LivingPage = 8;
-    public int HoldMs = 500;
-    public string[] Bindings = ["PT前", "PT次", "WXHB左", "WXHB右"]; // L4, R4, PL, PR
-    public bool LivingLongPress = true;
-}
-
 internal sealed class FantasiaSuite : IDisposable
 {
     private readonly IDalamudPluginInterface _pi;
@@ -69,6 +23,7 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly FantasiaQuestionable _questionable;
     private readonly FantasiaDutyGuide _dutyGuide;
     private bool _open;
+    private string _settingsWarning="";
     private readonly FantasiaHud _hud;
     private long _previewUntil;
     private int _guidePreview; // 1 CF, 2 in-duty
@@ -87,10 +42,22 @@ internal sealed class FantasiaSuite : IDisposable
     {
         _pi = pi;
         _path = Path.Combine(pi.ConfigDirectory.FullName, "fantasia-options.json");
-        try { _config = JsonSerializer.Deserialize<FantasiaOptions>(File.ReadAllText(_path)) ?? new(); }
-        catch { _config = new(); }
-        // Existing settings are migrated without re-enabling in-process controller input.
-        _config.Controller=false;_config.ControllerSafeParty=false;
+        try { _config = FantasiaConfigStore.Load(_path); }
+        catch(Exception e)
+        {
+            Service.Logger.Error(e,"Fantasia settings load failed");
+            _config=new();
+            _settingsWarning="設定ファイルを読み込めず、初期値を使用しています。";
+            try
+            {
+                if(File.Exists(_path))
+                {
+                    File.Copy(_path,_path+".invalid-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff"));
+                    _settingsWarning+=" 旧ファイルを保管しました。";
+                }
+            }
+            catch(Exception backupError){Service.Logger.Error(backupError,"Fantasia settings backup failed");}
+        }
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
         _currentMove = new(new FantasiaGameTeleport()){PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
@@ -110,8 +77,8 @@ internal sealed class FantasiaSuite : IDisposable
     public void Open() => _open = true;
     private void Save()
     {
-        try { var tmp = _path + ".tmp"; File.WriteAllText(tmp, JsonSerializer.Serialize(_config, new JsonSerializerOptions { WriteIndented = true })); File.Move(tmp, _path, true); }
-        catch (Exception e) { Service.Logger.Error(e, "Fantasia settings save failed"); }
+        try { FantasiaConfigStore.Save(_path,_config); _settingsWarning=""; }
+        catch (Exception e) { _settingsWarning="設定を保存できませんでした。"; Service.Logger.Error(e, "Fantasia settings save failed"); }
     }
     private void TerritoryChanged(uint _) { if(_currentMove.Busy&&!_currentMove.WaitingTeleport)_currentMove.Cancel("エリアが変わったため中止しました。"); _duty = 0; _pending = null; _sentStart = _sentEnd = false; }
     private void DutyStarted(Dalamud.Game.DutyState.IDutyStateEventArgs _)
@@ -180,15 +147,10 @@ internal sealed class FantasiaSuite : IDisposable
         if (ImGui.Begin("Fantasia###FantasiaMain", ref _open))
         {
             ImGui.TextDisabled("FINAL FANTASY XIV  /  QUALITY OF LIFE");
+            if(_settingsWarning.Length>0)ImGui.TextWrapped(_settingsWarning);
             ImGui.Separator();
             if (ImGui.BeginTabBar("FantasiaTabs"))
             {
-                if (ImGui.BeginTabItem("操作"))
-                {
-                    ImGui.TextWrapped("コントローラーのボタン拡張は外部の入力ソフトに委ねます。Fantasiaはゲーム内の入力フック・HID読み取りを行いません。");
-                    ImGui.TextWrapped("ゲーム内マクロに /fantasia（設定）、/fantasia moveflag（旗へ移動）、/fantasia stop（移動停止）を登録してホットバーから使えます。");
-                    ImGui.EndTabItem();
-                }
                 if (ImGui.BeginTabItem("攻略"))
                 {
                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
