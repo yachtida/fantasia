@@ -306,7 +306,7 @@ foot.Cancel();foot.AutoSprint=true;stepClock+=1500;foot.Update();
 Check(ActionManager.SprintRequests==sprintBase+2);
 foot.Dispose();
 
-// Party follow: distance measured at activation, real path intersection,
+// Party partySession: distance measured at activation, real path intersection,
 // no combat or stale result movement, no takeover of an external route.
 var direct=PartyFollowLogic.Approach(Vector3.Zero,[new(20,0,0)],new(20,0,0),5);
 Check(direct!=null&&direct.Count==1&&Vector3.Distance(direct[^1],new(15,0,0))<.01f);
@@ -314,32 +314,32 @@ var corner=PartyFollowLogic.Approach(Vector3.Zero,[new(0,0,10),new(20,0,10),new(
 Check(corner!=null&&corner.Count==3&&Vector3.Distance(corner[^1],new(20,0,5))<.01f);
 Check(PartyFollowLogic.Approach(Vector3.Zero,[new(3,0,0)],new(20,0,0),5)==null);
 Check(PartyFollowLogic.Approach(Vector3.Zero,[new(float.NaN,0,0)],new(20,0,0),5)==null);
-var fe=new FakeFollow();var follow=new PartyFollowSession(fe);
+var fe=new FakeFollow();var partySession=new PartyFollowSession(fe);
 var frame=new FollowFrame(1,10,2,Vector3.Zero,new(5,0,0),true,false,false);
-Check(!follow.Start(frame with{Allowed=false},0));
-Check(!follow.Start(frame with{Member=1},0));
-fe.ExternalBusy=true;Check(!follow.Start(frame,0));fe.ExternalBusy=false;
-Check(follow.Start(frame,0)&&follow.Distance==5&&follow.Active);
-follow.Update(frame,0);Check(fe.Finds==0);
-follow.Update(frame with{Target=new(5.7f,0,0)},5);Check(fe.Finds==0);
-follow.Update(frame with{Target=new(20,0,0)},10);Check(fe.Finds==1);
-var staleFollow=fe.Next;follow.Update(frame with{Allowed=false},11);Check(!follow.Active);
-staleFollow.SetResult([new(20,0,0)]);follow.Update(frame,12);Check(fe.Moves==0);
-Check(follow.Start(frame,100));follow.Update(frame with{Target=new(20,0,0)},101);
-fe.Next.SetResult([new(20,0,0)]);follow.Update(frame with{Target=new(20,0,0)},102);
+Check(!partySession.Start(frame with{Allowed=false},0));
+Check(!partySession.Start(frame with{Member=1},0));
+fe.ExternalBusy=true;Check(!partySession.Start(frame,0));fe.ExternalBusy=false;
+Check(partySession.Start(frame,0)&&partySession.Distance==5&&partySession.Active);
+partySession.Update(frame,0);Check(fe.Finds==0);
+partySession.Update(frame with{Target=new(5.7f,0,0)},5);Check(fe.Finds==0);
+partySession.Update(frame with{Target=new(20,0,0)},10);Check(fe.Finds==1);
+var staleFollow=fe.Next;partySession.Update(frame with{Allowed=false},11);Check(!partySession.Active);
+staleFollow.SetResult([new(20,0,0)]);partySession.Update(frame,12);Check(fe.Moves==0);
+Check(partySession.Start(frame,100));partySession.Update(frame with{Target=new(20,0,0)},101);
+fe.Next.SetResult([new(20,0,0)]);partySession.Update(frame with{Target=new(20,0,0)},102);
 Check(fe.Moves==1&&fe.Moving&&Vector3.Distance(fe.LastPath[^1],new(15,0,0))<.01f);
-follow.Update(frame with{Target=new(20,0,0),Here=new(15,0,0)},200);Check(fe.Stops==1&&follow.Active&&!fe.Moving);
-follow.Update(frame with{Manual=true},201);Check(!follow.Active);
-Check(follow.Start(frame,1000));follow.Update(frame with{Target=new(20,0,0)},1001);
-fe.Next.SetResult([new(20,0,0)]);follow.Update(frame with{Target=new(30,0,0)},1002);Check(fe.Moves==1&&follow.Active);
-follow.Update(frame with{Territory=11},1003);Check(!follow.Active);
-Check(follow.Start(frame,1500));follow.Update(frame with{Target=new(20,0,0)},1501);
-fe.ExternalBusy=true;fe.Next.SetResult([new(20,0,0)]);follow.Update(frame with{Target=new(20,0,0)},1502);Check(!follow.Active&&fe.Moves==1&&fe.Stops==1);
+partySession.Update(frame with{Target=new(20,0,0),Here=new(15,0,0)},200);Check(fe.Stops==1&&partySession.Active&&!fe.Moving);
+partySession.Update(frame with{Manual=true},201);Check(!partySession.Active);
+Check(partySession.Start(frame,1000));partySession.Update(frame with{Target=new(20,0,0)},1001);
+fe.Next.SetResult([new(20,0,0)]);partySession.Update(frame with{Target=new(30,0,0)},1002);Check(fe.Moves==1&&partySession.Active);
+partySession.Update(frame with{Territory=11},1003);Check(!partySession.Active);
+Check(partySession.Start(frame,1500));partySession.Update(frame with{Target=new(20,0,0)},1501);
+fe.ExternalBusy=true;fe.Next.SetResult([new(20,0,0)]);partySession.Update(frame with{Target=new(20,0,0)},1502);Check(!partySession.Active&&fe.Moves==1&&fe.Stops==1);
 fe.ExternalBusy=false;
-Check(follow.Start(frame,2000));follow.Update(frame with{Target=new(20,0,0)},2001);
-fe.Next.SetResult([new(20,0,0)]);follow.Update(frame with{Target=new(20,0,0)},2002);Check(fe.Moves==2&&fe.Moving);
-follow.Update(frame with{Allowed=false},2003);Check(fe.Stops==2&&!follow.Active&&!fe.Moving);
-follow.Dispose();
+Check(partySession.Start(frame,2000));partySession.Update(frame with{Target=new(20,0,0)},2001);
+fe.Next.SetResult([new(20,0,0)]);partySession.Update(frame with{Target=new(20,0,0)},2002);Check(fe.Moves==2&&fe.Moving);
+partySession.Update(frame with{Allowed=false},2003);Check(fe.Stops==2&&!partySession.Active&&!fe.Moving);
+partySession.Dispose();
 Console.WriteLine($"PASS {n}/{n} vnavmesh, MTR, sprint, party follow and teleport integration checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService
 {
