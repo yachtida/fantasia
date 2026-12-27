@@ -35,7 +35,7 @@ namespace Fantasia {
     internal class FakeLog {public void Debug(Exception _,string __){}}
     internal class FakeCommand {public bool ProcessCommand(string s)=>true;}
     internal record FakePlugin(string InternalName,bool IsLoaded);
-    internal class FantasiaCurrentMove {public bool Busy {get;set;} public void Cancel(string _)=>Busy=false;}
+    internal class FantasiaCurrentMove {public Action? StopOtherMovement {get;set;} public bool Busy {get;set;} public void Cancel(string _)=>Busy=false;}
     internal class FakePI {
         public List<FakePlugin> InstalledPlugins=new();
         public bool Running, Ready=true, Known=true, ProfileOK=true, SessionOK=true, StartOK=true, Wait=false, Offline=false;
