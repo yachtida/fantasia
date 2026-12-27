@@ -116,3 +116,5 @@ jobs:
 # Rebuild after smoke test local variable correction.
 
 # Rebuild with updated Questionable movement mock.
+
+# Rebuild with complete native finder model source.
