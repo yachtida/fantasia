@@ -13,7 +13,7 @@ using GamePlayer = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState;
 
 namespace Fantasia;
 
-internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQuestionable questionable,FantasiaOptions options,System.Action save,FantasiaQuestCoordinates coordinates)
+internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQuestionable questionable,FantasiaOptions options,System.Action save,FantasiaQuestCoordinates coordinates)
 {
     private static ExcelSheet<T>? Sheet<T>() where T:struct,IExcelRow<T> => Service.LuminaGameData.GetExcelSheet<T>(Lumina.Data.Language.Japanese);
     private sealed record Offer(Item Item, uint Cost, string Shop, uint ShopId, uint Quest, uint ListingQuest, uint Content, bool ContentComplete, uint Achievement);
@@ -49,6 +49,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
             var abbrev=jobs?.GetRowOrDefault(_lastJob)?.Abbreviation.ToString()??"";
             var prop=typeof(ClassJobCategory).GetProperty(abbrev,BindingFlags.Public|BindingFlags.Instance);
             if(prop==null){_gearError="このジョブの装備判定に未対応です。";return;}
+            LoadRewardGear(prop);
             var englishShops=Service.LuminaGameData.GetExcelSheet<SpecialShop>(Lumina.Data.Language.English);
             var shopIds=new HashSet<uint>();
             foreach(var shop in Sheet<SpecialShop>()!)
@@ -118,32 +119,39 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
     public unsafe void DrawGear()
     {
         if(!Service.PlayerState.IsLoaded){ImGui.TextDisabled("ログイン後に利用できます。");return;}
-        if(ImGui.Button("現在の装備・詩学交換候補を取得")||(_loaded&&(_lastJob!=Service.PlayerState.ClassJob.RowId||_lastLevel!=Service.PlayerState.Level)))LoadGear();
+        if(ImGui.Button("装備候補を再取得")||!_loaded||_lastJob!=Service.PlayerState.ClassJob.RowId||_lastLevel!=Service.PlayerState.Level)LoadGear();
         ImGui.SameLine(); ImGui.Text($"Lv {Service.PlayerState.Level}");
-        if(!_loaded){ImGui.TextWrapped("実際のゲームデータから、現在のジョブで装備可能な詩学交換品を読み込みます。");return;}
-        if(_gearError!=""){ImGui.TextWrapped(_gearError);return;}
+        if(_gearError!="")ImGui.TextWrapped(_gearError);
         var inv=InventoryManager.Instance();if(inv==null)return;
         var equipped=inv->GetInventoryContainer(InventoryType.EquippedItems);if(equipped==null||!equipped->IsLoaded)return;
         uint stat=Service.PlayerState.ClassJob.Value.PrimaryStat;
         var current=new Dictionary<int,Item>();
+        var equippedIds=new HashSet<uint>();
         for(int i=0;i<equipped->Size;i++)
         {
             var slot=equipped->GetInventorySlot(i);if(slot==null||slot->GetBaseItemId()==0)continue;
-            if(Sheet<Item>()?.GetRowOrDefault(slot->GetBaseItemId()) is Item item)current[NormalizeSlot(item.EquipSlotCategory.RowId)]=item;
+            if(Sheet<Item>()?.GetRowOrDefault(slot->GetBaseItemId()) is Item item)
+            {
+                equippedIds.Add(item.RowId);
+                int key=NormalizeSlot(item.EquipSlotCategory.RowId);
+                if(!current.TryGetValue(key,out var previous)||previous.LevelItem.RowId>item.LevelItem.RowId)current[key]=item;
+            }
         }
         ImGui.Text($"詩学 {inv->GetInventoryItemCount(28)}  /  交換候補 {_offers.Count}");
         ImGui.Checkbox("未解放候補も表示",ref _showLocked);
-        ImGui.TextWrapped("IL順の詩学装備候補。購入可否はクエスト・コンテンツ条件を確認しています。NPCの間接交換条件はゲーム内で最終確認してください。");
+        ImGui.TextWrapped("所持品・無料報酬を優先します。詩学はそれより強い候補を表示。チェストの中身は対応するジョブ専用装備一式のみ判定します。");
         if(ImGui.BeginChild("GearList",new Vector2(0,0),false))
         {
+            var free=DrawFreeGear(ReadFreeGear(inv,equippedIds),current);
+            ImGui.TextColored(new Vector4(.8f,.9f,1,1),"詩学交換の更新候補");
             var seen=new HashSet<int>();int idx=0;
             foreach(var a in _offers)
             {
                 int slot=NormalizeSlot(a.Item.EquipSlotCategory.RowId);
-                if(slot==0||seen.Contains(slot)||!Available(a))continue;
+                if(slot==0||seen.Contains(slot)||!Available(a)||(a.Item.IsUnique&&equippedIds.Contains(a.Item.RowId)))continue;
                 current.TryGetValue(slot,out var before);
                 seen.Add(slot);
-                if(before.RowId!=0&&a.Item.LevelItem.RowId<=before.LevelItem.RowId)continue;
+                if(!FantasiaGearLogic.Better((int)a.Item.LevelItem.RowId,before.RowId==0?0:(int)before.LevelItem.RowId,free.GetValueOrDefault(slot)))continue;
                 DrawOffer(a,before,stat,idx++);
             }
             if(_showLocked)
@@ -153,13 +161,13 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
                 foreach(var a in _offers)
                 {
                     int slot=NormalizeSlot(a.Item.EquipSlotCategory.RowId);
-                    if(slot==0||Available(a)||!lockedSlots.Add(slot))continue;
+                    if(slot==0||Available(a)||(a.Item.IsUnique&&equippedIds.Contains(a.Item.RowId))||!lockedSlots.Add(slot))continue;
                     current.TryGetValue(slot,out var before);
-                    if(before.RowId!=0&&a.Item.LevelItem.RowId<=before.LevelItem.RowId)continue;
+                    if(!FantasiaGearLogic.Better((int)a.Item.LevelItem.RowId,before.RowId==0?0:(int)before.LevelItem.RowId,free.GetValueOrDefault(slot)))continue;
                     DrawOffer(a,before,stat,idx++);
                 }
             }
-            if(idx==0)ImGui.TextWrapped("上位の詩学交換候補がないか、交換データを確認できませんでした。");
+            if(idx==0)ImGui.TextWrapped("無料候補より強い詩学交換候補はありません（未確認条件を除く）。");
         }
         ImGui.EndChild();
     }

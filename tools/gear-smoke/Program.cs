@@ -1,0 +1,22 @@
+using Fantasia;
+int n=0;
+void Check(bool v){n++;if(!v)throw new Exception($"Check {n} failed");}
+GearSetItem[] items=[new(1,3,210,"Orison Hood"),new(2,4,210,"Orison Robe"),new(3,5,210,"Orison Fingerless Gloves"),new(4,7,210,"Orison Skirt"),new(5,8,210,"Orison Thighboots"),new(6,4,270,"Orison Robe"),new(7,4,210,"Other Robe"),new(8,1,210,"Orison Cane")];
+Check(FantasiaGearLogic.ResolveAttire("Orison Attire Coffer (IL 210)",items).SequenceEqual([1u,2u,3u,4u,5u]));
+Check(FantasiaGearLogic.ResolveAttire("Other Attire Coffer (IL 210)",items).Length==0);
+Check(FantasiaGearLogic.ResolveAttire("Orison Attire Coffer (IL 200)",items).Length==0);
+Check(FantasiaGearLogic.ResolveAttire("Orison Weapon Coffer (IL 210)",items).Length==0);
+Check(FantasiaGearLogic.ResolveAttire("Orison Attire Coffer (IL 210)",items.Where(a=>a.Id!=5)).Length==0);
+Check(FantasiaGearLogic.ResolveAttire("Orison Attire Coffer (IL 210)",items.Append(new(9,3,210,"Orison Crown"))).Length==0);
+Check(FantasiaGearLogic.ResolveAttire("Orison Attire Coffer (IL 210)",items.Append(items[0])).Length==5);
+Check(FantasiaGearLogic.PrerequisitesMet([],1));
+Check(FantasiaGearLogic.PrerequisitesMet([true,true],1));
+Check(!FantasiaGearLogic.PrerequisitesMet([true,false],1));
+Check(FantasiaGearLogic.PrerequisitesMet([true,false],2));
+Check(!FantasiaGearLogic.PrerequisitesMet([false,false],2));
+Check(FantasiaGearLogic.Better(210,130));
+Check(!FantasiaGearLogic.Better(130,130));
+Check(!FantasiaGearLogic.Better(200,130,210));
+Check(!FantasiaGearLogic.Better(210,130,210));
+Check(FantasiaGearLogic.Better(270,130,210));
+Console.WriteLine($"PASS {n}/{n} free gear recommendation checks");
