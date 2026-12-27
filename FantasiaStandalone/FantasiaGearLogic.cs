@@ -12,11 +12,16 @@ internal static class FantasiaGearLogic
     // are intentionally not guessed.
     public static uint[] ResolveAttire(string name,IEnumerable<GearSetItem> eligible)
     {
-        var m=Regex.Match(Normalize(name),@"^(.+) Attire Coffer \(IL (\d+)\)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        var m=Regex.Match(Normalize(name),@"^(.+) (?:Attire|Armor|Garb) Coffer \(IL (\d+)\)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
         if(!m.Success||!int.TryParse(m.Groups[2].Value,out var il))return [];
         string prefix=m.Groups[1].Value+" ";
-        var matches=eligible.Where(a=>a.Il==il&&ArmorSlots.Contains(a.Slot)&&Normalize(a.Name).StartsWith(prefix,StringComparison.OrdinalIgnoreCase)).DistinctBy(a=>a.Id).ToArray();
+        var matches=eligible.Where(a=>a.Il==il&&ArmorSlots.Contains(a.Slot)&&(Normalize(a.Name).StartsWith(prefix,StringComparison.OrdinalIgnoreCase)||Normalize(a.Name).StartsWith("Antiquated "+prefix,StringComparison.OrdinalIgnoreCase))).DistinctBy(a=>a.Id).ToArray();
         return ArmorSlots.All(s=>matches.Count(a=>a.Slot==s)==1)?ArmorSlots.Select(s=>matches.Single(a=>a.Slot==s).Id).ToArray():[];
+    }
+    public static int? CofferIl(string name)
+    {
+        var m=Regex.Match(name,@" Coffer \(IL (\d+)\)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        return m.Success&&int.TryParse(m.Groups[1].Value,out var il)?il:null;
     }
     public static bool PrerequisitesMet(IEnumerable<bool> completed,int join)
     {

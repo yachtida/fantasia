@@ -14,8 +14,12 @@ internal sealed partial class FantasiaGuide
     private sealed record FreeGear(Item Item,string Source,int Rank,uint QuestId=0,uint CofferId=0,bool Choice=false,bool Locked=false);
     private readonly List<RewardGear> _rewardGear=[];
     private readonly Dictionary<uint,uint[]> _attireCoffers=[];
+    private readonly Dictionary<uint,int> _otherCoffers=[];
+    private readonly HashSet<uint> _ownedUnresolvedCoffers=[];
     private PropertyInfo? _gearJob;
     private string _rewardGearError="";
+    private List<FreeGear> _freeGearSnapshot=[];
+    private long _nextFreeGearRead;
     private static readonly InventoryType[] GearContainers=[
         InventoryType.Inventory1,InventoryType.Inventory2,InventoryType.Inventory3,InventoryType.Inventory4,
         InventoryType.ArmoryMainHand,InventoryType.ArmoryOffHand,InventoryType.ArmoryHead,InventoryType.ArmoryBody,
@@ -25,7 +29,7 @@ internal sealed partial class FantasiaGuide
     private bool EligibleGear(Item item) => item.LevelEquip<=_lastLevel&&CanEquip(item,_gearJob)&&NormalizeSlot(item.EquipSlotCategory.RowId) is >=1 and <=12&&item.LevelItem.RowId>0;
     private void LoadRewardGear(PropertyInfo job)
     {
-        _gearJob=job;_rewardGear.Clear();_attireCoffers.Clear();_rewardGearError="";
+        _gearJob=job;_nextFreeGearRead=0;_freeGearSnapshot.Clear();_rewardGear.Clear();_attireCoffers.Clear();_otherCoffers.Clear();_rewardGearError="";
         try
         {
             var items=Sheet<Item>()!;
@@ -36,7 +40,7 @@ internal sealed partial class FantasiaGuide
             {
                 if(i.EquipSlotCategory.RowId==0)
                 {
-                    if(i.ItemAction.RowId!=0){var name=i.Name.ToString();if(name.Contains("Attire Coffer (IL ",StringComparison.OrdinalIgnoreCase))coffers.Add((i.RowId,name));}
+                    if(i.ItemAction.RowId!=0){var name=i.Name.ToString();if(name.Contains(" Coffer (IL ",StringComparison.OrdinalIgnoreCase))coffers.Add((i.RowId,name));}
                     continue;
                 }
                 if(EligibleGear(i))eligible.Add(new(i.RowId,NormalizeSlot(i.EquipSlotCategory.RowId),(int)i.LevelItem.RowId,i.Name.ToString()));
@@ -45,6 +49,7 @@ internal sealed partial class FantasiaGuide
             {
                 var ids=FantasiaGearLogic.ResolveAttire(c.Name,eligible);
                 if(ids.Length>0)_attireCoffers[c.Id]=ids;
+                else if(FantasiaGearLogic.CofferIl(c.Name) is int il)_otherCoffers[c.Id]=il;
             }
             var classRewards=Service.LuminaGameData.GetSubrowExcelSheet<QuestClassJobReward>(Lumina.Data.Language.Japanese);
             var seen=new HashSet<(uint Item,uint Quest,uint Coffer,bool Choice)>();
@@ -90,9 +95,11 @@ internal sealed partial class FantasiaGuide
 
     private unsafe List<FreeGear> ReadFreeGear(InventoryManager* inv,IReadOnlySet<uint> equipped)
     {
+        long now=Environment.TickCount64;
+        if(now<_nextFreeGearRead)return _freeGearSnapshot;
         var items=Sheet<Item>()!;
         var result=new List<FreeGear>();
-        var own=new HashSet<uint>();
+        var own=new HashSet<uint>();_ownedUnresolvedCoffers.Clear();
         foreach(var type in GearContainers)
         {
             var container=inv->GetInventoryContainer(type);
@@ -103,6 +110,7 @@ internal sealed partial class FantasiaGuide
                 if(slot==null||slot->GetBaseItemId()==0)continue;
                 uint id=slot->GetBaseItemId();
                 if(!own.Add(id))continue;
+                if(_otherCoffers.ContainsKey(id))_ownedUnresolvedCoffers.Add(id);
                 if(items.GetRowOrDefault(id) is Item item&&EligibleGear(item)&&!(item.IsUnique&&equipped.Contains(id)))result.Add(new(item,"所持済み装備",0));
                 if(_attireCoffers.TryGetValue(id,out var contents))
                     foreach(var piece in contents)
@@ -133,6 +141,7 @@ internal sealed partial class FantasiaGuide
             if(state<0)continue;
             result.Add(new(r.Item,state==2?"進行中クエスト":state==3?"前提達成済みクエスト":"未解放クエスト",state,r.QuestId,r.CofferId,r.Choice,state==4));
         }
+        _freeGearSnapshot=result;_nextFreeGearRead=now+750;
         return result;
     }
 
@@ -153,7 +162,12 @@ internal sealed partial class FantasiaGuide
             var quest=group.Where(x=>x.Rank is 2 or 3&&FantasiaGearLogic.Better((int)x.Item.LevelItem.RowId,best))
                 .OrderByDescending(x=>x.Item.LevelItem.RowId).ThenBy(x=>x.Rank).ThenBy(x=>x.Choice).FirstOrDefault();
             if(have!=null){DrawFreeOffer(have,existing,count++);owned[group.Key]=best;}
-            if(quest!=null){DrawFreeOffer(quest,existing,count++);owned[group.Key]=Math.Max(best,(int)quest.Item.LevelItem.RowId);}
+            if(quest!=null)
+            {
+                DrawFreeOffer(quest,existing,count++);
+                // Selection rewards and merely reachable quests are alternatives, not guaranteed inventory.
+                if(quest.Rank==2&&!quest.Choice)owned[group.Key]=Math.Max(best,(int)quest.Item.LevelItem.RowId);
+            }
         }
         if(count==0)ImGui.TextDisabled("取得済み装備・確認できた無料報酬に現在の更新候補なし。");
         if(_showLocked)
@@ -167,6 +181,9 @@ internal sealed partial class FantasiaGuide
                     if(next!=null)DrawFreeOffer(next,il,count++);
                 }
         }
+        if(_ownedUnresolvedCoffers.Count>0&&ImGui.CollapsingHeader("所持しているその他の装備チェスト（中身未確認）"))
+            foreach(var id in _ownedUnresolvedCoffers.OrderByDescending(id=>_otherCoffers[id]))
+                ImGui.TextWrapped((Sheet<Item>()?.GetRowOrDefault(id)?.Name.ToString()??$"Item #{id}")+" / 装備条件・中身はゲーム内で確認");
         ImGui.Separator();
         return owned;
     }

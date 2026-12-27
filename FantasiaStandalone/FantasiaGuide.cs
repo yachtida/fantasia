@@ -139,7 +139,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         }
         ImGui.Text($"詩学 {inv->GetInventoryItemCount(28)}  /  交換候補 {_offers.Count}");
         ImGui.Checkbox("未解放候補も表示",ref _showLocked);
-        ImGui.TextWrapped("所持品・無料報酬を優先します。詩学はそれより強い候補を表示。チェストの中身は対応するジョブ専用装備一式のみ判定します。");
+        ImGui.TextWrapped("所持品・無料報酬を優先して表示します。所持品以下の詩学装備は省略。選択報酬や未受注のクエストは別の選択肢として表示します。");
         if(ImGui.BeginChild("GearList",new Vector2(0,0),false))
         {
             var free=DrawFreeGear(ReadFreeGear(inv,equippedIds),current);
