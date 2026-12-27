@@ -1,0 +1,27 @@
+{
+  "Author": "Fantasia contributors / The Combat Reborn Team",
+  "Name": "Fantasia",
+  "InternalName": "Fantasia",
+  "RepoUrl": "",
+  "Description": "日本語対応の快適化ツール。手動操作を支援する非公式版。",
+  "ApplicableVersion": "any",
+  "Tags": [
+    "combat",
+    "boss",
+    "dodge",
+    "mechanics",
+    "pve",
+    "raids",
+    "trials"
+  ],
+  "DalamudApiLevel": 15,
+  "LoadRequiredState": 0,
+  "LoadSync": false,
+  "CanUnloadAsync": false,
+  "LoadPriority": 0,
+  "IsTestingExclusive": false,
+  "IconUrl": "",
+  "Punchline": "攻略・装備・探索・コントローラーをひとつに。",
+  "AcceptsFeedback": false,
+  "ImageUrls": []
+}

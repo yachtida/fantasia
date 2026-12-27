@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0-windows10.0.26100": {
+      "DalamudPackager": {
+        "type": "Direct",
+        "requested": "[15.0.0, )",
+        "resolved": "15.0.0",
+        "contentHash": "411vwC8/X8Z/sQ2TI6v3SvOn66xFPeOjFn3Zn+h0d3Ox2t1kFm66AhDvmx/qcMwVrR+Hidxj0dadpQ2dgyXMBQ=="
+      },
+      "HidSharp": {
+        "type": "Direct",
+        "requested": "[2.1.0, )",
+        "resolved": "2.1.0",
+        "contentHash": "UTdxWvbgp2xzT1Ajaa2va+Qi3oNHJPasYmVhbKI2VVdu1VYP6yUG+RikhsHvpD7iM0S8e8UYb5Qm/LTWxx9QAA=="
+      },
+      "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
+        "type": "Direct",
+        "requested": "[5.6.0, )",
+        "resolved": "5.6.0",
+        "contentHash": "Kcobt3pnOdO0A+6CKiMHZdTEluJpsfxiV20axtZdmfBQnDmiWTKPJADlgAfdTuKNAnVarrkJa0UEGwuOo91muw=="
+      },
+      "RebornMaterial": {
+        "type": "Direct",
+        "requested": "[7.5.8.28, )",
+        "resolved": "7.5.8.28",
+        "contentHash": "FjWCNY5T52NTkeGxiO1T6R4rv3ERA8mR+y8qnGXI9hC/WxgmP0xWlvszQnAtxwXdo8Ipga79lYaA+Gg9IKK+Aw=="
+      },
+      "TerraFX.Interop.Windows": {
+        "type": "Direct",
+        "requested": "[10.0.28000, )",
+        "resolved": "10.0.28000",
+        "contentHash": "ugOxRTlKp6VaJq9Wv5tr/d9kZhAO/s7HA8eyhmxIlOmeymuCiEBZrn0n8muu9KWDcD7ksgu1oxsjseX6q0ZYHQ=="
+      }
+    }
+  }
+}

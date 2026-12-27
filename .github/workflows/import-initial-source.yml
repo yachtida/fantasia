@@ -1,0 +1,29 @@
+name: Import initial Fantasia source
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-initial-source.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: fantasia-initial-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Materialize pinned public baseline and verify source
+        run: |
+          if [ -d BossMod/Modules ]; then
+            echo "Already imported."
+            exit 0
+          fi
+          bash tools/import-base.sh
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m "Materialize and verify Fantasia v0.1.0 source"
+          git push origin HEAD:main
