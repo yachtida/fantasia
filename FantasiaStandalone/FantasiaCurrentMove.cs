@@ -13,6 +13,8 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private readonly ICallGateSubscriber<bool> _ready = Service.PluginInterface.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady");
     private readonly ICallGateSubscriber<Vector3, Vector3, bool, float, Task<List<Vector3>>> _find =
         Service.PluginInterface.GetIpcSubscriber<Vector3, Vector3, bool, float, Task<List<Vector3>>>("vnavmesh.Nav.PathfindWithTolerance");
+    private readonly ICallGateSubscriber<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>> _planFind =
+        Service.PluginInterface.GetIpcSubscriber<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>>("vnavmesh.Nav.PathfindCancelable");
     private readonly ICallGateSubscriber<List<Vector3>, bool, object> _move =
         Service.PluginInterface.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo");
     private readonly ICallGateSubscriber<object> _stop = Service.PluginInterface.GetIpcSubscriber<object>("vnavmesh.Path.Stop");
@@ -33,18 +35,23 @@ internal sealed class FantasiaCurrentMove : IDisposable
     public int TeleportMaxGil {get;set;}=2000;
     public bool WaitingTeleport => _teleport.HasValue;
     private Task<List<Vector3>>? _planTask;
+    private CancellationTokenSource? _planCancellation;
+    internal const int ComparisonBudgetMs=5000;
+    private readonly Func<long> _planClock;
     private FantasiaFlag _planFlag;
     private Vector3 _planOrigin,_planTarget;
     private bool _planFly,_planExplicit;
     private long _planStarted;
     private ulong _planPlayer;
     private int _planIndex;
-    private float _planDirect;
+    private float? _planDirect;
+    private List<Vector3>? _planDirectPath;
     private readonly List<FantasiaCrystal> _planCandidates=[];
     private readonly List<(FantasiaCrystal Crystal,float Distance)> _planMeasured=[];
     public string TeleportDecision {get;private set;}="";
     public bool PlanningTeleport=>_planTask!=null;
-    public FantasiaCurrentMove(IFantasiaTeleportService? teleportService=null)=>_teleportService=teleportService;
+    public FantasiaCurrentMove(IFantasiaTeleportService? teleportService=null,Func<long>? planClock=null)
+    {_teleportService=teleportService;_planClock=planClock??(()=>Environment.TickCount64);}
     private Task<List<Vector3>>? _pending;
     private bool _waitingMount, _mountAttempted, _fly;
     private const uint MountRoulette = 9;
@@ -140,11 +147,11 @@ internal sealed class FantasiaCurrentMove : IDisposable
                         if(_planCandidates.Count>0&&_ready.InvokeFunc()&&TargetPoint(flag) is {} target&&Finite(target)&&Vector3.Distance(here,target)>3f)
                         {
                             _planFlag=flag;_planOrigin=here;_planTarget=target;_planFly=fly;_planExplicit=forceTeleport;
-                            _planPlayer=Service.PlayerState.ContentId;_planStarted=Environment.TickCount64;_planIndex=-1;
-                            _planMeasured.Clear();_planDirect=float.PositiveInfinity;
-                            _planTask=_find.InvokeFunc(here,target,fly,2.5f);
-                            Status="徒歩・飛行とエーテライトからの経路距離を比較中…";
-                            return;
+                            _planPlayer=Service.PlayerState.ContentId;_planStarted=_planClock();_planIndex=-1;
+                            _planMeasured.Clear();_planDirect=null;_planDirectPath=null;
+                            if(BeginPlanQuery(here))
+                            {Status="直接経路を比較中（最大5秒）…";return;}
+                            CompletePlan(flag,true);return;
                         }
                         TeleportDecision=_planCandidates.Count==0?"上限内・同一地図の解放済みエーテライト候補なし。直接移動。":"近距離または地形準備未完了。直接移動。";
                     }
@@ -192,29 +199,60 @@ internal sealed class FantasiaCurrentMove : IDisposable
         Status=$"{crystal.Name}へテレポート中（表示料金 {crystal.Gil}ギル）。到着後に旗へ移動します。";
         return true;
     }
-    private void ForgetPlan()
+    private void EndPlanQuery()
     {
         var task=_planTask;_planTask=null;
-        if(task!=null)_=task.ContinueWith(t=>{_=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);
-        _planCandidates.Clear();_planMeasured.Clear();
+        var cts=_planCancellation;_planCancellation=null;
+        if(cts!=null)
+        {
+            try{if(task!=null&&!task.IsCompleted)cts.Cancel();}
+            catch(Exception e){Service.Logger.Debug(e,"Fantasia comparison cancellation");}
+        }
+        if(task!=null)
+            _=task.ContinueWith(t=>{_=t.Exception;cts?.Dispose();},CancellationToken.None,TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
+        else cts?.Dispose();
+    }
+    private bool BeginPlanQuery(Vector3 origin)
+    {
+        EndPlanQuery();
+        _planCancellation=new();
+        try{_planTask=_planFind.InvokeFunc(origin,_planTarget,_planFly,_planCancellation.Token);return true;}
+        catch(Exception e){Service.Logger.Debug(e,"Fantasia cancellable path query");EndPlanQuery();return false;}
+    }
+    private void ForgetPlan()
+    {
+        EndPlanQuery();
+        _planCandidates.Clear();_planMeasured.Clear();_planDirectPath=null;
     }
     private void UpdatePlan()
     {
         if(_planTask is not {} task)return;
-        if((!AutoTeleport&&!_planExplicit)||!CanMove()||!IsCurrentMap(_planFlag)||GetFlag() is not {} flag||
-            !FantasiaTeleportPlanner.Matches(flag,_planFlag)||Service.PlayerState.ContentId!=_planPlayer||
-            Vector3.Distance(Service.ObjectTable.LocalPlayer!.Position,_planOrigin)>5f||
-            _running.InvokeFunc()||_otherPending.InvokeFunc()||Environment.TickCount64-_planStarted>45000)
-        {Cancel("移動状況が変化したため時短経路の判定を中止しました。");return;}
-        if(!task.IsCompleted)return;
+        // Context changes are real cancellation conditions, unlike a slow comparison.
+        if(!AutoTeleport&&!_planExplicit){Cancel("時短テレポ設定がOFFになりました。");return;}
+        if(!CanMove()){Cancel("戦闘・ロードなどで移動できない状態になりました。");return;}
+        if(!IsCurrentMap(_planFlag)||GetFlag() is not {} flag||!FantasiaTeleportPlanner.Matches(flag,_planFlag))
+        {Cancel("旗またはエリアが変更されました。");return;}
+        if(Service.PlayerState.ContentId!=_planPlayer||Vector3.Distance(Service.ObjectTable.LocalPlayer!.Position,_planOrigin)>5f)
+        {Cancel("比較中にキャラクターが移動しました。");return;}
+        if(_running.InvokeFunc()||_otherPending.InvokeFunc())
+        {Cancel("別の移動が開始されました。");return;}
+        long elapsed=_planClock()-_planStarted;
+        if(!task.IsCompleted)
+        {
+            if(elapsed>=ComparisonBudgetMs){CompletePlan(flag,true);return;}
+            var stage=_planIndex<0?"直接経路":_planCandidates[_planIndex].Name;
+            Status=$"時短比較：{stage}（{elapsed/1000f:0.0}/5秒）";
+            return;
+        }
         if(_planIndex==-1)
         {
-            if(!task.IsCompletedSuccessfully)
+            if(task.IsCompletedSuccessfully)
             {
-                ForgetPlan();TeleportDecision="直接経路の比較に失敗。テレポ料金は使わず直接移動。";
-                StartFlagOnCurrentMap(flag);return;
+                var len=FantasiaTeleportPlanner.RouteLength(_planOrigin,_planTarget,task.Result);
+                _planDirect=len??float.PositiveInfinity;
+                if(len.HasValue)_planDirectPath=task.Result;
             }
-            _planDirect=FantasiaTeleportPlanner.RouteLength(_planOrigin,_planTarget,task.Result)??float.PositiveInfinity;
+            else if(task.IsFaulted)_=task.Exception;
         }
         else if(task.IsCompletedSuccessfully && FantasiaTeleportPlanner.RouteLength(_planCandidates[_planIndex].Position,_planTarget,task.Result) is {} length)
             _planMeasured.Add((_planCandidates[_planIndex],length));
@@ -222,20 +260,43 @@ internal sealed class FantasiaCurrentMove : IDisposable
         ++_planIndex;
         if(_planIndex<_planCandidates.Count)
         {
-            _planTask=_find.InvokeFunc(_planCandidates[_planIndex].Position,_planTarget,_planFly,2.5f);
-            Status=$"時短経路比較中（エーテライト {_planIndex+1}/{_planCandidates.Count}）…";
+            if(elapsed>=ComparisonBudgetMs||!BeginPlanQuery(_planCandidates[_planIndex].Position))
+            {CompletePlan(flag,true);return;}
+            Status=$"時短比較：{_planCandidates[_planIndex].Name}（{elapsed/1000f:0.0}/5秒）";
             return;
         }
-        var choice=FantasiaTeleportPlanner.ChooseMeasured(_planDirect,_planFly,_planMeasured);
-        string direct=float.IsFinite(_planDirect)?$"{_planDirect:0}y":"到達不可";
+        CompletePlan(flag,_planDirect==null);
+    }
+    private void CompletePlan(FantasiaFlag flag,bool budgetFallback)
+    {
+        List<FantasiaCrystal> remaining=[];
+        if(budgetFallback)
+            for(int i=Math.Max(0,_planIndex);i<_planCandidates.Count;i++)remaining.Add(_planCandidates[i]);
+        var choice=budgetFallback?
+            FantasiaTeleportPlanner.ChooseBudgetFallback(flag,_planOrigin,_planDirect,_planFly,_planMeasured,remaining):
+            FantasiaTeleportPlanner.ChooseMeasured(_planDirect??float.PositiveInfinity,_planFly,_planMeasured);
+        string direct=_planDirect is {} measuredDirect?float.IsFinite(measuredDirect)?$"{measuredDirect:0}y":"到達不可":"未計測";
         float? crystalDistance=null;
         if(choice.HasValue)foreach(var row in _planMeasured)if(row.Crystal==choice.Value){crystalDistance=row.Distance;break;}
         int measured=_planMeasured.Count;
+        var directPath=_planDirectPath;var target=_planTarget;bool directFly=_planFly;
+        string prefix=budgetFallback?"比較上限5秒・推定併用。":"";
         ForgetPlan();
         if(choice is {} crystal&&FantasiaTeleportPlanner.Eligible(flag,crystal,(uint)Math.Clamp(TeleportMaxGil,0,99999))&&BeginTeleport(flag,crystal,Service.ObjectTable.LocalPlayer!.Position))
-        {TeleportDecision=$"直接 {direct} / {crystal.Name}から {crystalDistance:0}y＋テレポ時間。テレポート選択。";return;}
-        TeleportDecision=choice.HasValue?$"候補 {choice.Value.Name} を使用できません。{_teleportService?.LastFailure} 直接移動。":
-            $"直接 {direct} / 経路取得できたテレポ候補 {measured}件。時短条件に合わず直接移動。";
+        {TeleportDecision=prefix+$"直接 {direct} / {crystal.Name}から {(crystalDistance.HasValue?$"{crystalDistance:0}y":"推定経路")}＋テレポ時間。テレポート選択。";return;}
+        TeleportDecision=prefix+(choice.HasValue?$"候補 {choice.Value.Name} を使用できません。{_teleportService?.LastFailure} 直接移動。":
+            $"直接 {direct} / 計測済みテレポ候補 {measured}件。時短条件に合わず直接移動。");
+        // Reuse a verified direct route if mounting state and movement mode already match.
+        // Otherwise fall back to the normal mounting and tolerance-aware path calculation.
+        if(directPath!=null&& (Mounted||!AutoMount)&&directFly==(Mounted&&PreferFlight&&CanFlyHere())&&
+            !_running.InvokeFunc()&&!_otherPending.InvokeFunc())
+        {
+            var here=Service.ObjectTable.LocalPlayer!.Position;
+            _start=here;_destination=target;_territory=Service.ClientState.TerritoryType;_player=Service.PlayerState.ContentId;
+            _fly=directFly;_move.InvokeAction(directPath,directFly);_ownsPath=true;_started=Environment.TickCount64;
+            Status=directFly?"目的地へ飛行中…":Mounted?"目的地へ騎乗移動中…":"目的地へ徒歩移動中…";
+            return;
+        }
         StartFlagOnCurrentMap(flag);
     }
     private static unsafe void OpenFlagMap(FantasiaFlag flag)

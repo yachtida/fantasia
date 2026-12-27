@@ -32,6 +32,7 @@ namespace Fantasia
         public bool Ready=true, Running, OtherPending, LastFindFly, LastMoveFly;
         public Vector3? Flag;
         public Vector3 LastFindTarget;
+        public CancellationToken LastPlanToken;
         public int Moves, Stops, Requests;
         public TaskCompletionSource<List<Vector3>> Next=new();
         private sealed class Gate<R>(Func<R> f,Action? action=null) : ICallGateSubscriber<R>

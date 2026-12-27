@@ -1,5 +1,5 @@
 name: Fantasia Release
-# Custom notification appearance and precise quest navigation; qualify action callback.
+# Bound smart teleport comparison time, cancel only owned search.
 on:
   push:
     branches: [main]
@@ -10,7 +10,7 @@ on:
       version:
         description: 'Assembly version (four numbers)'
         required: true
-        default: '0.12.3.0'
+        default: '0.12.4.0'
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.12.3.0' }}
+      VERSION: ${{ inputs.version || '0.12.4.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

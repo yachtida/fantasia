@@ -115,7 +115,7 @@ unsafe
     Check(smart.PlanningTeleport&&api.Requests==before+1&&tp.Calls==1);
     api.Next.SetResult([new(900,0,0)]);smart.Update();Check(smart.PlanningTeleport&&api.Requests==before+2);
     api.Next.SetResult([new(900,0,0)]);smart.Update();
-    Check(!smart.WaitingTeleport&&smart.Busy&&api.Requests==before+3&&tp.Calls==1);smart.Cancel();
+    Check(!smart.WaitingTeleport&&smart.Busy&&api.Requests==before+2&&tp.Calls==1&&api.Running);smart.Cancel();
     // Snapshot protects against flag changes and user-request cancellation.
     Service.ClientState.TerritoryType=10;map->CurrentMapId=50;Service.ObjectTable.LocalPlayer.Position=default;
     smart.StartFlag();Check(smart.WaitingTeleport&&tp.Calls==2);smart.Cancel();Check(!smart.Busy);
@@ -183,6 +183,28 @@ unsafe
     precise.Cancel();
     precise.StartFlag(false,_=>new Vector3(999,12,0));Check(precise.Busy&&api.LastFindTarget.Y==100);
     precise.Cancel();
+}
+// Long comparisons must stop only our cancellable IPC and make a decision, not abort the move.
+long tick=100;
+var slowTp=new FakeTeleport(){Crystals=[cheap]};
+var slow=new FantasiaCurrentMove(slowTp,()=>tick){AutoMount=false,AutoTeleport=true,TeleportMaxGil=500};
+unsafe
+{
+    Service.ClientState.TerritoryType=11;Service.ObjectTable.LocalPlayer!.Position=default;
+    var map=AgentMap.Instance();map->CurrentMapId=51;map->FlagMarkerCount=1;
+    AgentMap.Markers[0]=new(){TerritoryId=11,MapId=51,XFloat=900,YFloat=0};api.Flag=new(900,0,0);
+    slow.StartFlag();Check(slow.PlanningTeleport);
+    var ownToken=api.LastPlanToken;tick+=FantasiaCurrentMove.ComparisonBudgetMs+1;
+    slow.Update();Check(ownToken.IsCancellationRequested&&slow.WaitingTeleport&&slowTp.Calls==1);
+    slow.Cancel();
+    Service.ObjectTable.LocalPlayer.Position=new(800,0,0);
+    slow.StartFlag();Check(slow.PlanningTeleport);
+    ownToken=api.LastPlanToken;tick+=FantasiaCurrentMove.ComparisonBudgetMs+1;
+    slow.Update();Check(ownToken.IsCancellationRequested&&!slow.WaitingTeleport&&slow.Busy&&slowTp.Calls==1);
+    slow.Cancel();
+    Service.ObjectTable.LocalPlayer.Position=default;
+    slow.StartFlag();ownToken=api.LastPlanToken;Service.ObjectTable.LocalPlayer.Position=new(20,0,0);
+    slow.Update();Check(!slow.Busy&&ownToken.IsCancellationRequested&&slowTp.Calls==1);
 }
 Console.WriteLine($"PASS {n}/{n} vnavmesh and teleport integration checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService

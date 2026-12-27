@@ -39,6 +39,24 @@ internal static class FantasiaTeleportPlanner
         }
         return float.IsFinite(length)?length:null;
     }
+    // A short time-budget fallback uses horizontal estimates only for candidates
+    // whose query never resolved. Known failed paths are excluded by the caller.
+    public static FantasiaCrystal? ChooseBudgetFallback(FantasiaFlag flag, Vector3 origin, float? directDistance,
+        bool fly, IReadOnlyList<(FantasiaCrystal Crystal,float Distance)> measured, IReadOnlyList<FantasiaCrystal> unmeasured)
+    {
+        float speed=fly?20:10;
+        var target=new Vector2(flag.X,flag.Z);
+        var direct=directDistance??Distance(new(origin.X,origin.Z),target);
+        List<(FantasiaCrystal Crystal,float Distance)> choices=new(measured);
+        foreach(var c in unmeasured)
+        {
+            float distance=Distance(new(c.Position.X,c.Position.Z),target);
+            // If direct is proven unreachable do not spend gil on an unverified far-away portal.
+            if(float.IsPositiveInfinity(direct)&&distance>200)continue;
+            choices.Add((c,distance+speed*6)); // uncertainty margin, in addition to 8s saving threshold
+        }
+        return ChooseMeasured(direct,fly,choices);
+    }
     public static FantasiaCrystal? ChooseMeasured(float directDistance,bool fly,IReadOnlyList<(FantasiaCrystal Crystal,float Distance)> candidates)
     {
         float speed=fly?20:10;
