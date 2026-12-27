@@ -168,7 +168,6 @@ internal sealed class FantasiaDutyGuide: IDisposable
                 {DrawFinderMemo(_memoView.EntryDuty,$"突入直後・残り{_memoView.RemainingSeconds}秒");return;}
                 if(_memoView.MatchedDuty!=0){_lastFinderDuty=_memoView.MatchedDuty;DrawFinderMemo(_memoView.MatchedDuty,"突入確認");return;}
                 if(_memoView.WaitingForRoulette){DrawRouletteWaiting();return;}
-                if(DrawFinder())return;
             }
             if(nativeOpen)return;
             if(_options.FollowDutyGuide&&_cfc!=0&&_catalog.Has(_cfc)&&!_progress.Ended)DrawRun();
@@ -186,10 +185,10 @@ internal sealed class FantasiaDutyGuide: IDisposable
             return new(_memoView.EntryDuty,NativeFinderPhase.Entry,_memoView.RemainingSeconds);
         if(_memoView.MatchedDuty!=0){_lastFinderDuty=_memoView.MatchedDuty;return new(_memoView.MatchedDuty,NativeFinderPhase.Matched);}
         if(_memoView.WaitingForRoulette)return new(0,NativeFinderPhase.Waiting);
-        return SelectedFinder();
+        return null;
     }
     internal NativeFinderContext ManualNativeFinder()
-        =>CurrentNativeFinder()??new(_cfc!=0?_cfc:_lastFinderDuty,NativeFinderPhase.Manual);
+        =>CurrentNativeFinder()??SelectedFinder()??new(_cfc!=0?_cfc:_lastFinderDuty,NativeFinderPhase.Manual);
     private unsafe NativeFinderContext? SelectedFinder()
     {
         var addon=(AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address;
@@ -200,12 +199,6 @@ internal sealed class FantasiaDutyGuide: IDisposable
         if(agent->SelectedDuty.ContentType!=ContentsType.Regular)return null;
         _lastFinderDuty=agent->SelectedDuty.Id;
         return new(_lastFinderDuty,NativeFinderPhase.Browse);
-    }
-    private bool DrawFinder()
-    {
-        if(SelectedFinder() is not {} context)return false;
-        if(context.Duty==0)DrawRouletteWaiting();else DrawFinderMemo(context.Duty);
-        return true;
     }
     internal NativeFinderDocument BuildNativeFinder(NativeFinderContext context)
     {

@@ -22,7 +22,7 @@ internal static class NativeFinderLayout
     // Fixed-size native text rows. Count wide Unicode characters as two columns,
     // keep grapheme clusters intact and never truncate any mechanics.
     public const int DetailRows=11;
-    public const int DetailColumns=48;
+    public const int DetailColumns=46;
     public static IReadOnlyList<NativeFinderLine> Wrap(IEnumerable<NativeFinderLine> lines,int columns=DetailColumns)
     {
         var result=new List<NativeFinderLine>();
@@ -44,8 +44,16 @@ internal static class NativeFinderLayout
         }
         return result;
     }
-    public static int PageCount(int lines)=>Math.Max(1,(lines+DetailRows-1)/DetailRows);
-    public static int ClampPage(int page,int lines)=>Math.Clamp(page,0,PageCount(lines)-1);
+    public static int ClampScroll(int pixels,int max)=>Math.Clamp(pixels,0,Math.Max(0,max));
+    // PadData reports up as positive; scroll position increases downwards.
+    public static float StickScroll(int axis,long elapsedMs)
+    {
+        const int deadzone=20;
+        axis=Math.Clamp(axis,-99,99);
+        int magnitude=Math.Abs(axis);
+        if(magnitude<=deadzone)return 0;
+        return -Math.Sign(axis)*(magnitude-deadzone)/(99f-deadzone)*420f*Math.Clamp(elapsedMs,0,100)/1000f;
+    }
 }
 // Explicit per-context dismissal: manually closing a memo doesn't pop it back
 // open every frame. A new CF selection, match, or entry phase is a fresh context.

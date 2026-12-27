@@ -17,7 +17,7 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
     private long _nextOpen;
     public bool SuppressOverlay{get;private set;}
     public bool IsOpen=>_addon?.IsOpen==true;
-    public string Status{get;private set;}="ネイティブ攻略メモ：CF選択と連動";
+    public string Status{get;private set;}="ネイティブ攻略メモ：手動／突入時";
     public void Toggle(){if(!_disposed)_toggle=true;}
     public bool Page(int delta)
     {
@@ -109,13 +109,16 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     private readonly record struct ListRow(ListButtonNode Button,IconImageNode Icon);
     private readonly List<ListRow> _rows=[];
     private readonly List<TextNode> _detailRows=[];
+    private ScrollingNode<ResNode>? _detailScroll;
+    private long _lastScrollTick;
+    private float _scrollRemainder;
     private readonly NativeBumperCapture _bumper=bumpers;
     private NativeFinderContext _context;
     private NativeFinderDocument? _document;
     private IReadOnlyList<NativeFinderLine> _lines=[];
-    private TextNode? _title,_status,_stageTitle,_category,_leftPage,_rightPage;
-    private TextButtonNode? _leftPrev,_leftNext,_rightPrev,_rightNext;
-    private int _stage,_listPage,_detailPage;
+    private TextNode? _title,_status,_stageTitle,_category,_leftPage;
+    private TextButtonNode? _leftPrev,_leftNext;
+    private int _stage,_listPage;
     private bool _capture,_firstPlacement=true;
     public bool OpenWithoutFocus{get;set;}=true;
     public void SetContext(NativeFinderContext context)
@@ -123,7 +126,7 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
         bool changed=_document==null||_document.Duty!=context.Duty||
             context.Duty==0&&_context.Phase!=context.Phase;
         _context=context;
-        if(changed){_document=guide.BuildNativeFinder(context);_stage=_listPage=_detailPage=0;WrapDetail();}
+        if(changed){_document=guide.BuildNativeFinder(context);_stage=_listPage=0;WrapDetail();}
         if(_rows.Count!=ListRows)return;
         if(_status!=null)Set(_status,context.Status);
         if(changed)Render();
@@ -132,10 +135,10 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     {
         addon->DisableFocusOnShow=OpenWithoutFocus;
         addon->DisableShowHideSoundEffects=true;
-        _rows.Clear();_detailRows.Clear();_capture=false;
-        _title=AddText(0,4,ContentSize.X-140,28,17,Gold);
+        _rows.Clear();_detailRows.Clear();_capture=false;_lastScrollTick=0;_scrollRemainder=0;
+        _title=AddText(0,4,ContentSize.X-210,28,17,Gold);
         _status=AddText(0,32,ContentSize.X,22,12,Muted);
-        AddText(ContentSize.X-145,8,145,22,12,Muted).String="LB / RB：戦闘切替";
+        AddText(ContentSize.X-208,8,208,22,12,Muted).String="LB / RB：戦闘　R：詳細スクロール";
         AddBar(0,55,ContentSize.X,1,new(.66f,.54f,.32f,.6f));
         AddBar(ListWidth+6,61,1,330,new(.65f,.54f,.33f,.45f));
         AddBar(RightX,61,ContentSize.X-RightX,330,new(.04f,.04f,.04f,.20f));
@@ -156,11 +159,10 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
         _stageTitle=AddText(RightX+9,65,width,28,15,Gold);
         _category=AddText(RightX+9,94,width,20,12,Muted);
         AddBar(RightX+9,116,width,1,new(.65f,.54f,.33f,.45f));
-        for(int i=0;i<NativeFinderLayout.DetailRows;i++)
-            _detailRows.Add(AddText(RightX+9,122+i*19,width,19,14,White));
-        _rightPrev=AddButton(RightX+9,footer,86,"前の詳細",()=>DetailPage(-1),40);
-        _rightPage=AddText(RightX+99,footer+3,width-180,22,13,White);_rightPage.AlignmentType=AlignmentType.Center;
-        _rightNext=AddButton(RightX+9+width-86,footer,86,"次の詳細",()=>DetailPage(1),41);
+        _detailScroll=new ScrollingNode<ResNode>{Position=ContentStartPosition+new Vector2(RightX+9,122),AutoHideScrollBar=true,ScrollSpeed=38};
+        _detailScroll.ContentNode.Size=new(width-12,19);
+        _detailScroll.Size=new(width,footer+26-122);
+        _detailScroll.AttachNode(this);
         WrapDetail();Render();
         // A new automatic memo should not cover the center of CF. Respect any
         // remembered native position; only move from the toolkit's centered default.
@@ -177,12 +179,12 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     {
         _lines=_document!=null&&_stage>=0&&_stage<_document.Stages.Count?
             NativeFinderLayout.Wrap(_document.Stages[_stage].Lines):[];
-        _detailPage=NativeFinderLayout.ClampPage(_detailPage,_lines.Count);
+        _scrollRemainder=0;
     }
     private void SelectStage(int index)
     {
         if(_document==null||index<0||index>=_document.Stages.Count||index==_stage)return;
-        _stage=index;_listPage=index/ListRows;_detailPage=0;WrapDetail();Render();
+        _stage=index;_listPage=index/ListRows;WrapDetail();Render();
     }
     private void ListPage(int delta)
     {
@@ -190,20 +192,17 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
         int page=Math.Clamp(_listPage+delta,0,Math.Max(0,(_document.Stages.Count-1)/ListRows));
         if(page!=_listPage)SelectStage(page*ListRows);
     }
-    private void DetailPage(int delta)
-    {
-        int page=NativeFinderLayout.ClampPage(_detailPage+delta,_lines.Count);
-        if(page!=_detailPage){_detailPage=page;RenderDetail();FocusGraph();}
-    }
     public void PageAcross(int delta)
     {
-        if(_document==null)return;
-        int page=NativeFinderLayout.ClampPage(_detailPage+delta,_lines.Count);
-        if(page!=_detailPage){DetailPage(delta);return;}
+        if(_document==null||_detailScroll==null||delta==0)return;
+        var bar=_detailScroll.ScrollBarNode;
+        int before=(int)bar.ScrollPosition;
+        int next=NativeFinderLayout.ClampScroll(before+delta*(int)_detailScroll.Height,bar.ScrollMaxPosition);
+        if(before!=next){bar.ScrollPosition=next;return;}
         int stage=_stage+Math.Sign(delta);
         if(stage<0||stage>=_document.Stages.Count)return;
         SelectStage(stage);
-        if(delta<0){_detailPage=NativeFinderLayout.PageCount(_lines.Count)-1;RenderDetail();FocusGraph();}
+        if(delta<0)_detailScroll.ScrollToEnd();
     }
     private void Render()
     {
@@ -226,25 +225,32 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     }
     private void RenderDetail()
     {
-        if(_document==null||_detailRows.Count!=NativeFinderLayout.DetailRows)return;
+        if(_document==null||_detailScroll==null)return;
         var stage=_document.Stages[_stage];
         Set(_stageTitle!,stage.Title);Set(_category!,stage.Category);
-        int start=_detailPage*NativeFinderLayout.DetailRows;
+        float width=_detailScroll.Width-12;
+        while(_detailRows.Count<_lines.Count)
+        {
+            var node=new TextNode{Position=new(0,_detailRows.Count*19),Size=new(width,19),FontSize=14,TextColor=White};
+            node.AttachNode(_detailScroll.ContentNode);
+            _detailRows.Add(node);
+        }
         for(int i=0;i<_detailRows.Count;i++)
         {
-            var node=_detailRows[i];int index=start+i;node.IsVisible=index<_lines.Count;
-            if(index>=_lines.Count)continue;
-            var line=_lines[index];node.TextColor=line.Important?Gold:White;Set(node,line.Text);
+            var node=_detailRows[i];node.IsVisible=i<_lines.Count;
+            if(i>=_lines.Count)continue;
+            var line=_lines[i];node.TextColor=line.Important?Gold:White;Set(node,line.Text);
         }
-        int total=NativeFinderLayout.PageCount(_lines.Count);
-        Set(_rightPage!,$"{_detailPage+1} / {total}");
-        _rightPrev!.IsEnabled=_detailPage>0;_rightNext!.IsEnabled=_detailPage+1<total;
+        _detailScroll.ScrollToStart();
+        _detailScroll.ContentNode.Height=Math.Max(19,_lines.Count*19);
+        _detailScroll.UpdateLayout();
+        _detailScroll.ScrollToStart();
     }
     private void FocusGraph()
     {
         var nav=new List<ComponentNode>();
         foreach(var r in _rows)if(r.Button.IsVisible)nav.Add(r.Button);
-        foreach(var b in new[]{_leftPrev,_leftNext,_rightPrev,_rightNext})if(b?.IsEnabled==true)nav.Add(b);
+        foreach(var b in new[]{_leftPrev,_leftNext})if(b?.IsEnabled==true)nav.Add(b);
         var points=nav.Select(n=>new NativeFocusPosition(n.NavIndex,n.X+n.Width/2,n.Y+n.Height/2)).ToArray();
         foreach(var node in nav)
         {
@@ -252,14 +258,6 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
             node.NavDown=NativeQuestModel.FocusNeighbor(points,node.NavIndex,0,1);
             node.NavLeft=NativeQuestModel.FocusNeighbor(points,node.NavIndex,-1,0);
             node.NavRight=NativeQuestModel.FocusNeighbor(points,node.NavIndex,1,0);
-        }
-        int selected=_stage-_listPage*ListRows;
-        if(selected>=0&&selected<_rows.Count)
-        {
-            int detail=_rightNext?.IsEnabled==true?41:_rightPrev?.IsEnabled==true?40:0;
-            if(detail!=0)foreach(var row in _rows)if(row.Button.IsVisible)row.Button.NavRight=detail;
-            if(_rightPrev!=null)_rightPrev.NavLeft=_rows[selected].Button.NavIndex;
-            if(_rightNext!=null)_rightNext.NavLeft=_rightPrev?.IsEnabled==true?40:_rows[selected].Button.NavIndex;
         }
     }
     protected override void OnUpdate(AtkUnitBase* addon)
@@ -270,7 +268,25 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
         if(requested!=_capture)
         {_capture=requested;if(requested)_bumper.Start(addon);else _bumper.Stop(addon);}
         int step=_bumper.TakeStep(addon);
-        if(!focused||_document==null)return;
+        long now=Environment.TickCount64;
+        long elapsed=_lastScrollTick==0?0:Math.Clamp(now-_lastScrollTick,0,100);
+        _lastScrollTick=focused?now:0;
+        if(!focused||_document==null){_scrollRemainder=0;return;}
+        var input=UIInputData.Instance();
+        if(input!=null&&_detailScroll!=null)
+        {
+            int axis=input->GamepadInputs.RightStickY;
+            if(axis==0)axis=input->GamepadInputs2.RightStickY;
+            float change=NativeFinderLayout.StickScroll(axis,elapsed);
+            if(change==0)_scrollRemainder=0;
+            else
+            {
+                change+=_scrollRemainder;
+                int pixels=(int)change;_scrollRemainder=change-pixels;
+                var bar=_detailScroll.ScrollBarNode;
+                if(pixels!=0)bar.ScrollPosition=NativeFinderLayout.ClampScroll((int)bar.ScrollPosition+pixels,bar.ScrollMaxPosition);
+            }
+        }
         if(step!=0&&_document.Stages.Count>0)
         {
             SelectStage(Math.Clamp(_stage+step,0,_document.Stages.Count-1));
@@ -286,12 +302,12 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
             {SelectStage(_listPage*ListRows+i);break;}
         }
     }
-    protected override void OnHide(AtkUnitBase* addon){_bumper.Stop(addon);_capture=false;base.OnHide(addon);}
+    protected override void OnHide(AtkUnitBase* addon){_bumper.Stop(addon);_capture=false;_lastScrollTick=0;_scrollRemainder=0;base.OnHide(addon);}
     protected override void OnFinalize(AtkUnitBase* addon)
     {
         _bumper.Stop(addon);_capture=false;_rows.Clear();_detailRows.Clear();
-        _title=_status=_stageTitle=_category=_leftPage=_rightPage=null;
-        _leftPrev=_leftNext=_rightPrev=_rightNext=null;
+        _title=_status=_stageTitle=_category=_leftPage=null;_detailScroll=null;
+        _leftPrev=_leftNext=null;
         base.OnFinalize(addon);
     }
 
