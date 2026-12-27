@@ -30,11 +30,11 @@ internal sealed class FantasiaGreetingWait(bool waitForMovement, int delaySecond
 {
     private System.Numerics.Vector3? _origin;
     private long? _due;
-    public bool Ready(long now, bool blocked, System.Numerics.Vector3 position)
+    public bool Ready(long now, bool blocked, System.Numerics.Vector3 position, bool movementInput=false)
     {
         if(blocked){_origin=null;_due=null;return false;}
         if(_due is {} due)return now>=due;
-        if(waitForMovement)
+        if(waitForMovement&&!movementInput)
         {
             if(_origin is not {} origin){_origin=position;return false;}
             var delta=position-origin;

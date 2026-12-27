@@ -77,7 +77,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if((args.Trim().Equals("nativequests",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativenav",StringComparison.OrdinalIgnoreCase))){if(!_config.Navigation){_config.Navigation=true;Save();}_nativeQuests.Toggle();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("memo next",StringComparison.OrdinalIgnoreCase))_hud.MoveFinderPage(1); else if(args.Trim().Equals("memo prev",StringComparison.OrdinalIgnoreCase))_hud.MoveFinderPage(-1); else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia nativequests ネイティブクエスト /fantasia stop 移動中止" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if((args.Trim().Equals("nativequests",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativenav",StringComparison.OrdinalIgnoreCase))){if(!_config.Navigation){_config.Navigation=true;Save();}_nativeQuests.Toggle();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("bookmark",StringComparison.OrdinalIgnoreCase)||args.Trim().StartsWith("bookmark ",StringComparison.OrdinalIgnoreCase))_guide.BookmarkCommand(args.Trim().Length==8?"":args.Trim()[9..]); else if(args.Trim().Equals("memo next",StringComparison.OrdinalIgnoreCase))_hud.MoveFinderPage(1); else if(args.Trim().Equals("memo prev",StringComparison.OrdinalIgnoreCase))_hud.MoveFinderPage(-1); else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia nativequests ネイティブクエスト /fantasia bookmark 名前で保存地点へ /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -120,17 +120,41 @@ internal sealed class FantasiaSuite : IDisposable
             _currentMove.Update();
             _questionable.Update();
             _nativeQuests.Update();
+            TryArmEntryGreeting();
             if (_pending != null && (!_config.Greetings || !Service.PlayerState.IsLoaded ||
                 Service.PlayerState.ContentId != _pendingPlayer || Service.ClientState.TerritoryType != _pendingTerritory ||
                 Service.DutyState.ContentFinderCondition.RowId != _duty)) _pending = null;
             if (_pending != null && _greetingWait != null && Service.ObjectTable.LocalPlayer is {} player &&
-                _greetingWait.Ready(Environment.TickCount64, GreetingBlocked(), player.Position))
+                _greetingWait.Ready(Environment.TickCount64, GreetingBlocked(), player.Position, !GreetingBlocked() && MovementInput()))
             {
                 var msg = _pending; _pending = null;
                 if (Service.PartyList.Length > 1) SendCommand("/p " + msg);
             }
         }
         catch (Exception e) { _pending = null; Service.Logger.Error(e, "Fantasia update"); }
+    }
+    // DutyStarted is raised when the starting barrier opens. Arm earlier, after
+    // the actual duty ID and bound-duty state are known, but never on mid-duty reload.
+    private void TryArmEntryGreeting()
+    {
+        if(!_config.Greetings||_sentStart||!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||
+            Service.DutyState.IsDutyStarted||Service.ObjectTable.LocalPlayer==null||
+            Service.Condition[ConditionFlag.BetweenAreas]||Service.Condition[ConditionFlag.BetweenAreas51])return;
+        if(!Service.Condition[ConditionFlag.BoundByDuty]&&!Service.Condition[ConditionFlag.BoundByDuty56]&&!Service.Condition[ConditionFlag.BoundByDuty95])return;
+        var id=Service.DutyState.ContentFinderCondition.RowId;
+        if(id==0)return;
+        _duty=id;_sentStart=true;_sentEnd=false;
+        Schedule(_config.Start,_config.StartDelay,true);
+    }
+    private static unsafe bool MovementInput()
+    {
+        var ui=UIInputData.Instance();
+        if(ui==null)return false;
+        // Native configured movement bindings, not fixed WASD; the axes are the movement stick.
+        return Math.Abs(ui->GetAxisInput(3))>20||Math.Abs(ui->GetAxisInput(4))>20||
+            ui->IsInputIdDown(InputId.MOVE_FORE)||ui->IsInputIdDown(InputId.MOVE_BACK)||
+            ui->IsInputIdDown(InputId.MOVE_LEFT)||ui->IsInputIdDown(InputId.MOVE_RIGHT)||
+            ui->IsInputIdDown(InputId.MOVE_STRIFE_L)||ui->IsInputIdDown(InputId.MOVE_STRIFE_R);
     }
     private static bool GreetingBlocked() =>
         Service.Condition[ConditionFlag.BetweenAreas] || Service.Condition[ConditionFlag.BetweenAreas51] ||
@@ -167,6 +191,7 @@ internal sealed class FantasiaSuite : IDisposable
         if(_guidePreview!=3)_dutyGuide.Draw(_guidePreview);
         DrawCombatHud();
         DrawNavigationWindow();
+        _guide.DrawBookmarkEditor();
         if (!_open) return;
         ImGui.SetNextWindowSize(new Vector2(640, 470), ImGuiCond.FirstUseEver);
         if (ImGui.Begin("Fantasia###FantasiaMain", ref _open))
@@ -181,6 +206,7 @@ internal sealed class FantasiaSuite : IDisposable
                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
                     dirty |= ImGui.Checkbox("CF・突入時の攻略メモ",ref _config.FinderGuide);
                     dirty |= ImGui.Checkbox("突入ロード中もCFメモを表示",ref _config.FinderLoadingMemo);
+                    dirty |= ImGui.Checkbox("自分の初回攻撃で突入後メモを閉じる",ref _config.FinderCloseOnAttack);
                     dirty |= ImGui.SliderInt("突入後のCFメモ表示秒数（0でオフ）",ref _config.FinderEntrySeconds,0,60);
                     dirty |= ImGui.Checkbox("進行連動ガイド（道中・ボス）",ref _config.FollowDutyGuide);
                     dirty |= ImGui.SliderInt("通知の横位置 (%)", ref _config.HintX, 0, 100);
@@ -270,10 +296,10 @@ internal sealed class FantasiaSuite : IDisposable
                 {
                     var dirty = ImGui.Checkbox("開始・終了の定型文を送信", ref _config.Greetings);
                     dirty |= ImGui.InputText("開始", ref _config.Start, 100);
-                    dirty |= ImGui.SliderInt("初回移動から (秒)", ref _config.StartDelay, 0, 15);
+                    dirty |= ImGui.SliderInt("初回移動入力から (秒)", ref _config.StartDelay, 0, 15);
                     dirty |= ImGui.InputText("終了", ref _config.End, 100);
                     dirty |= ImGui.SliderInt("終了から (秒)", ref _config.EndDelay, 0, 15);
-                    ImGui.TextWrapped("開始はムービー終了後、実際に移動してから指定秒数後。終了もムービーが終わってから送信します。退出・切断・別コンテンツへの移動で取り消します。");
+                    ImGui.TextWrapped("開始はムービー終了後、移動キー・スティックを操作してから指定秒数後（開始バリア内でも可能）。終了もムービーが終わってから送信します。退出・切断・別コンテンツへの移動で取り消します。");
                     if (dirty) Save();
                     ImGui.EndTabItem();
                 }

@@ -19,6 +19,7 @@ internal static class FantasiaConfigStore
             ?? throw new InvalidDataException("Settings JSON was null.");
         options.Start??=new FantasiaOptions().Start;
         options.End??=new FantasiaOptions().End;
+        options.Bookmarks=(options.Bookmarks??[]).Where(b=>b!=null&&b.Valid).DistinctBy(b=>b.Id).DistinctBy(b=>b.Name,StringComparer.OrdinalIgnoreCase).Take(200).ToList();
         return options;
     }
     public static void Save(string path,FantasiaOptions options)

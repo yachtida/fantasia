@@ -31,5 +31,11 @@ Check(!interrupted.Ready(4000,false,new(4,0,0))&&!interrupted.Ready(5000,false,n
 Check(!interrupted.Ready(6000,false,new(5,0,0))&&interrupted.Ready(8000,false,new(5,0,0)),"new delay");
 var end=new FantasiaGreetingWait(false,2);
 Check(!end.Ready(0,true,default)&&!end.Ready(10000,false,default)&&end.Ready(12000,false,default),"end waits for cutscene, not movement");
+var barrier=new FantasiaGreetingWait(true,3);
+Check(!barrier.Ready(0,true,default,true),"blocked input ignored");
+Check(!barrier.Ready(1000,false,default),"unblocked, no input");
+Check(!barrier.Ready(2000,false,default,true),"stationary input starts timer");
+Check(!barrier.Ready(4999,false,default),"barrier still stationary");
+Check(barrier.Ready(5000,false,default),"barrier sends without movement");
 Console.WriteLine($"Fantasia smoke: {passed} passed.");
 

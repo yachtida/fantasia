@@ -2,9 +2,9 @@ namespace Fantasia;
 
 internal sealed record NativeQuestCard(uint Id,byte Sequence,string Name,string Objective,string Next,string Place,bool HasTarget,bool Tracked);
 internal enum NativeQuestAction { Track,Mark,Move,Start }
-internal enum NativeNavTab { Quests,Currents,Automation,Duties }
-internal enum NativeNavKind { Quest,FieldCurrent,CurrentQuest,Provider,Duty }
-internal enum NativeNavAction { Track,Mark,Move,Start,OpenProvider,ProviderConfig,ProviderJournal,ProviderStop,Map }
+internal enum NativeNavTab { Quests,Currents,Automation,Duties,Bookmarks }
+internal enum NativeNavKind { Quest,FieldCurrent,CurrentQuest,Provider,Duty,Bookmark,BookmarkRegister }
+internal enum NativeNavAction { Track,Mark,Move,Start,OpenProvider,ProviderConfig,ProviderJournal,ProviderStop,Map,Register }
 internal sealed record NativeNavButton(NativeNavAction Action,string Label,bool Enabled=true);
 internal sealed record NativeNavItem(NativeNavKind Kind,uint Id,uint Territory,NativeQuestCard? Quest,bool Accepted,string Title,string Objective,string Next,string Place,IReadOnlyList<NativeNavButton> Buttons);
 internal sealed record NativeNavPage(string Header,IReadOnlyList<NativeNavItem> Items);
@@ -22,7 +22,7 @@ internal static class NativeQuestModel
     public static int ClampPage(int page,int count)=>Math.Clamp(page,0,PageCount(count)-1);
     public static string PageLabel(int page,int count)=>count==0?"0 / 0":$"{ClampPage(page,count)+1} / {PageCount(count)}";
     public static NativeNavTab StepTab(NativeNavTab current,int delta)
-        =>(NativeNavTab)(((int)current+Math.Sign(delta)+4)%4);
+        =>(NativeNavTab)(((int)current+Math.Sign(delta)+5)%5);
     public static bool SameItem(NativeNavItem a,NativeNavItem b)=>a.Kind==b.Kind&&a.Id==b.Id&&a.Territory==b.Territory;
     public static List<NativeNavItem> StableCards(IEnumerable<NativeNavItem> previous,IEnumerable<NativeNavItem> fresh)
     {

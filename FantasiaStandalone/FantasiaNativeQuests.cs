@@ -105,8 +105,8 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     private readonly NativeBumperCapture _bumpers=new();
     private bool _bumperRequested;
     private const float ListWidth=254,RightX=270,RowY=82,RowHeight=25;
-    private static readonly string[] TabNames=["進行中","風脈","自動進行","未解放ID"];
-    private static readonly uint[] TabIcons=[71021,60033,104,61801];
+    private static readonly string[] TabNames=["進行中","風脈","自動進行","未解放ID","保存地点"];
+    private static readonly uint[] TabIcons=[71021,60033,104,61801,60452];
     private static readonly Vector4 Gold=new(1f,.86f,.61f,1f),White=new(.98f,.96f,.90f,1f),Muted=new(.84f,.82f,.76f,1f);
     private TextNode AddText(float x,float y,float width,float height,uint font,Vector4 color,bool multiline=false)
     {
@@ -128,10 +128,10 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     protected override void OnSetup(AtkUnitBase* addon,Span<AtkValue> values)
     {
         _cards.Clear();_rows.Clear();_tabs.Clear();_actions.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;_lastPageChange=0;_pendingFocus=0;_bumperRequested=false;
-        float tabWidth=(ContentSize.X-68)/4;
+        float tabWidth=(ContentSize.X-68)/TabNames.Length;
         AddText(0,5,32,22,12,Muted).String="LB";
         AddText(ContentSize.X-30,5,30,22,12,Muted).String="RB";
-        for(int i=0;i<4;i++)
+        for(int i=0;i<TabNames.Length;i++)
         {
             var tab=(NativeNavTab)i;
             var node=new TabBarRadioButtonNode{Position=ContentStartPosition+new Vector2(32+i*(tabWidth+1),0),Size=new(tabWidth,26),String=TabNames[i],OnClick=()=>ChangeTab(tab),NavIndex=1+i,FontSize=13};
@@ -143,7 +143,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
         }
         AddBar(0,29,ContentSize.X,1,new(.66f,.54f,.32f,.6f));
         _status=AddText(0,35,ContentSize.X-110,22,12,Muted);
-        _search=new TextInputNode{Position=ContentStartPosition+new Vector2(0,34),Size=new(280,26),MaxCharacters=100,ShowLimitText=false,PlaceholderString="ID名で検索",AutoSelectAll=false,NavIndex=5,
+        _search=new TextInputNode{Position=ContentStartPosition+new Vector2(0,34),Size=new(280,26),MaxCharacters=100,ShowLimitText=false,PlaceholderString="ID名で検索",AutoSelectAll=false,NavIndex=8,
             OnInputReceived=text=>{_filter=text.ToString();_cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;}};
         _search.AttachNode(this);
         _refreshDuties=AddButton(286,34,100,"更新",()=>Safe(guide.NativeRefreshDuties),6);

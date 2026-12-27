@@ -82,8 +82,8 @@ Console.WriteLine($"PASS {n}/{n} independent encounter and guide checks; {verifi
 
 int memoStart=n;
 var entry=new DutyEntryMemo();
-DutyMemoView S(long now,DutyMemoQueueState queue=DutyMemoQueueState.None,int ticket=0,uint match=0,bool roulette=false,uint actual=0,bool load=false,bool readable=false,int seconds=15)
-    =>entry.Update(now,queue,ticket,match,roulette,actual,load,readable,seconds);
+DutyMemoView S(long now,DutyMemoQueueState queue=DutyMemoQueueState.None,int ticket=0,uint match=0,bool roulette=false,uint actual=0,bool load=false,bool readable=false,int seconds=15,bool attack=false)
+    =>entry.Update(now,queue,ticket,match,roulette,actual,load,readable,seconds,attack);
 Check(S(0,DutyMemoQueueState.Queued,roulette:true)==default);
 Check(S(100,DutyMemoQueueState.Ready,1,roulette:true).WaitingForRoulette);
 Check(S(200,DutyMemoQueueState.Ready,1,31,true).MatchedDuty==31);
@@ -117,7 +117,12 @@ Check(S(30,DutyMemoQueueState.None,load:true).LoadingDuty==40); // transient sta
 Check(S(40,DutyMemoQueueState.None,load:false).LoadingDuty==0);
 entry.Reset();
 Check(S(0,DutyMemoQueueState.InContent,actual:31,readable:true,seconds:0).EntryDuty==0);
-Console.WriteLine($"PASS {n-memoStart}/{n-memoStart} roulette, loading and timed entry memo checks");
+entry.Reset();
+Check(S(100,DutyMemoQueueState.InContent,actual:31,readable:true,seconds:60).EntryDuty==31);
+Check(S(200,DutyMemoQueueState.InContent,actual:31,readable:true,seconds:60,attack:true).EntryDuty==0);
+Check(S(300,DutyMemoQueueState.InContent,actual:31,readable:true,seconds:60).RemainingSeconds==0);
+Check(S(400,DutyMemoQueueState.InContent,actual:32,readable:true,seconds:60).EntryDuty==32);
+Console.WriteLine($"PASS {n-memoStart}/{n-memoStart} roulette, loading, attack dismissal and timed entry memo checks");
 
 int allianceStart=n;
 var syrcus=catalog.Bosses(102);

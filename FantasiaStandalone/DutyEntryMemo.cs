@@ -15,7 +15,7 @@ internal sealed class DutyEntryMemo
     public void Reset(){ClearQueue();_actual=0;_entryPending=false;_lastReadable=false;_lastTick=0;_remainingMs=0;}
 
     public DutyMemoView Update(long now,DutyMemoQueueState queue,int ticket,uint confirmedMatch,bool roulette,
-        uint actualDuty,bool loading,bool readable,int durationSeconds)
+        uint actualDuty,bool loading,bool readable,int durationSeconds,bool localAttack=false)
     {
         durationSeconds=Math.Clamp(durationSeconds,0,60);
         if(queue is DutyMemoQueueState.Ready or DutyMemoQueueState.Accepted)
@@ -43,6 +43,7 @@ internal sealed class DutyEntryMemo
             _entryPending=actualDuty!=0;
             _lastReadable=false;
         }
+        if(localAttack&&actualDuty!=0&&!loading){_remainingMs=0;_entryPending=false;}
         if(durationSeconds==0)_remainingMs=0;
         else _remainingMs=Math.Min(_remainingMs,durationSeconds*1000L);
 

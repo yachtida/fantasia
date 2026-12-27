@@ -23,8 +23,9 @@ C(newList.Select(x=>x.Id).SequenceEqual(Enumerable.Range(1,24).Select(x=>(uint)x
 C(newList.All(x=>x.Id==24||x.Title=="new"));
 C(newList.Skip(10).Take(10).Select(x=>x.Id).SequenceEqual(Enumerable.Range(11,10).Select(x=>(uint)x)));
 C(NativeQuestModel.StableCards(newList,newList.Where(x=>x.Id!=2)).Count==23);
-C(NativeQuestModel.StepTab(NativeNavTab.Quests,-1)==NativeNavTab.Duties);
-C(NativeQuestModel.StepTab(NativeNavTab.Duties,1)==NativeNavTab.Quests);
+C(NativeQuestModel.StepTab(NativeNavTab.Quests,-1)==NativeNavTab.Bookmarks);
+C(NativeQuestModel.StepTab(NativeNavTab.Duties,1)==NativeNavTab.Bookmarks);
+C(NativeQuestModel.StepTab(NativeNavTab.Bookmarks,1)==NativeNavTab.Quests);
 NativeShoulderInput shoulders=default;
 C(shoulders.Update(false,false,true)==0);
 C(shoulders.Update(true,false,true)==0);

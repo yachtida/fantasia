@@ -248,6 +248,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
             if(ImGui.BeginTabItem("風脈")){DrawCurrents();ImGui.EndTabItem();}
             if(ImGui.BeginTabItem("クエスト自動進行")){questionable.Draw();ImGui.EndTabItem();}
             if(ImGui.BeginTabItem("未解放ID")){DrawDuties();ImGui.EndTabItem();}
+            if(ImGui.BeginTabItem("ブックマーク")){DrawBookmarks();ImGui.EndTabItem();}
             ImGui.EndTabBar();
         }
     }
@@ -593,6 +594,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
     internal bool NativeMoveBusy=>currentMove.Busy;
     internal uint NativeIcon(NativeNavItem item)
     {
+        if(item.Kind is NativeNavKind.Bookmark or NativeNavKind.BookmarkRegister)return 60452;
         if(item.Kind==NativeNavKind.FieldCurrent)return 60033;
         if(item.Kind==NativeNavKind.Provider)return 104;
         if(item.Kind==NativeNavKind.Duty)
@@ -675,6 +677,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         if(!Service.PlayerState.IsLoaded)return new("ログイン後に利用できます。",[]);
         if(tab==NativeNavTab.Quests)return new("進行中クエスト",NativeQuestCards().Select(card=>ActiveNavItem(card,NativeNavKind.Quest,card.Id,0)).ToList());
         if(tab==NativeNavTab.Currents)return NativeWindPage();
+        if(tab==NativeNavTab.Bookmarks)return NativeBookmarkPage();
         if(tab==NativeNavTab.Automation)
         {
             List<NativeNavButton> buttons=[];
@@ -763,6 +766,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
     internal unsafe void NativeNavCommand(NativeNavItem item,NativeNavAction action)
     {
         if(!options.Navigation||!Service.PlayerState.IsLoaded||!item.Buttons.Any(b=>b.Action==action&&b.Enabled))return;
+        if(item.Kind is NativeNavKind.Bookmark or NativeNavKind.BookmarkRegister){NativeBookmarkCommand(item,action);return;}
         if(item.Kind==NativeNavKind.Quest&&item.Quest is {} card)
         {
             NativeQuestCommand(card,action switch{NativeNavAction.Track=>NativeQuestAction.Track,NativeNavAction.Mark=>NativeQuestAction.Mark,NativeNavAction.Start=>NativeQuestAction.Start,_=>NativeQuestAction.Move});

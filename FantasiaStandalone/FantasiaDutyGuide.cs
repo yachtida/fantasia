@@ -18,6 +18,8 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private readonly DutyGuideCatalog _catalog=new();
     private readonly DutyGuideProgress _progress=new();
     private readonly DutyEntryMemo _entryMemo=new();
+    private readonly EntryAttackObserver _entryAttack=new();
+    private uint _attackDuty;
     private DutyMemoView _memoView;
     private readonly Dictionary<uint,string> _dutyNames=[];
     private readonly Dictionary<uint,string> _actionNames=[];
@@ -110,7 +112,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     internal bool WantsLoadingMemo=>_options.FinderGuide&&_options.FinderLoadingMemo&&_memoView.LoadingDuty!=0&&IsLoading()&&!IsCutscene()&&!Service.ClientState.IsPvP;
     private unsafe void UpdateEntryMemo(uint cfc)
     {
-        if(!_options.FinderGuide||Service.ClientState.IsPvP){_entryMemo.Reset();_memoView=default;return;}
+        if(!_options.FinderGuide||Service.ClientState.IsPvP){_entryMemo.Reset();_entryAttack.Disarm();_attackDuty=0;_memoView=default;return;}
         bool loading=IsLoading();
         var finder=GameContentsFinder.Instance();
         uint match=0;int token=0;bool roulette=false;
@@ -129,7 +131,18 @@ internal sealed class FantasiaDutyGuide: IDisposable
         uint actual=bound||loading?cfc:0;
         bool readable=Service.PlayerState.IsLoaded&&bound&&!loading&&!IsCutscene()&&!Service.GameGui.GameUiHidden;
         if(!readable&&!loading&&!bound&&queue==DutyMemoQueueState.None&&!Service.PlayerState.IsLoaded){_entryMemo.Reset();_memoView=default;return;}
-        _memoView=_entryMemo.Update(Environment.TickCount64,queue,token,match,roulette,actual,loading,readable,_options.FinderEntrySeconds);
+        bool attack=false;
+        if(actual!=_attackDuty){_entryAttack.Disarm();_attackDuty=actual;}
+        if(_options.FinderCloseOnAttack&&readable&&_options.FinderEntrySeconds>0&&Service.ObjectTable.LocalPlayer is {} local)
+        {
+            // Capture only this player's damage/misses. Party aggro and healing don't dismiss the memo.
+            attack=_entryAttack.TakeAttack();
+            if(_memoView.EntryDuty!=0||_memoView.LoadingDuty!=0||_memoView.RemainingSeconds>0)_entryAttack.Arm(local.EntityId);
+            else _entryAttack.Disarm();
+        }
+        else _entryAttack.Disarm();
+        _memoView=_entryMemo.Update(Environment.TickCount64,queue,token,match,roulette,actual,loading,readable,_options.FinderEntrySeconds,attack);
+        if(_memoView.EntryDuty==0)_entryAttack.Disarm();
         if(_memoView.EntryDuty!=0)_lastFinderDuty=_memoView.EntryDuty;
     }
     internal string CueText(EncounterCue cue)
@@ -310,6 +323,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     }
     public void Dispose()
     {
+        _entryAttack.Dispose();
         Service.DutyState.DutyStarted-=OnStart;
         Service.DutyState.DutyWiped-=OnWipe;
         Service.DutyState.DutyCompleted-=OnComplete;

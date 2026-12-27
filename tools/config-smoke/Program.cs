@@ -9,9 +9,9 @@ try
     var path=Path.Combine(directory,"fantasia-options.json");
     var initial=FantasiaConfigStore.Load(path);
     Check(initial.NativeExclusiveBumpers);
-    Check(initial.FinderLoadingMemo&&initial.FinderEntrySeconds==15);
+    Check(initial.FinderLoadingMemo&&initial.FinderEntrySeconds==15&&initial.FinderCloseOnAttack&&initial.Bookmarks.Count==0);
     Check(initial.Navigation&&initial.Hints&&!initial.AutoTeleport&&initial.FinderMemoLines==5);
-    var set=new FantasiaOptions {Navigation=false,Hints=false,ShowGlobalHints=false,ShowMechanicHints=false,FollowDutyGuide=false,FinderGuide=false,FinderLoadingMemo=false,FinderEntrySeconds=30,
+    var set=new FantasiaOptions {Navigation=false,Hints=false,ShowGlobalHints=false,ShowMechanicHints=false,FollowDutyGuide=false,FinderGuide=false,FinderLoadingMemo=false,FinderEntrySeconds=30,FinderCloseOnAttack=false,Bookmarks=[new(1,"宿屋",130,1,1.25f,12.5f,-24.75f,true),new(2,"旗",131,2,99,0,42,false)],
         NavigationWindowOpen=true,NativeExclusiveBumpers=false,SelectedQuestId=67355,NotificationSize=40,NotificationWarningColor=0xFF1122FF,NotificationRaidwideColor=0xFF880033,NotificationNormalColor=0xFF123456,NotificationBackground=71,HintX=11,HintY=12,GuideX=22,GuideY=23,FinderX=34,FinderY=35,FinderBackground=44,GuideBackground=55,FinderMemoLines=7,GuideMemoLines=10,
         PreferRealm=false,AutoSprint=false,AutoTeleport=true,TeleportMaxGil=554,AutoFly=false,AutoMount=false,AutoDismount=true,ContinueInCombat=false,ArrivalSound=false,ArrivalVolume=70,Volume=18,
         Greetings=true,Start="こんにちは！",End="またね！",StartDelay=6,EndDelay=8,Icons=false,Sound=true,Gear=false};
@@ -24,7 +24,11 @@ try
     }
     var reloaded=FantasiaConfigStore.Load(path);
     // Compare every actual persisted field, including default-true flags set false.
-    foreach(var field in typeof(FantasiaOptions).GetFields())Check(Equals(field.GetValue(set),field.GetValue(reloaded)));
+    foreach(var field in typeof(FantasiaOptions).GetFields())if(field.Name!=nameof(FantasiaOptions.Bookmarks))Check(Equals(field.GetValue(set),field.GetValue(reloaded)));
+    Check(set.Bookmarks.SequenceEqual(reloaded.Bookmarks));
+    Check(reloaded.Bookmarks[0].Precise&&reloaded.Bookmarks[0].Y==12.5f&&!reloaded.Bookmarks[1].Precise);
+    reloaded.Bookmarks.Add(new(3,"宿屋",130,1,0,0,0,false));reloaded.Bookmarks.Add(new(4,"bad",0,0,0,0,0,false));
+    FantasiaConfigStore.Save(path,reloaded);Check(FantasiaConfigStore.Load(path).Bookmarks.Count==2);
     reloaded.TeleportMaxGil=999;FantasiaConfigStore.Save(path,reloaded);
     Check(FantasiaConfigStore.Load(path).TeleportMaxGil==999&&!File.Exists(path+".tmp"));
     // Old files had {}. Keep defaults; legacy controller or future unknown fields must be ignored.

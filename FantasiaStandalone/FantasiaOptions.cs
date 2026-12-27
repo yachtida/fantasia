@@ -9,6 +9,7 @@ public sealed class FantasiaOptions
     public bool FinderGuide = true;
     public bool FinderLoadingMemo = true;
     public int FinderEntrySeconds = 15;
+    public bool FinderCloseOnAttack=true;
     public bool GuideLock; // legacy preference retained for settings migration
     public int NotificationSize=24;
     public uint NotificationWarningColor=0xFF9CC8FF;
@@ -33,6 +34,7 @@ public sealed class FantasiaOptions
     public bool NavigationWindowOpen;
     public bool NativeExclusiveBumpers = true;
     public uint SelectedQuestId;
+    public List<FantasiaBookmark> Bookmarks=[];
     public bool PreferRealm = true;
     public bool AutoFly = true;
     public bool AutoMount = true;
@@ -50,3 +52,10 @@ public sealed class FantasiaOptions
     public int EndDelay = 2;
 }
 
+
+// Primitive values ensure JSON persistence preserves the exact XYZ and map identity.
+public sealed record FantasiaBookmark(uint Id,string Name,uint Territory,uint Map,float X,float Y,float Z,bool Precise)
+{
+    public bool Valid=>Id!=0&&Territory!=0&&Map!=0&&!string.IsNullOrWhiteSpace(Name)&&Name.Length<=60&&
+        !Name.Any(char.IsControl)&&float.IsFinite(X)&&float.IsFinite(Y)&&float.IsFinite(Z);
+}
