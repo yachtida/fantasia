@@ -28,7 +28,9 @@ internal static class DutyGuideMemo
         var kinds=new HashSet<string>(StringComparer.Ordinal);
         var names=new HashSet<string>(StringComparer.Ordinal);
         List<(DutyGuideCard Card,string Name)> candidates=[];
-        foreach(var card in stage.Cards.OrderByDescending(c=>c.Priority).ThenBy(c=>c.Action))
+        var sorted=(DutyGuideCard[])stage.Cards.Clone();
+        Array.Sort(sorted,(a,b)=>a.Priority!=b.Priority?b.Priority.CompareTo(a.Priority):a.Action.CompareTo(b.Action));
+        foreach(var card in sorted)
         {
             var name=actionName(card.Action);
             if(string.IsNullOrWhiteSpace(name)||!names.Add(name))continue;

@@ -1,5 +1,5 @@
 name: Fantasia Release
-# Richer CF and live duty guides.
+# Richer CF and live duty guides; use non-LINQ ordering.
 on:
   push:
     branches: [main]
