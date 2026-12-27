@@ -346,6 +346,22 @@
     ],
     "611:D0150ScholaMarkIIColossus": [
       "自爆詠唱は阻止。盾に守られる位置があれば利用する。"
+    ],
+    "102:A21Scylla": [
+      "火球に近い凍結していない味方は距離を取る。",
+      "水たまりが無い時は全体軽減・回復を準備。"
+    ],
+    "102:A22Glasya": [
+      "ヴァイルアッタレンスの長い前方範囲を横に避ける。続く全体攻撃ブラッドムーンに備える。",
+      "ボス正面に立たず、床の円形攻撃から出る。"
+    ],
+    "102:A23Amon": [
+      "凍結対象は氷塊を他の人が利用できる位置で受ける。",
+      "フォルテファイガの全体ダメージ、終幕後の回復にも備える。"
+    ],
+    "102:A24Xande": [
+      "オーラキャノンの長い直線は側面へ。ナックルプレスではボスの足元から離れる。",
+      "頭割りやエンシェントクエイク後は全体HPを回復。"
     ]
   },
   "routes": {
@@ -435,6 +451,20 @@
       {
         "before": 2,
         "text": "蜂が増える区間では速やかに壁を破壊。敵の増援と範囲に注意。"
+      }
+    ],
+    "102": [
+      {
+        "before": 1,
+        "text": "最初のイエロードラゴンは前方ブレスを避け、タンクが集めた雑魚を範囲攻撃。プラズマリリースは全体回復。"
+      },
+      {
+        "before": 2,
+        "text": "アケローンとグリーンドラゴンの道中。ドラゴンの着地・前方範囲を避け、後から湧くドーガ・ウネのクローンも処理。"
+      },
+      {
+        "before": 3,
+        "text": "エイザーとレッドドラゴン。緑色のマーカーが付いたら味方のいない方向へ誘導して直線ブレスを外へ向ける。"
       }
     ],
     "141": [
@@ -613,6 +643,14 @@
       "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
+    "102": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/26105094/blog/4437030",
+      "https://jp.finalfantasyxiv.com/lodestone/character/30808845/blog/4681821",
+      "https://github.com/yachtida/fantasia/tree/main/BossMod/Modules/RealmReborn/Alliance/A21Scylla",
+      "https://github.com/yachtida/fantasia/tree/main/BossMod/Modules/RealmReborn/Alliance/A22Glasya",
+      "https://github.com/yachtida/fantasia/tree/main/BossMod/Modules/RealmReborn/Alliance/A23Amon",
+      "https://github.com/yachtida/fantasia/tree/main/BossMod/Modules/RealmReborn/Alliance/A24Xande"
+    ],
     "141": [
       "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
@@ -713,7 +751,8 @@
     247,
     659,
     834,
-    896
+    896,
+    102
   ],
   "synthetic": [
     {
@@ -767,6 +806,25 @@
     "31:D053EverlivingBibliotaph": [
       "マーカー対象は球を外周のプレートとプレートの間に捨てる。召喚阻止に使うプレート上を危険地帯にしない。",
       "妖異召喚は光柱の数と同じ人数が同時にプレートへ乗る。1→2→3人と増えるので他人と協力。"
+    ],
+    "102:A21Scylla": [
+      "紫の玉を引いたら外周の柱に誘導。赤い炎玉は氷結した味方に当てて解凍する。青い氷玉は他人から離れて処理。",
+      "エンシェントフレアの詠唱中は、氷を解かしてできた水たまりに入って軽減。",
+      "長老の杖は無理に攻撃せず、直線とドーナツの予兆を避ける。"
+    ],
+    "102:A22Glasya": [
+      "ワークライトに拘束された味方がいたら、拘束しているワークライトを優先して倒す。拘束されていない雑魚に無理に近寄らない。"
+    ],
+    "102:A23Amon": [
+      "終幕の熱狂の詠唱中は、ボスと自分の間に氷塊を挟んで即死級の全体攻撃を回避。",
+      "カエルの炎で氷を解かせるが、全部を溶かさない。終幕の熱狂に使う氷を最低1つ残す。",
+      "魔科学物質などの増援をボスに近づく前に処理。紫の線付きの玉は膨らむ雑魚に当てて縮小させる。"
+    ],
+    "102:A24Xande": [
+      "インペリウムの黒い頭割り円に集合し、攻撃後に残る浮遊床から出ない。",
+      "エンシェントクエイガはレビテトで回避。浮遊床に乗り続ける。",
+      "ザンデが消えて現れる流星・落星の魔紋を優先破壊。外周の魔紋も忘れない。",
+      "床に現れる小さな塔には各1人以上入る。空けると全体ダメージが増える。"
     ]
   },
   "liveRules": {
@@ -857,6 +915,91 @@
         "type": "special",
         "text": "ボスから離れて中央の円範囲を避ける。",
         "priority": 20
+      }
+    ],
+    "102:A21Scylla": [
+      {
+        "cast": 2317,
+        "type": "raidwide",
+        "text": "エンシェントフレア。水たまりへ入って軽減、ヒーラーは全体回復。",
+        "priority": 30
+      },
+      {
+        "oids": [
+          3012,
+          3013,
+          3014
+        ],
+        "type": "special",
+        "text": "玉の線：紫は外周の柱、赤は氷結した味方、青は他人から離して処理。",
+        "priority": 23
+      }
+    ],
+    "102:A22Glasya": [
+      {
+        "cast": 2353,
+        "type": "raidwide",
+        "text": "前方扇を回避。続くブラッドムーンに備え、全体HPを回復。",
+        "priority": 24
+      },
+      {
+        "oids": [
+          3033
+        ],
+        "type": "special",
+        "text": "拘束された味方がいたらワークライトを倒して救出。",
+        "priority": 22
+      }
+    ],
+    "102:A23Amon": [
+      {
+        "cast": 2441,
+        "type": "raidwide",
+        "text": "終幕の熱狂！アモンと自分の間に氷塊を挟んで回避。",
+        "priority": 35
+      },
+      {
+        "oids": [
+          3041
+        ],
+        "type": "special",
+        "text": "終幕の熱狂用の氷塊を残す。カエルは全部を溶かさない。",
+        "priority": 25
+      },
+      {
+        "oids": [
+          3042,
+          3043,
+          3044
+        ],
+        "type": "special",
+        "text": "増援を処理。紫の玉は膨らむ雑魚に誘導する。",
+        "priority": 22
+      }
+    ],
+    "102:A24Xande": [
+      {
+        "cast": 2361,
+        "type": "raidwide",
+        "text": "エンシェントクエイガ！浮遊床に乗り、レビテトを維持。",
+        "priority": 35
+      },
+      {
+        "oids": [
+          3036,
+          3037
+        ],
+        "type": "special",
+        "text": "流星・落星の魔紋を優先破壊！外周も忘れず処理。",
+        "priority": 30
+      },
+      {
+        "oids": [
+          3039
+        ],
+        "type": "raidwide",
+        "text": "床の小円（塔）に各1人入る。全体ダメージに備える。",
+        "priority": 28
       }
     ]
   }

@@ -165,6 +165,12 @@ for f,(ns,s) in texts.items():
         critical=notes.get('critical',{}).get(key,[])
         if not critical and is_dungeon and unique_module:
             critical=source_warnings(s)
+        # Alliance road fights use separate module names or explicit Trash directories.
+        # Keep their mechanic cards, but never count them as chronological bosses.
+        alliance='Alliance' in f.relative_to(MODULES).parts
+        alliance_road={'A12Atomos','A14AllaganBomb','A31Garm','A33QueenScylla','A35Atomos','A10RhalgrEmissary','A10Lions'}
+        if alliance and ('trash' in str(f.relative_to(MODULES)).lower() or name in alliance_road):
+            kind='trash'
         result.append({'cfc':cfc,'nameId':nid,'oid':actor_oid(attrs,s,scope),'module':ns+'.'+name,'kind':kind,'dungeon':is_dungeon,'sort':sort,
                        'maturity':maturity,'cards':ordered,'liveRules':notes.get('liveRules',{}).get(key,[]),'notes':manual,'critical':critical,'source':str(f.relative_to(ROOT))})
 special=[]

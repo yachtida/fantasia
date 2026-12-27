@@ -36,7 +36,7 @@ namespace Dalamud.Plugin
 }
 namespace Dalamud.Bindings.ImGui
 {
-    [Flags] public enum ImGuiWindowFlags {NoDecoration=1,NoBackground=2,NoInputs=4,NoSavedSettings=8,NoFocusOnAppearing=16,NoBringToFrontOnFocus=32,NoScrollbar=64,NoScrollWithMouse=128}
+    [Flags] public enum ImGuiWindowFlags {NoDecoration=1,NoBackground=2,NoInputs=4,NoSavedSettings=8,NoFocusOnAppearing=16,NoBringToFrontOnFocus=32,NoScrollbar=64,NoScrollWithMouse=128,NoNav=256}
     public enum ImGuiStyleVar {WindowPadding,WindowBorderSize}
     public enum ImGuiCond {Always}
     public sealed class Viewport { public Vector2 Pos=new(0,0);public Vector2 Size=new(1920,1080); }
@@ -60,6 +60,11 @@ namespace Dalamud.Bindings.ImGui
         public static void End()=>Began=false;
         public static float GetFontSize()=>PushedSize;
         public static Vector2 CalcTextSize(string s)=>new(s.Length*GetFontSize(),GetFontSize());
+        public static bool Hovered; public sealed class FakeIO{public float MouseWheel;} public static FakeIO IO=new();
+        public static FakeIO GetIO()=>IO; public static bool IsWindowHovered()=>Hovered;
+        public static void SetCursorScreenPos(Vector2 p){}
+        public static void BeginDisabled(bool value){} public static void EndDisabled(){}
+        public static bool SmallButton(string text)=>false;
         public static DrawList GetWindowDrawList()=>new();
         public sealed class DrawList { public void AddText(Vector2 p,uint c,string text)=>Texts.Add((p,c,text,Pushed)); public void AddRectFilled(Vector2 min,Vector2 max,uint c,float radius)=>Rects.Add((min,max,c)); }
     }

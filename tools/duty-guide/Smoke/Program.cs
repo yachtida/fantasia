@@ -75,7 +75,9 @@ int verified=0;
 foreach(var duty in catalog.Duties)
     foreach(var stage in catalog.Bosses(duty))
         if(stage.Oid!=0)verified++;
-Check(verified>=850);
+Check(verified>=830);
+int totalWithRoad=catalog.Duties.Sum(d=>catalog.Bosses(d).Count(x=>x.Oid!=0)+catalog.Trash(d).Count(x=>x.Oid!=0));
+Check(totalWithRoad>=900);
 Console.WriteLine($"PASS {n}/{n} independent encounter and guide checks; {verified} registered boss OIDs");
 
 int memoStart=n;
@@ -116,3 +118,36 @@ Check(S(40,DutyMemoQueueState.None,load:false).LoadingDuty==0);
 entry.Reset();
 Check(S(0,DutyMemoQueueState.InContent,actual:31,readable:true,seconds:0).EntryDuty==0);
 Console.WriteLine($"PASS {n-memoStart}/{n-memoStart} roulette, loading and timed entry memo checks");
+
+int allianceStart=n;
+var syrcus=catalog.Bosses(102);
+var syrcusRoad=catalog.Trash(102);
+Check(syrcus.Count==4&&syrcusRoad.Count==3);
+Check(syrcus.Select(b=>b.Oid).SequenceEqual([0xBC1u,0xBD7u,0xBE0u,0xBDBu]));
+Check(catalog.Bosses(92).Count==4&&catalog.Bosses(111).Count==4);
+var raidProgress=new DutyGuideProgress();raidProgress.Enter(102,syrcus.Count);
+var raidTracker=new DutyEncounterTracker(raidProgress);
+raidTracker.Update(syrcus,syrcusRoad,[A(101,0xBCC,2799,cast:2375)]);
+Check(raidProgress.Active==-1&&raidProgress.Next==0&&raidTracker.TrashStage!=null);
+var scylla=A(102,syrcus[0].Oid,syrcus[0].NameId,cast:2317);
+raidTracker.Update(syrcus,syrcusRoad,[scylla]);
+Check(raidProgress.Active==0&&raidTracker.Cues.Any(c=>c.Action==2317&&c.Text.Contains("水たまり")));
+raidTracker.Update(syrcus,syrcusRoad,[scylla with {Dead=true}]);Check(raidProgress.Next==1);
+raidTracker.Update(syrcus,syrcusRoad,[A(103,0xBCE,2795)]);
+Check(raidProgress.Active==-1&&raidProgress.Next==1);
+var glasya=A(104,syrcus[1].Oid,syrcus[1].NameId,cast:2353);
+raidTracker.Update(syrcus,syrcusRoad,[glasya]);
+Check(raidProgress.Active==1&&raidTracker.Cues.Any(c=>c.Type=="raidwide"));
+raidTracker.Update(syrcus,syrcusRoad,[glasya with {Dead=true}]);Check(raidProgress.Next==2);
+raidTracker.Update(syrcus,syrcusRoad,[A(105,0xBD3,2792)]);
+Check(raidProgress.Active==-1&&raidProgress.Next==2);
+var amon=A(106,syrcus[2].Oid,syrcus[2].NameId,cast:2441);
+raidTracker.Update(syrcus,syrcusRoad,[amon]);
+Check(raidProgress.Active==2&&raidTracker.Cues.Any(c=>c.Action==2441&&c.Text.Contains("氷塊")));
+raidTracker.Update(syrcus,syrcusRoad,[amon with {Dead=true}]);Check(raidProgress.Next==3&&!raidProgress.Ended);
+var xande=A(107,syrcus[3].Oid,syrcus[3].NameId,cast:2361);
+raidTracker.Update(syrcus,syrcusRoad,[xande,A(108,0xBDC,0)]);
+Check(raidProgress.Active==3&&!raidProgress.Ended&&raidTracker.Cues.Any(c=>c.Action==2361&&c.Text.Contains("浮遊")));
+Check(raidTracker.Cues.Any(c=>c.Text.Contains("魔紋")));
+raidTracker.Update(syrcus,syrcusRoad,[xande with {Dead=true}]);Check(raidProgress.Ended);
+Console.WriteLine($"PASS {n-allianceStart}/{n-allianceStart} Crystal Tower road/boss ordering and live warnings");

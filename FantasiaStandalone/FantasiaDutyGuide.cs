@@ -145,7 +145,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
         {
             // Loading is the sole exception to the ordinary HUD visibility gate.
             // We only draw an already identified duty; nothing is guessed from a roulette ID.
-            if(WantsLoadingMemo){DrawFinderMemo(_memoView.LoadingDuty,"突入ロード中");return;}
+            if(WantsLoadingMemo){DrawFinderMemo(_memoView.LoadingDuty,"突入ロード中",false);return;}
             if(!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||Service.GameGui.GameUiHidden||IsCutscene()||IsLoading())return;
             if(preview==1){DrawFinderMemo(24);return;}
             if(preview==2){DrawGuidePreview();return;}
@@ -177,7 +177,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
         return true;
     }
     private void DrawRouletteWaiting()=>_hud.Finder([new("コンテンツルーレット",FantasiaHudTone.Title),new("行き先が確定した時点で攻略メモを表示します。")]);
-    private void DrawFinderMemo(uint duty,string context="")
+    private void DrawFinderMemo(uint duty,string context="",bool interactive=true)
     {
         List<FantasiaHudLine> lines = [new(DutyName(duty), FantasiaHudTone.Title)];
         if(context.Length>0)lines.Add(new(context,FantasiaHudTone.Safe));
@@ -190,7 +190,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
             AddCards(lines, rows[i], _options.FinderMemoLines);
         }
         if(rows.Count==0) lines.Add(new("このコンテンツの攻略データはまだありません。"));
-        _hud.Finder(lines);
+        _hud.Finder(lines,duty,interactive);
     }
     private void DrawGuidePreview()
     {

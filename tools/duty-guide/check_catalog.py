@@ -12,7 +12,7 @@ assert all(m['cards'] or m['notes'] for m in bosses)
 assert all(m['nameId']>0 for m in bosses)
 assert all(c['action']>0 and c['text'] for m in modules for c in m['cards'])
 for cfc,items in catalog['routes'].items():
-    count=sum(m['cfc']==int(cfc) for m in bosses)
+    count=sum(m['cfc']==int(cfc) and m['kind']=='boss' for m in modules)
     assert count and all(1<=i['before']<=count and i['text'] for i in items),(cfc,count,items)
 assert len([m for m in bosses if m['cfc']==1])==3
 assert len([m for m in bosses if m['cfc']==2])==4
@@ -38,3 +38,13 @@ assert sum(bool(m.get("oid")) for m in modules)>=900
 assert sum(len(m.get("liveRules",[])) for m in modules)>=11
 assert all(r.get("text") and (r.get("cast") or r.get("oids")) for m in modules for r in m.get("liveRules",[]))
 print("PASS independent encounter identities and live event rule schema")
+
+syrcus=[m for m in modules if m['cfc']==102 and m['kind']=='boss']
+assert [m['module'].split('.')[-1] for m in syrcus]==['A21Scylla','A22Glasya','A23Amon','A24Xande']
+assert len([m for m in modules if m['cfc']==102 and m['kind']=='trash'])==3
+assert any('浮遊' in w for w in syrcus[-1]['critical']) and any(r['cast']==2361 for r in syrcus[-1]['liveRules'])
+assert len(catalog['routes']['102'])==3 and 102 in catalog['reviewedDuties']
+assert all(m['kind']=='trash' for m in modules if '/Alliance/' in m['source'] and 'trash' in m['source'].lower())
+assert len([m for m in modules if m['cfc']==92 and m['kind']=='boss'])==4
+assert len([m for m in modules if m['cfc']==111 and m['kind']=='boss'])==4
+print("PASS alliance trash never counted as bosses; Syrcus 4 bosses, 3 road encounters")
