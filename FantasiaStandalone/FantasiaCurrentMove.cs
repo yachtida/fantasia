@@ -7,12 +7,13 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 namespace Fantasia;
 
 // Independently defined IPC request data; no engine binaries or external quest data are bundled.
-internal sealed record RealmMovePolicy(bool Mount,bool Flight,bool Dismount,bool Paid,int MaxGil);
+internal sealed record RealmMovePolicy(bool Mount,bool Flight,bool Dismount,bool Paid,int MaxGil,bool Sprint);
 internal interface IFantasiaRealm
 {
     bool Available { get; }
     bool Busy { get; }
     bool Owned { get; }
+    bool Moving { get; }
     Vector3? FlagFloor();
     Task Start(uint territory,Vector3 point,bool precise,uint npc,RealmMovePolicy policy);
     void Stop();
@@ -80,6 +81,11 @@ internal sealed class FantasiaCurrentMove : IDisposable
     public bool AutoDismount {get;set;}
     public bool PreferFlight {get;set;}=true;
     public bool AutoMount {get;set;}=true;
+    public bool AutoSprint {get;set;}=true;
+    private const uint SprintAction=4;
+    private long _nextSprintSample;
+    private Vector3? _sprintLast;
+    private uint _sprintTerritory;
     public bool ContinueInCombat {get;set;}=true;
     public event Action? Arrived;
     private bool _ownsPath;
@@ -450,7 +456,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             bool legacyBusy=false;
             try {legacyBusy=_running.InvokeFunc()||_otherPending.InvokeFunc();}catch { }
             if(legacyBusy){Status="別の移動中です。先に停止してください。";return;}
-            var policy=new RealmMovePolicy(AutoMount||Mounted,PreferFlight,AutoDismount,allowPaid&&(AutoTeleport||force),Math.Clamp(TeleportMaxGil,0,99999));
+            var policy=new RealmMovePolicy(AutoMount||Mounted,PreferFlight,AutoDismount,allowPaid&&(AutoTeleport||force),Math.Clamp(TeleportMaxGil,0,99999),AutoSprint);
             _realmPlayer=Service.PlayerState.ContentId;
             _realmTerritory=territory;
             _realmTask=_realm.Start(territory,point,precise,npc,policy);
@@ -500,6 +506,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
     public bool Cancel(string reason = "移動を中止しました。")
     {
+        ClearSprint();
         if(_realmTask is {} route)
         {
             // MTR Stop is scoped to the IPC caller.
@@ -562,9 +569,15 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
     public void Update()
     {
-        if(RealmActive){UpdateRealm();return;}
+        if(RealmActive)
+        {
+            UpdateRealm();
+            try {UpdateSprint(RealmActive&&_realm!.Owned&&_realm.Moving);}
+            catch(Exception e){ClearSprint();Service.Logger.Debug(e,"Fantasia MTR sprint state");}
+            return;
+        }
         if(_dismountUntil!=0){UpdateDismount();return;}
-        if (!Busy) return;
+        if (!Busy){ClearSprint();return;}
         if(PlanningTeleport)
         {
             try{UpdatePlan();}catch(Exception e){Cancel("時短経路比較に失敗しました。");Service.Logger.Debug(e,"Fantasia measured teleport");}
@@ -581,6 +594,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             var here = Service.ObjectTable.LocalPlayer!.Position;
             if (Vector3.Distance(here, _destination) <= 3f)
             { FinishArrival(); return; }
+            UpdateSprint(_ownsPath&&!_fly&&_running.InvokeFunc()&&Vector3.Distance(here,_destination)>4f);
             if(_waitingMount)
             {
                 if(Vector3.Distance(here,_start)>5f||_running.InvokeFunc()||_otherPending.InvokeFunc())
@@ -628,6 +642,40 @@ internal sealed class FantasiaCurrentMove : IDisposable
                 Cancel("移動が3分を超えたため中止しました。");
         }
         catch (Exception e) { Cancel("vnavmeshとの通信が途切れました。"); Service.Logger.Debug(e, "Fantasia vnavmesh update"); }
+    }
+
+
+    private void ClearSprint(){_sprintLast=null;_nextSprintSample=0;}
+
+    // Only while our route is actually moving on foot. No idle use, no mount
+    // animation, loading, flight, duty or cutscene. Actual game cooldown is
+    // authoritative; sample motion and rate-limit failed/rejected requests.
+    private unsafe void UpdateSprint(bool moving)
+    {
+        if(!AutoSprint||!moving||Mounted||InFlight||!CanMove(ContinueInCombat))
+        {ClearSprint();return;}
+        var here=Service.ObjectTable.LocalPlayer!.Position;
+        if(!Finite(here)){ClearSprint();return;}
+        var now=_planClock();
+        var territory=Service.ClientState.TerritoryType;
+        if(_sprintLast is not {} prior||_sprintTerritory!=territory)
+        {
+            _sprintLast=here;_sprintTerritory=territory;_nextSprintSample=now+500;return;
+        }
+        if(now<_nextSprintSample)return;
+        _sprintLast=here;_nextSprintSample=now+500;
+        var horizontal=Vector2.DistanceSquared(new(prior.X,prior.Z),new(here.X,here.Z));
+        if(horizontal<.25f||horizontal>100f||MathF.Abs(here.Y-prior.Y)>1.5f)return;
+        try
+        {
+            var manager=ActionManager.Instance();
+            if(manager!=null&&manager->GetActionStatus(ActionType.GeneralAction,SprintAction)==0)
+            {
+                manager->UseAction(ActionType.GeneralAction,SprintAction);
+                _nextSprintSample=now+1000;
+            }
+        }
+        catch(Exception ex){Service.Logger.Debug(ex,"Fantasia sprint");}
     }
 
     public void Dispose() => Cancel();

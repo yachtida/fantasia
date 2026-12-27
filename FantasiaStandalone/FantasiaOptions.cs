@@ -33,6 +33,7 @@ public sealed class FantasiaOptions
     public bool PreferRealm = true;
     public bool AutoFly = true;
     public bool AutoMount = true;
+    public bool AutoSprint = true;
     public bool AutoDismount;
     public bool ContinueInCombat = true;
     public bool AutoTeleport;

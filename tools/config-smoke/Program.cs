@@ -11,7 +11,7 @@ try
     Check(initial.Navigation&&initial.Hints&&!initial.AutoTeleport&&initial.FinderMemoLines==5);
     var set=new FantasiaOptions {Navigation=false,Hints=false,ShowGlobalHints=false,ShowMechanicHints=false,FollowDutyGuide=false,FinderGuide=false,
         NavigationWindowOpen=true,SelectedQuestId=67355,NotificationSize=40,NotificationWarningColor=0xFF1122FF,NotificationRaidwideColor=0xFF880033,NotificationNormalColor=0xFF123456,NotificationBackground=71,HintX=11,HintY=12,GuideX=22,GuideY=23,FinderX=34,FinderY=35,FinderBackground=44,GuideBackground=55,FinderMemoLines=7,GuideMemoLines=10,
-        PreferRealm=false,AutoTeleport=true,TeleportMaxGil=554,AutoFly=false,AutoMount=false,AutoDismount=true,ContinueInCombat=false,ArrivalSound=false,ArrivalVolume=70,Volume=18,
+        PreferRealm=false,AutoSprint=false,AutoTeleport=true,TeleportMaxGil=554,AutoFly=false,AutoMount=false,AutoDismount=true,ContinueInCombat=false,ArrivalSound=false,ArrivalVolume=70,Volume=18,
         Greetings=true,Start="こんにちは！",End="またね！",StartDelay=6,EndDelay=8,Icons=false,Sound=true,Gear=false};
     FantasiaConfigStore.Save(path,set);
     using(var json=JsonDocument.Parse(File.ReadAllText(path)))

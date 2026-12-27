@@ -244,7 +244,7 @@ int legacyCalls=api.Requests;
 var cave=new Vector3(-122,0.72f,-615);
 Check(world.TryStartQuest(11,cave,true,1013635));
 Check(world.RealmActive&&world.Busy&&realm.Territory==11&&realm.Target==cave&&realm.Npc==1013635&&realm.Precise);
-Check(realm.Policy is {Mount:true,Flight:true,Dismount:true,Paid:true,MaxGil:777}&&api.Requests==legacyCalls);
+Check(realm.Policy is {Mount:true,Flight:true,Dismount:true,Paid:true,MaxGil:777,Sprint:true}&&api.Requests==legacyCalls);
 Service.ClientState.TerritoryType=11;
 realm.Next.SetResult();world.Update();
 Check(!world.Busy&&realmArrivals==1);
@@ -263,7 +263,30 @@ realm.Available=false;Check(!world.UsingRealm&&!world.TryStartQuest(11,cave,true
 world.PreferRealm=false;realm.Available=true;Check(!world.UsingRealm);
 world.Dispose();
 
-Console.WriteLine($"PASS {n}/{n} vnavmesh, MTR and teleport integration checks (mock IPC)");
+
+ // Explicit cooldown-gated sprint during an owned MTR walking route.
+var footRealm=new FakeRealm(){ActualMoving=true};long stepClock=10000;
+var foot=new FantasiaCurrentMove(planClock:()=>stepClock,realm:footRealm){AutoSprint=true,AutoMount=true};
+Service.ClientState.TerritoryType=10;Service.ObjectTable.LocalPlayer!.Position=default;
+ActionManager.SprintAvailable=true;int sprintBase=ActionManager.SprintRequests;
+foot.Start(10,new(100,0,0));foot.Update();Check(ActionManager.SprintRequests==sprintBase);
+stepClock+=600;Service.ObjectTable.LocalPlayer.Position=new(3,0,0);foot.Update();
+Check(ActionManager.SprintRequests==sprintBase+1);
+stepClock+=1500;Service.ObjectTable.LocalPlayer.Position=new(6,0,0);foot.Update();
+Check(ActionManager.SprintRequests==sprintBase+1);
+ActionManager.SprintAvailable=true;stepClock+=600;Service.ObjectTable.LocalPlayer.Position=new(9,0,0);foot.Update();
+Check(ActionManager.SprintRequests==sprintBase+2);
+ActionManager.SprintAvailable=true;Service.Condition[ConditionFlag.Mounted]=true;
+stepClock+=1500;Service.ObjectTable.LocalPlayer.Position=new(12,0,0);foot.Update();
+Check(ActionManager.SprintRequests==sprintBase+2);
+Service.Condition[ConditionFlag.Mounted]=false;foot.AutoSprint=false;
+stepClock+=600;Service.ObjectTable.LocalPlayer.Position=new(15,0,0);foot.Update();
+Check(ActionManager.SprintRequests==sprintBase+2);
+foot.Cancel();foot.AutoSprint=true;stepClock+=1500;foot.Update();
+Check(ActionManager.SprintRequests==sprintBase+2);
+foot.Dispose();
+
+Console.WriteLine($"PASS {n}/{n} vnavmesh, MTR, sprint and teleport integration checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService
 {
     public IReadOnlyList<FantasiaCrystal> Crystals=[];
@@ -279,6 +302,8 @@ sealed class FakeRealm:IFantasiaRealm
     public bool ExternalBusy;
     public bool Busy=>ExternalBusy||Owned;
     public bool Owned=>Next!=null&&!Next.Task.IsCompleted;
+    public bool Moving=>Owned&&ActualMoving;
+    public bool ActualMoving;
     public TaskCompletionSource Next=new();
     public uint Territory,Npc;
     public Vector3 Target;

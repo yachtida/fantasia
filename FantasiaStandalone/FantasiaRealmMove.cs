@@ -16,6 +16,8 @@ internal sealed class FantasiaRealmMove : IFantasiaRealm
         public bool PreferCheapest {get;init;}
         public bool UseMount {get;init;}
         public bool UseFlight {get;init;}
+        public bool UseSprint {get;init;}
+        public uint MinRunDistance {get;init;}
         public bool LandAndDismount {get;init;}
         public bool UseAetherytes {get;init;}
         public bool UseChocoboPorter {get;init;}
@@ -23,6 +25,7 @@ internal sealed class FantasiaRealmMove : IFantasiaRealm
     }
     private readonly ICallGateSubscriber<int> version=Service.PluginInterface.GetIpcSubscriber<int>("MappingTheRealm.ApiVersion");
     private readonly ICallGateSubscriber<bool> busy=Service.PluginInterface.GetIpcSubscriber<bool>("MappingTheRealm.IsPathing");
+    private readonly ICallGateSubscriber<bool> moving=Service.PluginInterface.GetIpcSubscriber<bool>("MappingTheRealm.IsMoving");
     private readonly ICallGateSubscriber<bool> owned=Service.PluginInterface.GetIpcSubscriber<bool>("MappingTheRealm.IsPathingForCaller");
     private readonly ICallGateSubscriber<Vector3?> floor=Service.PluginInterface.GetIpcSubscriber<Vector3?>("MappingTheRealm.GetMapFlagPosition");
     private readonly ICallGateSubscriber<uint,Vector3,RouteOptions,Task> pointRoute=Service.PluginInterface.GetIpcSubscriber<uint,Vector3,RouteOptions,Task>("MappingTheRealm.PathTo");
@@ -33,6 +36,7 @@ internal sealed class FantasiaRealmMove : IFantasiaRealm
     public bool Available {get{try{return version.HasFunction&&version.InvokeFunc()>=1;}catch{return false;}}}
     public bool Busy=>busy.InvokeFunc();
     public bool Owned=>owned.InvokeFunc();
+    public bool Moving=>moving.InvokeFunc();
     public Vector3? FlagFloor()=>floor.InvokeFunc();
 
     // MTR treats reserve as an all-route gil budget, including multiple paid steps.
@@ -48,6 +52,7 @@ internal sealed class FantasiaRealmMove : IFantasiaRealm
         var balance=inv->GetGil();
         var options=new RouteOptions{ReplaceOwnRoute=false,QueueIfBusy=false,PreferFastest=true,PreferCheapest=false,
             UseMount=policy.Mount,UseFlight=policy.Mount&&policy.Flight,LandAndDismount=policy.Dismount,
+            UseSprint=policy.Sprint,MinRunDistance=0,
             UseAetherytes=policy.Paid&&policy.MaxGil>0,UseChocoboPorter=policy.Paid&&policy.MaxGil>0,
             MinimumGilReserve=Reserve(balance,policy.MaxGil,policy.Paid)};
         if(npc!=0&&precise)return npcRoute.InvokeFunc(territory,point,npc,0f,options);

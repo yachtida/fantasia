@@ -63,7 +63,7 @@ internal sealed class FantasiaSuite : IDisposable
         }
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
-        _currentMove = new(new FantasiaGameTeleport(), realm:new FantasiaRealmMove()){PreferRealm=_config.PreferRealm,PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoDismount=_config.AutoDismount,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
+        _currentMove = new(new FantasiaGameTeleport(), realm:new FantasiaRealmMove()){PreferRealm=_config.PreferRealm,PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoSprint=_config.AutoSprint,AutoDismount=_config.AutoDismount,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
         _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
         _coordinates = new(pi.ConfigDirectory.FullName);
@@ -239,6 +239,7 @@ internal sealed class FantasiaSuite : IDisposable
                         var changed=ImGui.Checkbox("MappingTheRealm 2.0を優先（未導入時はvnavmesh）",ref _config.PreferRealm);
                         ImGui.EndDisabled();
                         changed|=ImGui.Checkbox("マウント可能なら自動騎乗",ref _config.AutoMount);
+                        changed|=ImGui.Checkbox("徒歩移動時はスプリントを自動使用（リキャスト毎）",ref _config.AutoSprint);
                         changed|=ImGui.Checkbox("戦闘状態になってもフィールド移動を継続",ref _config.ContinueInCombat);
                         changed|=ImGui.Checkbox("旗へ移動するとき時短テレポート（ギル消費あり）",ref _config.AutoTeleport);
                         changed|=ImGui.SliderInt(_currentMove.UsingRealm?"移動1回の上限ギル":"1回のテレポ上限ギル",ref _config.TeleportMaxGil,0,99999);
@@ -248,7 +249,7 @@ internal sealed class FantasiaSuite : IDisposable
                         changed|=ImGui.Checkbox("到着時に通知音",ref _config.ArrivalSound);
                         changed|=ImGui.SliderInt("到着通知音の音量",ref _config.ArrivalVolume,0,100);
                         if(ImGui.SmallButton("到着音テスト"))PlayCue("移動到着",_config.ArrivalVolume);
-                        if(changed){_currentMove.PreferRealm=_config.PreferRealm;_currentMove.AutoMount=_config.AutoMount;_currentMove.AutoDismount=_config.AutoDismount;_currentMove.ContinueInCombat=_config.ContinueInCombat;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
+                        if(changed){_currentMove.PreferRealm=_config.PreferRealm;_currentMove.AutoMount=_config.AutoMount;_currentMove.AutoSprint=_config.AutoSprint;_currentMove.AutoDismount=_config.AutoDismount;_currentMove.ContinueInCombat=_config.ContinueInCombat;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
                         ImGui.Separator();
                         if(ImGui.Button(_config.NavigationWindowOpen?"探索ナビを閉じる":"探索ナビを別ウィンドウで開く"))ToggleNavigationWindow();
                         ImGui.TextWrapped("風脈・進行中クエスト・自動進行・未解放IDは独立ウィンドウで操作できます。 /fantasia nav でも開閉できます。");
