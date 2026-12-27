@@ -32,3 +32,13 @@ Check(FantasiaQuestGuideLogic.QuestTextSheet(67364,"../x_01828")==null);
 Check(FantasiaQuestGuideLogic.PreviewText("うろうろモーグリに報告")=="うろうろモーグリに報告");
 Check(FantasiaQuestGuideLogic.PreviewText("を討伐").Contains("詳細は進行時"));
 Console.WriteLine($"PASS {n}/{n} current and next quest objectives");
+
+Check(FantasiaQuestGuideLogic.MatchesFlag(first,1,2,5,7));
+Check(!FantasiaQuestGuideLogic.MatchesFlag(first,9,2,5,7));
+Check(!FantasiaQuestGuideLogic.MatchesFlag(first,1,3,5,7));
+Check(!FantasiaQuestGuideLogic.MatchesFlag(first,1,2,5,8));
+int marks=0,moves=0;
+Check(!FantasiaQuestGuideLogic.MarkAndMove(first,()=>{marks++;return false;},()=>moves++)&&marks==1&&moves==0);
+Check(FantasiaQuestGuideLogic.MarkAndMove(first,()=>{marks++;return true;},()=>moves++)&&marks==2&&moves==1);
+Check(!FantasiaQuestGuideLogic.MarkAndMove(new(0,2,default),()=>{marks++;return true;},()=>moves++)&&marks==2&&moves==1);
+Console.WriteLine($"PASS {n}/{n} quest objectives and one-click navigation checks");

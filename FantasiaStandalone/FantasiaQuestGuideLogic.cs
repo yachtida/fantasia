@@ -21,6 +21,18 @@ internal static class FantasiaQuestGuideLogic
         return results;
     }
 
+    public static bool MatchesFlag(QuestGuidePoint point,uint territory,uint map,float x,float z) =>
+        point.Valid&&territory==point.Territory&&map==point.Map&&float.IsFinite(x)&&float.IsFinite(z)&&
+        MathF.Abs(x-point.Position.X)<.1f&&MathF.Abs(z-point.Position.Z)<.1f;
+
+    // Movement must never use a stale flag if the native write is rejected.
+    public static bool MarkAndMove(QuestGuidePoint point,Func<bool> mark,Action start)
+    {
+        if(!point.Valid||!mark())return false;
+        start();
+        return true;
+    }
+
     public static uint? NextSequence(uint current,IEnumerable<uint> sequences)
     {
         uint? next=null;

@@ -25,6 +25,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
     private int _lastLevel;
     private string _gearError = "";
     private string _dutySearch = "";
+    private string _questMoveStatus="";
     private bool _showLocked = true;
     private static bool Complete(uint quest) => quest==0 || QuestManager.IsQuestComplete(quest);
     private static string QuestName(uint quest)
@@ -209,6 +210,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
         if(currentMove.Busy){ImGui.SameLine();if(ImGui.SmallButton("移動中止##flag"))currentMove.Cancel();}
         ImGui.TextWrapped(currentMove.Status);
         if(currentMove.TeleportDecision.Length>0)ImGui.TextWrapped("移動選択："+currentMove.TeleportDecision);
+        if(_questMoveStatus.Length>0)ImGui.TextWrapped(_questMoveStatus);
         if(ImGui.BeginTabBar("GuideTabs"))
         {
             if(ImGui.BeginTabItem("風脈")){DrawCurrents();ImGui.EndTabItem();}
@@ -300,13 +302,36 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
     private static QuestGuidePoint Point(Level loc) =>
         new(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z));
 
-    private static unsafe void FlagQuestPoint(QuestGuidePoint point)
+    private static unsafe bool FlagQuestPoint(QuestGuidePoint point,bool showMap)
     {
-        if(!point.Valid)return;
+        if(!point.Valid)return false;
         var map=AgentMap.Instance();
-        if(map==null)return;
+        if(map==null)return false;
         map->SetFlagMapMarker(point.Territory,point.Map,point.Position);
-        map->OpenMap(point.Map,point.Territory);
+        if(map->FlagMarkerCount==0)return false;
+        var flag=map->FlagMapMarkers[0];
+        if(!FantasiaQuestGuideLogic.MatchesFlag(point,flag.TerritoryId,flag.MapId,flag.XFloat,flag.YFloat))return false;
+        if(showMap)map->OpenMap(point.Map,point.Territory);
+        return true;
+    }
+    private void QuestPointButtons(QuestGuidePoint point,bool issuer)
+    {
+        if(ImGui.SmallButton(issuer?"受注地点をマーク":"目的地をマーク"))
+            _questMoveStatus=FlagQuestPoint(point,true)?"":"旗を設定できませんでした。ゲームの状態を確認してください。";
+        ImGui.SameLine();
+        bool blocked=questionable.Running||currentMove.WaitingTeleport||currentMove.PlanningTeleport;
+        ImGui.BeginDisabled(blocked);
+        if(ImGui.SmallButton(issuer?"受注地点へ移動":"目的地へ移動"))
+        {
+            if(currentMove.Busy&&!currentMove.Cancel("移動先を変更しました。"))
+                _questMoveStatus="現在の移動を停止できません。";
+            else
+            {
+                bool started=FantasiaQuestGuideLogic.MarkAndMove(point,()=>FlagQuestPoint(point,false),()=>currentMove.StartFlag());
+                _questMoveStatus=started?"":"新しい旗を確認できなかったため、移動を開始しませんでした。";
+            }
+        }
+        ImGui.EndDisabled();
     }
 
     private static string QuestPointText(QuestGuidePoint point)
@@ -450,7 +475,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
                     if(point.Valid)
                     {
                         ImGui.TextWrapped(QuestPointText(point));
-                        if(ImGui.SmallButton("受注地点をマーク"))FlagQuestPoint(point);
+                        QuestPointButtons(point,true);
                         DrawNextQuest(q,0,true);
                         return;
                     }
@@ -476,7 +501,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
             {
                 ImGui.PushID(i);
                 ImGui.TextWrapped(QuestPointText(points[i]));
-                if(ImGui.SmallButton("目的地をマーク"))FlagQuestPoint(points[i]);
+                QuestPointButtons(points[i],false);
                 ImGui.PopID();
             }
             DrawNextQuest(q,seq,false);
