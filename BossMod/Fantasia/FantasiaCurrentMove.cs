@@ -24,6 +24,8 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private bool _waitingMount, _mountAttempted, _fly;
     private const uint MountRoulette = 9;
     public bool PreferFlight {get;set;}=true;
+    public bool AutoMount {get;set;}=true;
+    public event Action? Arrived;
     private bool _ownsPath;
     private long _started;
     private uint _territory;
@@ -111,10 +113,11 @@ internal sealed class FantasiaCurrentMove : IDisposable
                 if(!CanFlyHere()){Status="現在の飛行状態を確認できません。着地後に試してください。";return;}
                 BeginPath(true);return;
             }
-            if(PreferFlight&&CanFlyHere())
+            if(Mounted)BeginPath(PreferFlight&&CanFlyHere());
+            else if(AutoMount)
             {
-                if(Mounted)BeginPath(true);
-                else{_waitingMount=true;_mountAttempted=false;Status="飛行移動のためマウントに乗ります…";}
+                _waitingMount=true;_mountAttempted=false;
+                Status="移動のためマウントに乗ります…";
             }
             else BeginPath(false);
         }
@@ -130,7 +133,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             _ = task.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
     }
 
-    public void Cancel(string reason = "移動を中止しました。")
+    public bool Cancel(string reason = "移動を中止しました。")
     {
         ForgetPending();
         _waitingMount=false;
@@ -138,9 +141,15 @@ internal sealed class FantasiaCurrentMove : IDisposable
         {
             _ownsPath = false;
             try { _stop.InvokeAction(); }
-            catch (Exception e) { Status = "停止通知に失敗しました。vnavmesh側で停止してください。"; Service.Logger.Debug(e, "Fantasia vnavmesh stop"); return; }
+            catch (Exception e) { Status = "停止通知に失敗しました。vnavmesh側で停止してください。"; Service.Logger.Debug(e, "Fantasia vnavmesh stop"); return false; }
         }
         Status = reason;
+        return true;
+    }
+
+    private void FinishArrival()
+    {
+        if(Cancel("目的地の近くに到着しました。必要な操作は手動で行ってください。"))Arrived?.Invoke();
     }
 
     public void Update()
@@ -151,20 +160,20 @@ internal sealed class FantasiaCurrentMove : IDisposable
         {
             var here = Service.ObjectTable.LocalPlayer!.Position;
             if (Vector3.Distance(here, _destination) <= 3f)
-            { Cancel("目的地の近くに到着しました。必要な操作は手動で行ってください。"); return; }
+            { FinishArrival(); return; }
             if(_waitingMount)
             {
                 if(Vector3.Distance(here,_start)>5f||_running.InvokeFunc()||_otherPending.InvokeFunc())
                 {Cancel("別の移動が始まったため中止しました。");return;}
-                if(!CanFlyHere()||!PreferFlight){BeginPath(false);return;}
-                if(Mounted){BeginPath(true);return;}
+                if(Mounted){BeginPath(PreferFlight&&CanFlyHere());return;}
+                if(!AutoMount){BeginPath(false);return;}
                 if(!_mountAttempted)
                 {
                     _mountAttempted=true;
-                    if(!TryMountOnce()){BeginPath(false);Status="マウントに乗れないため地上経路を検索中…";}
+                    if(!TryMountOnce()){BeginPath(false);Status="マウントに乗れないため徒歩経路を検索中…";}
                 }
                 else if(Environment.TickCount64-_started>6000)
-                {BeginPath(false);Status="マウントに乗れなかったため地上経路を検索中…";}
+                {BeginPath(false);Status="マウントに乗れなかったため徒歩経路を検索中…";}
                 return;
             }
             if(_fly&&(!CanFlyHere()||!Mounted))
@@ -188,10 +197,13 @@ internal sealed class FantasiaCurrentMove : IDisposable
                 _move.InvokeAction(path, _fly);
                 _ownsPath = true;
                 _started = Environment.TickCount64;
-                Status = _fly?"目的地へ飛行中…":"目的地へ地上移動中…";
+                Status = _fly?"目的地へ飛行中…":Mounted?"目的地へ騎乗移動中…":"目的地へ徒歩移動中…";
             }
             else if (_ownsPath && !_running.InvokeFunc())
-                Cancel("移動が終了しました。目的地を確認してください。");
+            {
+                if(Vector3.Distance(here,_destination)<=4f)FinishArrival();
+                else Cancel("移動が終了しました。目的地を確認してください。");
+            }
             else if (Environment.TickCount64 - _started > 180000)
                 Cancel("移動が3分を超えたため中止しました。");
         }

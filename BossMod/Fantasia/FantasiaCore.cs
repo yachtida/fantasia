@@ -27,6 +27,9 @@ public sealed class FantasiaOptions
     public bool Gear = true;
     public bool Navigation = true;
     public bool AutoFly = true;
+    public bool AutoMount = true;
+    public bool ArrivalSound = true;
+    public int ArrivalVolume = 60;
     public bool Greetings;
     public string Start = "よろしくお願いします！";
     public string End = "お疲れ様でした！";
@@ -70,7 +73,9 @@ internal sealed class FantasiaSuite : IDisposable
         catch { _config = new(); }
         if (_config.Bindings.Length != 4) _config.Bindings = new FantasiaOptions().Bindings;
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
-        _currentMove = new(){PreferFlight=_config.AutoFly};
+        _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
+        _currentMove = new(){PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount};
+        _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
         _guide = new(_currentMove,_questionable);
         _dutyGuide = new(_config,manager);
@@ -217,7 +222,16 @@ internal sealed class FantasiaSuite : IDisposable
                 if (ImGui.BeginTabItem("探索"))
                 {
                     if (ImGui.Checkbox("探索ナビ", ref _config.Navigation)) Save();
-                    if (_config.Navigation) { if(ImGui.Checkbox("飛行可能なら飛行を優先",ref _config.AutoFly)){_currentMove.PreferFlight=_config.AutoFly;Save();} _guide.DrawNavigation(); }
+                    if (_config.Navigation)
+                    {
+                        var changed=ImGui.Checkbox("マウント可能なら自動騎乗",ref _config.AutoMount);
+                        changed|=ImGui.Checkbox("飛行可能なら飛行を優先",ref _config.AutoFly);
+                        changed|=ImGui.Checkbox("到着時に通知音",ref _config.ArrivalSound);
+                        changed|=ImGui.SliderInt("到着通知音の音量",ref _config.ArrivalVolume,0,100);
+                        if(ImGui.SmallButton("到着音テスト"))PlayCue("移動到着",_config.ArrivalVolume);
+                        if(changed){_currentMove.AutoMount=_config.AutoMount;_currentMove.PreferFlight=_config.AutoFly;Save();}
+                        _guide.DrawNavigation();
+                    }
                     ImGui.EndTabItem();
                 }
                 if (ImGui.BeginTabItem("挨拶"))
@@ -296,13 +310,20 @@ internal sealed class FantasiaSuite : IDisposable
         }
     }
     [DllImport("winmm.dll", CharSet=CharSet.Unicode)] private static extern bool PlaySoundW(string? name, nint module, uint flags);
-    private void PlayCue(string cue)
+    private void PlayArrival()
     {
-        if (!OperatingSystem.IsWindows() || _config.Volume <= 0) return;
+        if(_config.ArrivalSound)PlayCue("移動到着",_config.ArrivalVolume);
+    }
+    private void PlayCue(string cue,int? overrideVolume=null)
+    {
+        int volume=Math.Clamp(overrideVolume??_config.Volume,0,100);
+        if (!OperatingSystem.IsWindows() || volume <= 0) return;
         try
         {
-            int rate=22050, count=2205;
-            var path=Path.Combine(_pi.ConfigDirectory.FullName, $"cue-{_config.Volume}-{(cue=="全体攻撃"?1:0)}.wav");
+            bool arrival=cue=="移動到着";
+            int rate=22050, count=arrival?6615:2205;
+            string variant=arrival?"arrival":cue=="全体攻撃"?"1":"0";
+            var path=Path.Combine(_pi.ConfigDirectory.FullName, $"cue-{volume}-{variant}.wav");
             if (!File.Exists(path))
             {
                 using var f=new BinaryWriter(File.Create(path));
@@ -310,7 +331,15 @@ internal sealed class FantasiaSuite : IDisposable
                 f.Write((short)1); f.Write((short)1); f.Write(rate); f.Write(rate*2); f.Write((short)2); f.Write((short)16);
                 f.Write(Encoding.ASCII.GetBytes("data")); f.Write(count*2);
                 double hz=cue=="全体攻撃"?550:900;
-                for(int i=0;i<count;i++){double t=(double)i/rate; double e=Math.Min(1,t/.005)*Math.Exp(-t*45); f.Write((short)(Math.Sin(2*Math.PI*hz*t)*e*20000*_config.Volume/100));}
+                for(int i=0;i<count;i++)
+                {
+                    double t=(double)i/rate;
+                    double local=arrival&&t>=.13?t-.13:t;
+                    double freq=arrival?(t>=.13?1260:840):hz;
+                    double envelope=Math.Min(1,local/.005)*Math.Exp(-local*(arrival?22:45));
+                    double sample=Math.Sin(2*Math.PI*freq*local)*envelope;
+                    f.Write((short)(sample*20000*volume/100));
+                }
             }
             PlaySoundW(path,0,0x00020003);
         }
@@ -327,6 +356,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.CommandManager.RemoveHandler("/fantasia");
         _dutyGuide.Dispose();
         _questionable.Dispose();
+        _currentMove.Arrived -= PlayArrival;
         _currentMove.Dispose();
         _controller.Dispose();
         if (OperatingSystem.IsWindows()) PlaySoundW(null,0,0);

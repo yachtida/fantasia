@@ -4,7 +4,8 @@ using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Dalamud.Game.ClientState.Conditions;
 var api=Service.PluginInterface;
-var nav=new FantasiaCurrentMove();
+var nav=new FantasiaCurrentMove(){AutoMount=false};
+int arrivals=0;nav.Arrived+=()=>arrivals++;
 int n=0;
 void Check(bool result){n++;if(!result)throw new Exception($"check {n} failed: {nav.Status}");}
 var dest=new Vector3(50,0,0);
@@ -20,17 +21,17 @@ var stale=api.Next;nav.Cancel();stale.SetResult([dest]);nav.Update();Check(!nav.
 nav.Start(10,dest);api.Next.SetResult([new(1,0,0)]);nav.Update();Check(!nav.Busy&&api.Moves==0);
 nav.Start(10,dest);api.OtherPending=true;api.Next.SetResult([dest]);nav.Update();Check(!nav.Busy&&api.Moves==0);api.OtherPending=false;
 nav.Start(10,dest);api.Next.SetResult([dest]);nav.Update();Check(nav.Busy&&api.Moves==1&&api.Running);
-Service.ObjectTable.LocalPlayer!.Position=dest;nav.Update();Check(!nav.Busy&&!api.Running&&api.Stops==1);
+Service.ObjectTable.LocalPlayer!.Position=dest;nav.Update();Check(!nav.Busy&&!api.Running&&api.Stops==1&&arrivals==1);nav.Update();Check(arrivals==1);
 Service.ObjectTable.LocalPlayer.Position=default;
 nav.Start(10,dest);api.Next.SetResult([dest]);nav.Update();Check(api.Moves==2&&nav.Busy);
 Service.Condition[ConditionFlag.InCombat]=true;nav.Update();Check(api.Stops==2&&!nav.Busy);Service.Condition[ConditionFlag.InCombat]=false;
 nav.Start(10,dest);var zoned=api.Next;Service.ClientState.TerritoryType=11;nav.Update();zoned.SetResult([dest]);nav.Update();Check(api.Moves==2&&!nav.Busy);
-nav.Dispose();Check(api.Stops==2);
+nav.Dispose();Check(api.Stops==2&&arrivals==1);
 Service.ClientState.TerritoryType=10;
 unsafe
 {
     var player=PlayerState.Instance();
-    player->CanFly=true;player->NumOwnedMounts=1;
+    player->CanFly=true;player->NumOwnedMounts=1;nav.AutoMount=true;
     Service.Condition[ConditionFlag.Mounted]=true;
     nav.Start(10,dest);Check(api.LastFindFly);
     api.Next.SetResult([dest]);nav.Update();Check(api.LastMoveFly&&nav.Busy);
@@ -43,7 +44,8 @@ unsafe
     nav.Cancel();Service.Condition[ConditionFlag.Mounted]=false;
     ActionManager.MountAvailable=false;nav.Start(10,dest);nav.Update();Check(!api.LastFindFly);
     nav.Cancel();ActionManager.MountAvailable=true;
-    nav.PreferFlight=false;nav.Start(10,dest);Check(!api.LastFindFly);nav.Cancel();
+    nav.PreferFlight=false;nav.AutoMount=false;nav.Start(10,dest);Check(!api.LastFindFly);nav.Cancel();
+    nav.AutoMount=true;
     nav.PreferFlight=true;Service.Condition[ConditionFlag.Mounted]=true;
     nav.Start(10,dest);api.Next.SetResult([]);nav.Update();Check(nav.Busy&&!api.LastFindFly);
     nav.Cancel();
@@ -51,9 +53,31 @@ unsafe
     api.Next.SetResult([]);nav.Update();Check(!nav.Busy);
     Service.Condition[ConditionFlag.InFlight]=false;
     player->CanFly=false;nav.Start(10,dest);Check(!api.LastFindFly);nav.Cancel();
+    Service.Condition[ConditionFlag.Mounted]=false;
+    int before=api.Requests, attempts=ActionManager.MountRequests;
+    nav.Start(10,dest);Check(nav.Busy&&api.Requests==before);
+    nav.Update();Check(ActionManager.MountRequests==attempts+1&&api.Requests==before);
+    nav.Update();Check(ActionManager.MountRequests==attempts+1);
+    Service.Condition[ConditionFlag.Mounted]=true;nav.Update();Check(api.Requests==before+1&&!api.LastFindFly);
+    api.Next.SetResult([dest]);nav.Update();Check(!api.LastMoveFly&&nav.Status.Contains("騎乗"));
+    nav.Cancel();
+    Service.Condition[ConditionFlag.Mounted]=false;
+    ActionManager.MountAvailable=false;nav.Start(10,dest);nav.Update();Check(nav.Busy&&!api.LastFindFly);
+    api.Next.SetResult([dest]);nav.Update();Check(nav.Status.Contains("徒歩"));
+    nav.Cancel();ActionManager.MountAvailable=true;
+    nav.AutoMount=false;nav.Start(10,dest);Check(!api.LastFindFly);nav.Cancel();
     var map=AgentMap.Instance();map->FlagMarkerCount=1;map->CurrentMapId=50;
     AgentMap.Markers[0]=new(){TerritoryId=11,MapId=50};api.Flag=dest;
     nav.StartFlag();Check(!nav.Busy);
     AgentMap.Markers[0]=new(){TerritoryId=10,MapId=50};nav.StartFlag();Check(nav.Busy&&!api.LastFindFly);nav.Cancel();
+    nav.AutoMount=true;Service.Condition[ConditionFlag.Mounted]=false;player->NumOwnedMounts=0;
+    int priorMounts=ActionManager.MountRequests;nav.Start(10,dest);nav.Update();Check(api.LastFindFly==false&&ActionManager.MountRequests==priorMounts);nav.Cancel();
+    player->NumOwnedMounts=1;nav.Start(10,dest);Service.Condition[ConditionFlag.InCombat]=true;nav.Update();Check(!nav.Busy&&ActionManager.MountRequests==priorMounts);Service.Condition[ConditionFlag.InCombat]=false;
+    nav.Start(10,dest);nav.Update();Check(ActionManager.MountRequests==priorMounts+1);int beforeCancel=api.Requests;nav.Cancel();
+    Service.Condition[ConditionFlag.Mounted]=true;nav.Update();Check(!nav.Busy&&api.Requests==beforeCancel&&arrivals==1);
+    nav.AutoMount=false;nav.Start(10,dest);api.Next.SetResult([dest]);nav.Update();
+    api.Running=false;Service.ObjectTable.LocalPlayer!.Position=dest-new Vector3(3.5f,0,0);nav.Update();Check(!nav.Busy&&arrivals==2);
+    nav.Update();Check(arrivals==2);
+    Service.ObjectTable.LocalPlayer.Position=default;nav.Start(10,dest);api.Next.SetResult([dest]);nav.Update();api.Running=false;nav.Update();Check(!nav.Busy&&arrivals==2);
 }
 Console.WriteLine($"PASS {n}/{n} vnavmesh integration checks (mock IPC)");
