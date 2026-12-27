@@ -13,7 +13,7 @@ using GamePlayer = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState;
 
 namespace BossMod;
 
-internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
+internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQuestionable questionable)
 {
     private static ExcelSheet<T>? Sheet<T>() where T:struct,IExcelRow<T> => Service.LuminaGameData.GetExcelSheet<T>(Lumina.Data.Language.Japanese);
     private sealed record Offer(Item Item, uint Cost, string Shop, uint ShopId, uint Quest, uint ListingQuest, uint Content, bool ContentComplete, uint Achievement);
@@ -208,6 +208,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
         {
             if(ImGui.BeginTabItem("風脈")){DrawCurrents();ImGui.EndTabItem();}
             if(ImGui.BeginTabItem("進行中クエスト")){DrawQuests();ImGui.EndTabItem();}
+            if(ImGui.BeginTabItem("クエスト自動進行")){questionable.Draw();ImGui.EndTabItem();}
             if(ImGui.BeginTabItem("未解放ID")){DrawDuties();ImGui.EndTabItem();}
             ImGui.EndTabBar();
         }
@@ -270,7 +271,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
                 ImGui.TextWrapped(Location(loc));
                 if(entry.Dist<float.MaxValue&&loc.Territory.RowId==territory)
                 {
-                    if(ImGui.SmallButton("ここへ移動"))currentMove.Start(territory,new Vector3(loc.X,loc.Y,loc.Z));
+                    if(!questionable.Running&&ImGui.SmallButton("ここへ移動"))currentMove.Start(territory,new Vector3(loc.X,loc.Y,loc.Z));
                     ImGui.SameLine();
                 }
                 if(ImGui.SmallButton("地図"))OpenMap(loc);
@@ -368,7 +369,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
         return FantasiaQuestGuideLogic.Select(seq,candidates);
     }
 
-    private static unsafe void DrawQuestDestination(Quest q,string id,bool windCurrent)
+    private unsafe void DrawQuestDestination(Quest q,string id,bool windCurrent)
     {
         ImGui.PushID(id);
         try
@@ -386,6 +387,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
                     return;
                 }
                 ImGui.TextDisabled("未受注：クエスト開始地点");
+                questionable.DrawStartButton(q.RowId);
                 if(q.IssuerLocation.IsValid)
                 {
                     var point=Point(q.IssuerLocation.Value);
@@ -399,6 +401,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
                 ImGui.TextDisabled("受注地点が不明です。");
                 return;
             }
+            questionable.DrawStartButton(q.RowId);
             var seq=QuestManager.GetQuestSequence(q.RowId);
             ImGui.TextColored(new Vector4(.45f,.85f,.62f,1),seq==255?"報告・完了地点":"受注済み：現在の目的地");
             var native=TrackedQuestPoints(q.RowId,seq);
@@ -421,7 +424,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
         finally {ImGui.PopID();}
     }
 
-    private static unsafe void DrawQuests()
+    private unsafe void DrawQuests()
     {
         var mgr=QuestManager.Instance();if(mgr==null)return;
         foreach(var work in mgr->NormalQuests)

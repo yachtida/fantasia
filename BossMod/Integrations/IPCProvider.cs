@@ -25,56 +25,56 @@ sealed partial class IPCProvider : IDisposable
 
     private void Register<TRet>(string name, Func<TRet> func)
     {
-        var p = Service.PluginInterface.GetIpcProvider<TRet>("BossMod." + name);
+        var p = Service.PluginInterface.GetIpcProvider<TRet>("Fantasia." + name);
         p.RegisterFunc(func);
         _disposeActions += p.UnregisterFunc;
     }
 
     private void Register<T1, TRet>(string name, Func<T1, TRet> func)
     {
-        var p = Service.PluginInterface.GetIpcProvider<T1, TRet>("BossMod." + name);
+        var p = Service.PluginInterface.GetIpcProvider<T1, TRet>("Fantasia." + name);
         p.RegisterFunc(func);
         _disposeActions += p.UnregisterFunc;
     }
 
     private void Register<T1, T2, TRet>(string name, Func<T1, T2, TRet> func)
     {
-        var p = Service.PluginInterface.GetIpcProvider<T1, T2, TRet>("BossMod." + name);
+        var p = Service.PluginInterface.GetIpcProvider<T1, T2, TRet>("Fantasia." + name);
         p.RegisterFunc(func);
         _disposeActions += p.UnregisterFunc;
     }
 
     private void Register<T1, T2, T3, TRet>(string name, Func<T1, T2, T3, TRet> func)
     {
-        var p = Service.PluginInterface.GetIpcProvider<T1, T2, T3, TRet>("BossMod." + name);
+        var p = Service.PluginInterface.GetIpcProvider<T1, T2, T3, TRet>("Fantasia." + name);
         p.RegisterFunc(func);
         _disposeActions += p.UnregisterFunc;
     }
 
     private void Register<T1, T2, T3, T4, TRet>(string name, Func<T1, T2, T3, T4, TRet> func)
     {
-        var p = Service.PluginInterface.GetIpcProvider<T1, T2, T3, T4, TRet>("BossMod." + name);
+        var p = Service.PluginInterface.GetIpcProvider<T1, T2, T3, T4, TRet>("Fantasia." + name);
         p.RegisterFunc(func);
         _disposeActions += p.UnregisterFunc;
     }
 
     private void Register<T1, T2, T3, T4, T5, TRet>(string name, Func<T1, T2, T3, T4, T5, TRet> func)
     {
-        var p = Service.PluginInterface.GetIpcProvider<T1, T2, T3, T4, T5, TRet>("BossMod." + name);
+        var p = Service.PluginInterface.GetIpcProvider<T1, T2, T3, T4, T5, TRet>("Fantasia." + name);
         p.RegisterFunc(func);
         _disposeActions += p.UnregisterFunc;
     }
 
     //private void Register(string name, Action func)
     //{
-    //    var p = Service.PluginInterface.GetIpcProvider<object>("BossMod." + name);
+    //    var p = Service.PluginInterface.GetIpcProvider<object>("Fantasia." + name);
     //    p.RegisterAction(func);
     //    _disposeActions += p.UnregisterAction;
     //}
 
     private void Register<T1>(string name, Action<T1> func)
     {
-        var p = Service.PluginInterface.GetIpcProvider<T1, object>("BossMod." + name);
+        var p = Service.PluginInterface.GetIpcProvider<T1, object>("Fantasia." + name);
         p.RegisterAction(func);
         _disposeActions += p.UnregisterAction;
     }

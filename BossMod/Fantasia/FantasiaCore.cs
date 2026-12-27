@@ -45,6 +45,7 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly FantasiaController _controller;
     private readonly FantasiaGuide _guide;
     private readonly FantasiaCurrentMove _currentMove;
+    private readonly FantasiaQuestionable _questionable;
     private readonly FantasiaDutyGuide _dutyGuide;
     private bool _open;
     private bool _previewHints;
@@ -69,7 +70,8 @@ internal sealed class FantasiaSuite : IDisposable
         if (_config.Bindings.Length != 4) _config.Bindings = new FantasiaOptions().Bindings;
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _currentMove = new();
-        _guide = new(_currentMove);
+        _questionable = new(_currentMove);
+        _guide = new(_currentMove,_questionable);
         _dutyGuide = new(_config,manager);
         _controller = new(_config);
         Current = this;
@@ -118,6 +120,7 @@ internal sealed class FantasiaSuite : IDisposable
             _controller.Update();
             if(!_config.Navigation&&_currentMove.Busy)_currentMove.Cancel();
             _currentMove.Update();
+            _questionable.Update();
             if (_pending != null && (!_config.Greetings || !Service.PlayerState.IsLoaded ||
                 Service.PlayerState.ContentId != _pendingPlayer || Service.ClientState.TerritoryType != _pendingTerritory ||
                 Service.DutyState.ContentFinderCondition.RowId != _duty)) _pending = null;
@@ -322,6 +325,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.ClientState.TerritoryChanged -= TerritoryChanged;
         Service.CommandManager.RemoveHandler("/fantasia");
         _dutyGuide.Dispose();
+        _questionable.Dispose();
         _currentMove.Dispose();
         _controller.Dispose();
         if (OperatingSystem.IsWindows()) PlaySoundW(null,0,0);

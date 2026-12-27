@@ -1,4 +1,4 @@
-# Fantasia 0.4.0 — FF14 快適化プラグイン（進行連動攻略ガイド）
+# Fantasia 0.5.0 — FF14 快適化プラグイン（進行連動攻略ガイド）
 
 攻略サイトや操作の手間を減らし、ゲームそのものを楽しむための日本語プラグイン。
 2026-12-27 の Dalamud API 15 / Stable 15.0.5.0 の参照DLLを用いた Windows x64 向けビルド。
@@ -14,6 +14,16 @@
 
 同時にBMRを読み込むと観測フックやコマンドが競合し得るため、必ず無効にしてからご使用ください。
 本プラグインは非公式です。FF14の利用規約では外部ツール使用は禁止されています。使用の可否とリスクは公式案内をご確認ください。
+
+## 0.5.0 — Questionable連携
+
+- [Questionable](https://github.com/PunishXIV/Questionable) は別途インストールする。Questionable自身が指定する依存プラグインも必要。Fantasiaはコピーを同梱しない。
+- `/fantasia` → 探索 → 風脈または進行中クエストで「Questionableでこのクエストを進める」を押す。対応済みで受注可能/受注済みの1クエストを公開IPCに渡す。
+- 進行前に名前が独立した一時プロファイルを作成し、戦闘プラグインなし、ID・ソロ戦闘の自動化なし、ムービースキップなしを設定。終了/停止時に自身のプロファイルを片付ける。元のプロファイルを上書きしない。
+- 探索 → クエスト自動進行タブで接続状況、実行状況、手動操作待ち、現在のクエスト/タスク、停止、Questionable設定・対応クエスト画面を利用する。
+- Questionableが開始を拒否した場合はそのまま中止。戦闘設定や互換性確認を無効化しない。Fantasiaの旧BossMod互換IPCを独自の `Fantasia.*` 名に分離し、公式BossModのIPCと競合しないようにした（旧 `BossMod.*` の外部連携は非互換変更）。
+- [Questionableの公開IPC定義](https://github.com/PunishXIV/Questionable/blob/new-main/Questionable/External/QuestionableIpc.cs) を使用。最新版向け。ゲーム内の共存・依存関係・進行は未検証。無人プレイや戦闘・IDの自動化は想定しない。
+- 模擬IPC検証: `dotnet run --project tools/questionable-smoke/QuestionableSmoke.csproj`。
 
 ## 0.4.0 — 風脈クエストの現在の目的地
 
