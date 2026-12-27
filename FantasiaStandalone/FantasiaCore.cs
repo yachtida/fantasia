@@ -73,7 +73,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia stop 移動中止" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -138,11 +138,28 @@ internal sealed class FantasiaSuite : IDisposable
         using var text = new Utf8String(command);
         UIModule.Instance()->ProcessChatBoxEntry(&text, 0, false);
     }
+    private void ToggleNavigationWindow()
+    {
+        if(!_config.Navigation){_config.Navigation=true;_config.NavigationWindowOpen=true;}
+        else _config.NavigationWindowOpen=!_config.NavigationWindowOpen;
+        Save();
+    }
+    private void DrawNavigationWindow()
+    {
+        if(!_config.Navigation||!_config.NavigationWindowOpen||Service.GameGui.GameUiHidden||
+            Service.Condition[ConditionFlag.WatchingCutscene]||Service.Condition[ConditionFlag.WatchingCutscene78]||Service.Condition[ConditionFlag.OccupiedInCutSceneEvent])return;
+        ImGui.SetNextWindowSize(new Vector2(440,500),ImGuiCond.FirstUseEver);
+        bool open=_config.NavigationWindowOpen;
+        if(ImGui.Begin("Fantasia 探索ナビ###FantasiaNavigation",ref open))_guide.DrawNavigation();
+        ImGui.End();
+        if(open!=_config.NavigationWindowOpen){_config.NavigationWindowOpen=open;Save();}
+    }
     private void Draw()
     {
         if(!_open)_guidePreview=0;
         if(_guidePreview!=3)_dutyGuide.Draw(_guidePreview);
         DrawCombatHud();
+        DrawNavigationWindow();
         if (!_open) return;
         ImGui.SetNextWindowSize(new Vector2(640, 470), ImGuiCond.FirstUseEver);
         if (ImGui.Begin("Fantasia###FantasiaMain", ref _open))
@@ -218,7 +235,9 @@ internal sealed class FantasiaSuite : IDisposable
                         changed|=ImGui.SliderInt("到着通知音の音量",ref _config.ArrivalVolume,0,100);
                         if(ImGui.SmallButton("到着音テスト"))PlayCue("移動到着",_config.ArrivalVolume);
                         if(changed){_currentMove.AutoMount=_config.AutoMount;_currentMove.AutoDismount=_config.AutoDismount;_currentMove.ContinueInCombat=_config.ContinueInCombat;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
-                        _guide.DrawNavigation();
+                        ImGui.Separator();
+                        if(ImGui.Button(_config.NavigationWindowOpen?"探索ナビを閉じる":"探索ナビを別ウィンドウで開く"))ToggleNavigationWindow();
+                        ImGui.TextWrapped("風脈・進行中クエスト・自動進行・未解放IDは独立ウィンドウで操作できます。 /fantasia nav でも開閉できます。");
                         _navPatch.Draw();
                     }
                     ImGui.EndTabItem();

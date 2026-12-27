@@ -28,6 +28,7 @@ public sealed class FantasiaOptions
     public int Volume = 45;
     public bool Gear = true;
     public bool Navigation = true;
+    public bool NavigationWindowOpen;
     public uint SelectedQuestId;
     public bool AutoFly = true;
     public bool AutoMount = true;

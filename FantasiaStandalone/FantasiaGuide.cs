@@ -205,16 +205,20 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
     public unsafe void DrawNavigation()
     {
         if(!Service.PlayerState.IsLoaded){ImGui.TextDisabled("ログイン後に利用できます。");return;}
-        if(!questionable.Running&&ImGui.SmallButton("地図の旗へ移動"))currentMove.StartFlag();
-        if(!questionable.Running&&ImGui.SmallButton("最寄りへテレポして移動（ギル消費）"))currentMove.StartFlagNearest();
+        if(!questionable.Running)
+        {
+            if(ImGui.SmallButton("旗へ移動"))currentMove.StartFlag();
+            ImGui.SameLine();
+            if(ImGui.SmallButton("最寄りテレポ（ギル消費）"))currentMove.StartFlagNearest();
+        }
         if(currentMove.Busy){ImGui.SameLine();if(ImGui.SmallButton("移動中止##flag"))currentMove.Cancel();}
         ImGui.TextWrapped(currentMove.Status);
-        if(currentMove.TeleportDecision.Length>0)ImGui.TextWrapped("移動選択："+currentMove.TeleportDecision);
+        if(currentMove.TeleportDecision.Length>0&&ImGui.CollapsingHeader("移動の詳細"))ImGui.TextWrapped(currentMove.TeleportDecision);
         if(_questMoveStatus.Length>0)ImGui.TextWrapped(_questMoveStatus);
         if(ImGui.BeginTabBar("GuideTabs"))
         {
-            if(ImGui.BeginTabItem("風脈")){DrawCurrents();ImGui.EndTabItem();}
             if(ImGui.BeginTabItem("進行中クエスト")){DrawQuests();ImGui.EndTabItem();}
+            if(ImGui.BeginTabItem("風脈")){DrawCurrents();ImGui.EndTabItem();}
             if(ImGui.BeginTabItem("クエスト自動進行")){questionable.Draw();ImGui.EndTabItem();}
             if(ImGui.BeginTabItem("未解放ID")){DrawDuties();ImGui.EndTabItem();}
             ImGui.EndTabBar();
@@ -247,8 +251,6 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
         foreach(var c in group.AetherCurrents){if(c.RowId==0)continue;total++;if(state->IsAetherCurrentUnlocked(c.RowId))done++;}
         ImGui.Text($"{zone.Value.PlaceName.Value.Name}  {done}/{total}");
         ImGui.ProgressBar(total==0?0:(float)done/total,new Vector2(-1,12));
-        ImGui.TextWrapped(currentMove.Status);
-        if(currentMove.Busy&&ImGui.Button("移動を中止"))currentMove.Cancel();
         var list=new List<(uint Id,Level? Pos,float Dist,string Label)>();
         var quests=new List<(uint Current, uint Quest)>();
         var player=Service.ObjectTable.LocalPlayer;
