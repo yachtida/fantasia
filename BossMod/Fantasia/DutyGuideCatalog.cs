@@ -24,6 +24,7 @@ internal sealed class DutyGuideStage
     public string Maturity { get; set; } = "";
     public DutyGuideCard[] Cards { get; set; } = [];
     public string[] Notes { get; set; } = [];
+    public string[] Critical { get; set; } = [];
     public string Source { get; set; } = "";
     public bool IsSynthetic => Module.StartsWith("Synthetic",StringComparison.Ordinal);
     public bool IsTrash => Kind=="trash";

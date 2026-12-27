@@ -17,6 +17,8 @@ namespace BossMod;
 public sealed class FantasiaOptions
 {
     public bool Controller;
+    public bool ControllerSafeParty;
+    public int ControllerSafetyVersion;
     public bool ControllerKeyboardBridge;
     public bool ControllerBridgeExtended;
     public bool Hints = true;
@@ -27,6 +29,10 @@ public sealed class FantasiaOptions
     public int HintY = 22;
     public int GuideX = 3;
     public int GuideY = 29;
+    public int FinderX = 62;
+    public int FinderY = 15;
+    public int FinderBackground = 92;
+    public int GuideBackground = 0;
     public bool Icons = true;
     public bool Sound;
     public int Volume = 45;
@@ -62,6 +68,7 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly BossModuleManager _manager;
     private readonly ZoneModuleManager _zoneManager;
     private long _previewUntil;
+    private int _guidePreview; // 1 CF, 2 in-duty
     private long _lastHudError;
     private uint _duty;
     private string? _pending;
@@ -80,6 +87,15 @@ internal sealed class FantasiaSuite : IDisposable
         _path = Path.Combine(pi.ConfigDirectory.FullName, "fantasia-options.json");
         try { _config = JsonSerializer.Deserialize<FantasiaOptions>(File.ReadAllText(_path)) ?? new(); }
         catch { _config = new(); }
+        if (_config.ControllerSafetyVersion < 1)
+        {
+            // Prevent a crash-on-start loop after upgrading a previously enabled controller.
+            _config.Controller=false;
+            _config.ControllerSafeParty=false;
+            _config.ControllerKeyboardBridge=true;
+            _config.ControllerSafetyVersion=1;
+            Save();
+        }
         if (_config.Bindings.Length != 4) _config.Bindings = new FantasiaOptions().Bindings;
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
@@ -156,7 +172,8 @@ internal sealed class FantasiaSuite : IDisposable
     }
     private void Draw()
     {
-        _dutyGuide.Draw();
+        if(!_open)_guidePreview=0;
+        _dutyGuide.Draw(_guidePreview);
         DrawCombatHud();
         if (!_open) return;
         ImGui.SetNextWindowSize(new Vector2(640, 470), ImGuiCond.FirstUseEver);
@@ -168,7 +185,9 @@ internal sealed class FantasiaSuite : IDisposable
             {
                 if (ImGui.BeginTabItem("操作"))
                 {
-                    var dirty = ImGui.Checkbox("コントローラー拡張（実験版）", ref _config.Controller);
+                    var dirty = ImGui.Checkbox("追加ボタン入力診断（安全モード）", ref _config.Controller);
+                    dirty |= ImGui.Checkbox("PT選択だけ有効（任意）",ref _config.ControllerSafeParty);
+                    ImGui.TextWrapped("クラッシュ報告を受け、ネイティブWXHB入力フックと生活パレット切替を無効にしています。まず入力診断で4ボタンを確認してください。");
 
                     dirty |= ImGui.Checkbox("仮想XInput連携（OpenControllerなど）",ref _config.ControllerKeyboardBridge);
                     if(_config.ControllerKeyboardBridge)
@@ -192,10 +211,7 @@ internal sealed class FantasiaSuite : IDisposable
                             ImGui.EndCombo();
                         }
                     }
-                    dirty |= ImGui.Checkbox("L4/R4のPT選択を長押しすると生活用パレット", ref _config.LivingLongPress);
-                    dirty |= ImGui.SliderInt("長押し (ms)", ref _config.HoldMs, 250, 1000);
-                    dirty |= ImGui.SliderInt("生活用XHBセット", ref _config.LivingPage, 1, 8);
-                    ImGui.TextWrapped("通常のWXHB設定を有効にしてください。入力変換は操作中だけ行い、スキルは自分で押します。問題が出たらOFFに。");
+                    ImGui.TextWrapped("WXHBと生活パレットの割り当ては保存しますが安全モードでは動作しません。");
                     if (dirty) Save();
                     ImGui.EndTabItem();
                 }
@@ -206,9 +222,16 @@ internal sealed class FantasiaSuite : IDisposable
                     dirty |= ImGui.Checkbox("進行連動ガイド（道中・ボス）",ref _config.FollowDutyGuide);
                     dirty |= ImGui.SliderInt("通知の横位置 (%)", ref _config.HintX, 0, 100);
                     dirty |= ImGui.SliderInt("通知の縦位置 (%)", ref _config.HintY, 0, 85);
-                    dirty |= ImGui.SliderInt("攻略の横位置 (%)", ref _config.GuideX, 0, 85);
-                    dirty |= ImGui.SliderInt("攻略の縦位置 (%)", ref _config.GuideY, 0, 85);
-                    if (ImGui.Button("HUD位置を初期化")) { _config.HintX=50; _config.HintY=22; _config.GuideX=3; _config.GuideY=29; dirty=true; }
+                    ImGui.Separator();
+                    dirty |= ImGui.SliderInt("CFメモの横位置 (%)", ref _config.FinderX, 0, 85);
+                    dirty |= ImGui.SliderInt("CFメモの縦位置 (%)", ref _config.FinderY, 0, 85);
+                    dirty |= ImGui.SliderInt("CFメモの背景濃度 (%)", ref _config.FinderBackground, 0, 100);
+                    if (ImGui.Button(_guidePreview==1?"CFプレビューを閉じる":"CFメモをプレビュー")) _guidePreview=_guidePreview==1?0:1;
+                    dirty |= ImGui.SliderInt("進行メモの横位置 (%)", ref _config.GuideX, 0, 85);
+                    dirty |= ImGui.SliderInt("進行メモの縦位置 (%)", ref _config.GuideY, 0, 85);
+                    dirty |= ImGui.SliderInt("進行メモの背景濃度 (%)", ref _config.GuideBackground, 0, 100);
+                    if (ImGui.Button(_guidePreview==2?"進行プレビューを閉じる":"進行メモをプレビュー")) _guidePreview=_guidePreview==2?0:2;
+                    if (ImGui.Button("HUD位置を初期化")) { _config.HintX=50; _config.HintY=22; _config.GuideX=3; _config.GuideY=29; _config.FinderX=62; _config.FinderY=15; _config.FinderBackground=92; _config.GuideBackground=0; dirty=true; }
                     _dutyGuide.DrawSettingsPreview();
                     ImGui.Separator();
                     dirty |= ImGui.Checkbox("方向・行動アイコン", ref _config.Icons);
@@ -217,7 +240,7 @@ internal sealed class FantasiaSuite : IDisposable
                     var hintConfig = BossModuleManager.Config;
                     if (ImGui.Checkbox("全体攻撃のヒント", ref hintConfig.ShowGlobalHints)) hintConfig.Modified.Fire();
                     if (ImGui.Checkbox("個人へのヒント", ref hintConfig.ShowPlayerHints)) hintConfig.Modified.Fire();
-                    ImGui.TextWrapped("ゲーム標準書体の枠なしHUDです。マウス・コントローラー操作を遮りません。対応済みの戦闘で表示します。");
+                    ImGui.TextWrapped("メモの位置・濃度はプレビューしながら調整できます。設定を閉じるとプレビューが終了します。");
                     if (ImGui.Button("SEテスト")) PlayCue("散開");
                     ImGui.SameLine(); if(ImGui.Button("通知プレビュー（8秒）")) { _previewUntil=Environment.TickCount64+8000; _open=false; }
                     if (dirty) Save();
@@ -259,6 +282,7 @@ internal sealed class FantasiaSuite : IDisposable
             }
         }
         ImGui.End();
+        if(!_open)_guidePreview=0;
     }
     private void DrawCombatHud()
     {

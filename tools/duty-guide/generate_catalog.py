@@ -64,6 +64,31 @@ def read_actions(src):
             found[m[1]]=(int(m[2],0),m[3] or '')
     return found
 notes=json.loads((OUT.parent/'research-ja.json').read_text()) if (OUT.parent/'research-ja.json').exists() else {'bosses':{},'routes':{}}
+# Specific warnings present in source hint methods, not generic shape advice.
+# Keep the exact translated instruction; don't infer a mechanic from a method or action name.
+translations=json.loads((ROOT/'Localization'/'ja.json').read_text())
+LITERAL_HINT=re.compile(r'\bhints\.Add\(\s*"((?:[^"\\]|\\.)+)"\s*[,)]')
+SPECIFIC_HINT=re.compile(
+    r"^(?:Don't (?:kill|attack|hit|touch)|Do not (?:kill|attack|hit|touch)|"
+    r"Kill (?:the |a )?.+(?:first|before|to (?:free|stop|remove|bring)|quickly)|"
+    r"Kill (?:the imps|the Putto|the clones|the small dolls)|Destroy the .+|"
+    r"Interact with .+|Touch .+|Intercept .+|Pull (?:the boss|Kuribu|lever|the orb) .+|"
+    r"Push defeated .+|Eat a fruit .+|Hit the bombs .+|Enter a Watery Grave .+|"
+    r"Stand in (?:Mammet Admirer|a slime)|Step in a green circle|"
+    r"Break line of sight behind .+|Hide behind (?:meteor|crystal)|"
+    r"Pass (?:the tether|the lightning|flames debuff|Prey) .+|"
+    r"Pick up (?:gold|seeds) .+|Stacking raidwides, drop bananas .+|"
+    r"Avoid bomb chest|Take the arrow into .+|Bring the gel .+)", re.I)
+def source_warnings(source):
+    found=[]
+    for match in LITERAL_HINT.finditer(source):
+        key=match[1]
+        if not SPECIFIC_HINT.search(key):continue
+        value=translations.get(key)
+        if value and value!=key and value not in found:
+            found.append(value)
+    # A direct prohibition must appear ahead of any other hint.
+    return sorted(found,key=lambda value: 0 if any(word in value for word in ('攻撃しない','倒さず','触れない','攻撃禁止')) else 1)
 result=[]
 for f,(ns,s) in texts.items():
     for m in PATTERN.finditer(s):
@@ -122,8 +147,13 @@ for f,(ns,s) in texts.items():
         ordered=sorted(cards.values(),key=lambda x:(-x['priority'],x['action']))
         key=f'{cfc}:{name}'
         manual=notes['bosses'].get(key,[])
+        # A file shared by multiple encounters cannot safely assign these hints to one boss.
+        unique_module=sum('GroupType' in candidate[1] for candidate in PATTERN.finditer(s))==1
+        critical=notes.get('critical',{}).get(key,[])
+        if not critical and is_dungeon and unique_module:
+            critical=source_warnings(s)
         result.append({'cfc':cfc,'nameId':nid,'module':ns+'.'+name,'kind':kind,'dungeon':is_dungeon,'sort':sort,
-                       'maturity':maturity,'cards':ordered,'notes':manual,'source':str(f.relative_to(ROOT))})
+                       'maturity':maturity,'cards':ordered,'notes':manual,'critical':critical,'source':str(f.relative_to(ROOT))})
 special=[]
 for row in result:
     if row['cfc']==2 and row['module'].endswith('.D021VoidSoulcounter'):

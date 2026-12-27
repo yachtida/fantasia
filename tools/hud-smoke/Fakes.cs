@@ -42,6 +42,7 @@ namespace Dalamud.Bindings.ImGui
         public static ImGuiWindowFlags Flags;
         public static bool Began; public static int Styles;
         public static List<(Vector2 Pos,uint Color,string Text,GameFontFamilyAndSize? Font)> Texts=[];
+        public static List<(Vector2 Min,Vector2 Max,uint Color)> Rects=[];
         public static Viewport GetMainViewport()=>View;
         public static void SetNextWindowPos(Vector2 pos,ImGuiCond _)=>Position=pos;
         public static void SetNextWindowSize(Vector2 sz,ImGuiCond _)=>Size=sz;
@@ -53,7 +54,7 @@ namespace Dalamud.Bindings.ImGui
         public static float GetFontSize()=>Pushed==GameFontFamilyAndSize.Axis18?24:16;
         public static Vector2 CalcTextSize(string s)=>new(s.Length*GetFontSize(),GetFontSize());
         public static DrawList GetWindowDrawList()=>new();
-        public sealed class DrawList { public void AddText(Vector2 p,uint c,string text)=>Texts.Add((p,c,text,Pushed)); }
+        public sealed class DrawList { public void AddText(Vector2 p,uint c,string text)=>Texts.Add((p,c,text,Pushed)); public void AddRectFilled(Vector2 min,Vector2 max,uint c,float radius)=>Rects.Add((min,max,c)); }
     }
 }
 namespace BossMod
@@ -61,6 +62,6 @@ namespace BossMod
     public sealed class FantasiaOptions
     {
         public bool Icons=true;
-        public int HintX=50,HintY=22,GuideX=3,GuideY=29;
+        public int HintX=50,HintY=22,GuideX=3,GuideY=29,FinderX=62,FinderY=15,FinderBackground=92,GuideBackground=0;
     }
 }

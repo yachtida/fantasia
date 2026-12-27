@@ -485,6 +485,16 @@
         "before": 3,
         "text": "巨大な敵の広い範囲攻撃に注意。味方のHPと退避先を確認。"
       }
+    ],
+    "24": [
+      {
+        "before": 1,
+        "text": "線でつながったガーゴイル・アッシャーは先にデーモンボーンを倒して無敵を解除。"
+      },
+      {
+        "before": 2,
+        "text": "3つの穢された石棺を調べ、湧いた敵を全て倒す。恐怖を受けるので周囲で援護する。"
+      }
     ]
   },
   "sources": {
@@ -650,6 +660,12 @@
     "659": [
       "https://www.thonky.com/final-fantasy-xiv/duties/mt-gulg",
       "https://gamerescape.com/2019/07/13/ffxiv-shadowbringers-guide-mt-gulg/"
+    ],
+    "24": [
+      "https://ru-eka.com/archives/4973",
+      "https://ff14beginnersite.com/dungeons-tam-tara-hard/",
+      "https://tamaki-game.com/ff14-tamtara-hard",
+      "https://github.com/yachtida/fantasia/tree/main/BossMod/Modules/RealmReborn/Dungeon/D24TamTaraDeepcroftHard"
     ]
   },
   "reviewedDuties": [
@@ -666,6 +682,7 @@
     13,
     20,
     23,
+    24,
     26,
     29,
     30,
@@ -720,5 +737,19 @@
       "cards": [],
       "source": "researched"
     }
-  ]
+  ],
+  "critical": {
+    "24:D241Liavinne": [
+      "ベストマンは絶対に直接攻撃しない。倒すと全体ダメージ＋被ダメージ上昇。白魔はホーリーも控える。",
+      "赤マーカーの人はベストマンの集団に近づき、ボスのロッティングアローを雑魚に当てて倒す。"
+    ],
+    "24:D242SpareBody": [
+      "紫の玉は中央のパイヨ・レイヨに届く前に自分から接触して消す。NPCが倒れたら全滅。",
+      "タンクはボスをNPCから離し、ヒーラーはNPCと玉を受けた味方のHPを確認。"
+    ],
+    "24:D243AvereBravearm": [
+      "外周から中央へ這うグルーム・トゥ・ビーはボスより優先して倒す。到達数でレッドウェディングが強化される。",
+      "中央の黒い床は危険。純白のエッダを攻撃する必要はない。"
+    ]
+  }
 }

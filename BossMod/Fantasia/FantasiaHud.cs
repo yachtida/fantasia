@@ -24,16 +24,19 @@ internal sealed class FantasiaHud : IDisposable
     }
 
     public void Combat(IReadOnlyList<FantasiaHudLine> lines)
-        => Draw("###FantasiaCombatHUD", lines, true, _options.HintX, _options.HintY, _axis);
+        => Draw("###FantasiaCombatHUD", lines, true, _options.HintX, _options.HintY, _axis, 0);
 
     public void Guide(IReadOnlyList<FantasiaHudLine> lines)
-        => Draw("###FantasiaGuideHUD", lines, false, _options.GuideX, _options.GuideY, _axisSmall);
+        => Draw("###FantasiaGuideHUD", lines, false, _options.GuideX, _options.GuideY, _axisSmall, _options.GuideBackground);
 
-    private void Draw(string id, IReadOnlyList<FantasiaHudLine> lines, bool centered, int x, int y, IFontHandle font)
+    public void Finder(IReadOnlyList<FantasiaHudLine> lines)
+        => Draw("###FantasiaFinderHUD", lines, false, _options.FinderX, _options.FinderY, _axisSmall, _options.FinderBackground);
+
+    private void Draw(string id, IReadOnlyList<FantasiaHudLine> lines, bool centered, int x, int y, IFontHandle font, int background)
     {
         if (lines.Count == 0) return;
         var vp = ImGui.GetMainViewport();
-        var width = MathF.Min(vp.Size.X * (centered ? .73f : .35f), centered ? 750 : 480);
+        var width = MathF.Min(vp.Size.X * (centered ? .73f : .40f), centered ? 750 : 540);
         var left = vp.Pos.X + vp.Size.X * Math.Clamp(x, 0, 100) / 100f - (centered ? width / 2 : 0);
         left = Math.Clamp(left, vp.Pos.X + 8, MathF.Max(vp.Pos.X + 8, vp.Pos.X + vp.Size.X - width - 8));
         var top = vp.Pos.Y + vp.Size.Y * Math.Clamp(y, 0, 100) / 100f;
@@ -52,8 +55,11 @@ internal sealed class FantasiaHud : IDisposable
                 using var face = font.Push();
                 var draw = ImGui.GetWindowDrawList();
                 var size = ImGui.GetFontSize();
-                var pos = new Vector2(MathF.Round(left), MathF.Round(top));
-                var limit = vp.Pos.Y + vp.Size.Y - 12;
+                const float padding=10;
+                var pad=background>0?padding:4;
+                var pos = new Vector2(MathF.Round(left), MathF.Round(top + pad));
+                var limit = vp.Pos.Y + vp.Size.Y - pad - 10;
+                List<(Vector2 Position,uint Color,string Text)> parts=[];
                 foreach (var line in lines)
                 {
                     if (string.IsNullOrWhiteSpace(line.Text)) continue;
@@ -65,23 +71,34 @@ internal sealed class FantasiaHud : IDisposable
                         _ => 0xFFF5F5F5,
                     };
                     var label = _options.Icons && line.Cue.Length > 0 ? "◆ " + line.Text : line.Text;
-                    // The draw list owns the AXIS texture via the pushed font. Draw one aligned
-                    // foreground glyph pass; do not fake bold by overlapping white glyphs.
-                    foreach (var part in Wrap(label, width - 8))
+                    foreach (var part in Wrap(label, width - 2*pad))
                     {
-                        if (pos.Y + size > limit) return;
+                        if (pos.Y + size > limit) break;
                         var measured = ImGui.CalcTextSize(part);
-                        var p = new Vector2(MathF.Round(centered ? left + (width - measured.X) / 2f : left + 4), MathF.Round(pos.Y));
-                        uint edge = 0xE8000000;
-                        draw.AddText(p + new Vector2(-1, 0), edge, part);
-                        draw.AddText(p + new Vector2(1, 0), edge, part);
-                        draw.AddText(p + new Vector2(0, -1), edge, part);
-                        draw.AddText(p + new Vector2(0, 1), edge, part);
-                        draw.AddText(p + new Vector2(1, 2), 0xB0000000, part);
-                        draw.AddText(p, color, part);
+                        var p = new Vector2(MathF.Round(centered ? left + (width - measured.X) / 2f : left + pad), MathF.Round(pos.Y));
+                        parts.Add((p,color,part));
                         pos.Y += MathF.Ceiling(size * 1.15f);
                     }
                     pos.Y += centered ? 4 : 2;
+                    if(pos.Y + size > limit)break;
+                }
+                if(background>0 && parts.Count>0)
+                {
+                    uint opacity=(uint)(Math.Clamp(background,0,100)*255/100);
+                    // Measured content-height plate; not a full-height black window.
+                    var bottom=MathF.Min(vp.Pos.Y+vp.Size.Y-6,pos.Y+pad);
+                    draw.AddRectFilled(new(left,top),new(left+width,bottom), (opacity<<24)|0x171411u,6);
+                }
+                foreach(var part in parts)
+                {
+                    var p=part.Position;
+                    uint edge = 0xE8000000;
+                    draw.AddText(p + new Vector2(-1, 0), edge, part.Text);
+                    draw.AddText(p + new Vector2(1, 0), edge, part.Text);
+                    draw.AddText(p + new Vector2(0, -1), edge, part.Text);
+                    draw.AddText(p + new Vector2(0, 1), edge, part.Text);
+                    draw.AddText(p + new Vector2(1, 2), 0xB0000000, part.Text);
+                    draw.AddText(p, part.Color, part.Text);
                 }
             }
         }

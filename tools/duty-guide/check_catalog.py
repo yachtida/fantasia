@@ -22,4 +22,13 @@ if len(sys.argv)>1:
         expected={int(r['#']) for r in csv.DictReader(f) if r['ContentType']=='2' and r['IsInDutyFinder']=='True'}
     assert expected==dungeons,(expected-dungeons,dungeons-expected)
     print(f'PASS {len(expected)}/{len(expected)} Duty Finder dungeon coverage')
+hard=[m for m in bosses if m['cfc']==24]
+assert len(hard)==3
+assert '直接攻撃しない' in hard[0]['critical'][0] and 'ロッティングアロー' in hard[0]['critical'][1]
+assert '接触' in hard[1]['critical'][0] and 'NPC' in hard[1]['critical'][0]
+assert '優先して倒す' in hard[2]['critical'][0] and 'レッドウェディング' in hard[2]['critical'][0]
+assert len(catalog['routes']['24'])==2 and 24 in catalog['reviewedDuties']
+assert any('攻撃しない' in w for m in bosses if m['cfc']==40 for w in m.get('critical',[]))
+assert all(isinstance(w,str) and w.strip() for m in modules for w in m.get('critical',[]))
+print(f'PASS {sum(bool(m.get("critical")) for m in bosses)} boss stages with priority warnings; Tam-Tara Hard regression')
 print('PASS catalog structural checks')

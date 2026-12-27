@@ -144,7 +144,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
         }
         // If a boss vanishes without defeat, retain the current/next stage; do not advance.
     }
-    public void Draw()
+    public void Draw(int preview=0)
     {
         if(!_catalog.IsLoaded)return;
         try
@@ -153,6 +153,8 @@ internal sealed class FantasiaDutyGuide: IDisposable
             if(!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||Service.GameGui.GameUiHidden||
                 Service.Condition[ConditionFlag.WatchingCutscene]||Service.Condition[ConditionFlag.OccupiedInCutSceneEvent]||
                 Service.Condition[ConditionFlag.WatchingCutscene78]||Service.Condition[ConditionFlag.BetweenAreas])return;
+            if(preview==1){DrawFinderMemo(24);return;}
+            if(preview==2){DrawGuidePreview();return;}
             if(_options.FinderGuide && DrawFinder())return;
             if(_options.FollowDutyGuide&&_cfc!=0&&_catalog.Has(_cfc)&&!_progress.Ended)DrawRun();
         }
@@ -167,19 +169,30 @@ internal sealed class FantasiaDutyGuide: IDisposable
         if(addon==null||!addon->IsVisible)return false;
         var agent=AgentContentsFinder.Instance();
         if(agent==null||agent->SelectedDuty.ContentType!=ContentsType.Regular||agent->SelectedDuty.Id==0)return false;
-        uint duty=agent->SelectedDuty.Id;
+        DrawFinderMemo(agent->SelectedDuty.Id);
+        return true;
+    }
+    private void DrawFinderMemo(uint duty)
+    {
         List<FantasiaHudLine> lines = [new(DutyName(duty), FantasiaHudTone.Title)];
         var rows = _catalog.Bosses(duty);
         for(int i=0;i<rows.Count;i++)
         {
             foreach(var note in _catalog.Route(duty)) if(note.Before==i+1)
-                lines.Add(new(note.Text, FantasiaHudTone.Warning));
+                lines.Add(new("道中："+note.Text, FantasiaHudTone.Warning));
             lines.Add(new($"{i+1}. {ActorName(rows[i])}", FantasiaHudTone.Title));
             AddCards(lines, rows[i], 2);
         }
         if(rows.Count==0) lines.Add(new("このコンテンツの攻略データはまだありません。"));
+        _hud.Finder(lines);
+    }
+    private void DrawGuidePreview()
+    {
+        var rows=_catalog.Bosses(24);
+        if(rows.Count==0)return;
+        List<FantasiaHudLine> lines=[new("次の戦闘　1/3　"+ActorName(rows[0]),FantasiaHudTone.Title)];
+        AddCards(lines,rows[0],4);
         _hud.Guide(lines);
-        return true;
     }
     public void DrawSettingsPreview()
     {
@@ -278,25 +291,40 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private void AddCards(List<FantasiaHudLine> lines,DutyGuideStage stage,int max)
     {
         int n=0;
+        // Specific mechanics and prohibitions outrank generic damage shapes.
+        foreach(var warning in stage.Critical)
+        {
+            if(n>=max)break;
+            lines.Add(new("！ "+warning,FantasiaHudTone.Warning));n++;
+        }
+        if(n>0)return;
         foreach(var note in stage.Notes)
         {
             if(n>=max)break;
             lines.Add(new("・"+note));n++;
         }
+        if(n>0)return;
         var kinds=new HashSet<string>();
+        // Only unusually actionable standard categories belong in a quick memo.
         foreach(var card in stage.Cards)
         {
             if(n>=max)break;
+            if(card.Type is not ("gaze" or "interrupt" or "knockback" or "stack" or "spread"))continue;
             if(!kinds.Add(card.Type))continue;
             var action=ActionName(card.Action);
             if(action.Length==0)continue;
             lines.Add(new("・"+action+"： "+card.Text));n++;
         }
-        if(n==0)lines.Add(new("個別攻略データ未登録。画面の予兆を確認。"));
+        if(n==0)lines.Add(new("固有の事故要因は未確認。"));
     }
     private void DrawCards(DutyGuideStage stage,int max,bool brief)
     {
         int n=0;
+        foreach(var warning in stage.Critical)
+        {
+            if(n>=max)break;
+            ImGui.TextColored(new Vector4(1,.65f,.35f,1),"重要");ImGui.SameLine();ImGui.TextWrapped(warning);n++;
+        }
         if(stage.Notes.Length>0)
         {
             foreach(var note in stage.Notes)
