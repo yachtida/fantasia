@@ -30,6 +30,7 @@ public sealed class Service
     [PluginService] public static IObjectTable ObjectTable { get; private set; }
     [PluginService] public static IPartyList PartyList { get; private set; }
     [PluginService] public static IPlayerState PlayerState { get; private set; }
+    [PluginService] public static IAetheryteList AetheryteList { get; private set; }
     [PluginService] public static ITargetManager TargetManager { get; private set; }
     [PluginService] public static IKeyState KeyState { get; private set; }
     [PluginService] public static INotificationManager Notifications { get; private set; }

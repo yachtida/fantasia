@@ -70,7 +70,7 @@ namespace FFXIVClientStructs.FFXIV.Client.Game
 }
 namespace FFXIVClientStructs.FFXIV.Client.UI.Agent
 {
-    public struct FlagMarker {public uint TerritoryId,MapId;}
+    public struct FlagMarker {public uint TerritoryId,MapId; public float XFloat,YFloat;}
     public unsafe struct AgentMap
     {
         public uint FlagMarkerCount,CurrentMapId;

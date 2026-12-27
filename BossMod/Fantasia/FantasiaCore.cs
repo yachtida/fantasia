@@ -39,6 +39,8 @@ public sealed class FantasiaOptions
     public bool Navigation = true;
     public bool AutoFly = true;
     public bool AutoMount = true;
+    public bool AutoTeleport;
+    public int TeleportMaxGil=2000;
     public bool ArrivalSound = true;
     public int ArrivalVolume = 60;
     public bool Greetings;
@@ -97,7 +99,7 @@ internal sealed class FantasiaSuite : IDisposable
         if (_config.Bindings.Length != 4) _config.Bindings = new FantasiaOptions().Bindings;
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
-        _currentMove = new(){PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount};
+        _currentMove = new(new FantasiaGameTeleport()){PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
         _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
         _guide = new(_currentMove,_questionable);
@@ -110,7 +112,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia stop 移動中止" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -118,7 +120,7 @@ internal sealed class FantasiaSuite : IDisposable
         try { var tmp = _path + ".tmp"; File.WriteAllText(tmp, JsonSerializer.Serialize(_config, new JsonSerializerOptions { WriteIndented = true })); File.Move(tmp, _path, true); }
         catch (Exception e) { Service.Logger.Error(e, "Fantasia settings save failed"); }
     }
-    private void TerritoryChanged(uint _) { if(_currentMove.Busy)_currentMove.Cancel("エリアが変わったため中止しました。"); _duty = 0; _pending = null; _sentStart = _sentEnd = false; }
+    private void TerritoryChanged(uint _) { if(_currentMove.Busy&&!_currentMove.WaitingTeleport)_currentMove.Cancel("エリアが変わったため中止しました。"); _duty = 0; _pending = null; _sentStart = _sentEnd = false; }
     private void DutyStarted(Dalamud.Game.DutyState.IDutyStateEventArgs _)
     {
         var id = Service.DutyState.ContentFinderCondition.RowId;
@@ -252,11 +254,14 @@ internal sealed class FantasiaSuite : IDisposable
                     if (_config.Navigation)
                     {
                         var changed=ImGui.Checkbox("マウント可能なら自動騎乗",ref _config.AutoMount);
+                        changed|=ImGui.Checkbox("旗へ移動するとき時短テレポート（ギル消費あり）",ref _config.AutoTeleport);
+                        changed|=ImGui.SliderInt("1回のテレポ上限ギル",ref _config.TeleportMaxGil,0,99999);
+                        ImGui.TextWrapped("テレポは解放済みで同じ目的地地図・上限内のものだけ。近い旗は直接移動します。/fantasia moveflag tp で一回だけ許可。");
                         changed|=ImGui.Checkbox("飛行可能なら飛行を優先",ref _config.AutoFly);
                         changed|=ImGui.Checkbox("到着時に通知音",ref _config.ArrivalSound);
                         changed|=ImGui.SliderInt("到着通知音の音量",ref _config.ArrivalVolume,0,100);
                         if(ImGui.SmallButton("到着音テスト"))PlayCue("移動到着",_config.ArrivalVolume);
-                        if(changed){_currentMove.AutoMount=_config.AutoMount;_currentMove.PreferFlight=_config.AutoFly;Save();}
+                        if(changed){_currentMove.AutoMount=_config.AutoMount;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
                         _guide.DrawNavigation();
                     }
                     ImGui.EndTabItem();

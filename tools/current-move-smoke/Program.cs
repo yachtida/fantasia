@@ -80,4 +80,66 @@ unsafe
     nav.Update();Check(arrivals==2);
     Service.ObjectTable.LocalPlayer.Position=default;nav.Start(10,dest);api.Next.SetResult([dest]);nav.Update();api.Running=false;nav.Update();Check(!nav.Busy&&arrivals==2);
 }
-Console.WriteLine($"PASS {n}/{n} vnavmesh integration checks (mock IPC)");
+// Smart teleport planning is conservative, requires the exact map and caps gil.
+var flag = new FantasiaFlag(11,51,900,0);
+var cheap = new FantasiaCrystal(1,0,11,51,new(850,0,0),300,"近い");
+var expensive = new FantasiaCrystal(2,0,11,51,new(899,0,0),2500,"高い");
+var wrong = new FantasiaCrystal(3,0,11,52,new(900,0,0),0,"別地図");
+Check(FantasiaTeleportPlanner.Choose(flag,default,false,true,500,[expensive,wrong,cheap])==cheap);
+Check(FantasiaTeleportPlanner.Choose(flag,default,true,true,500,[cheap])==cheap);
+Check(FantasiaTeleportPlanner.Choose(flag,new(800,0,0),true,true,500,[cheap])==null);
+Check(FantasiaTeleportPlanner.Choose(flag,default,false,true,0,[cheap])==null);
+Check(FantasiaTeleportPlanner.Choose(flag,default,false,true,3000,[cheap,expensive])==expensive);
+Check(FantasiaTeleportPlanner.Choose(flag,default,false,true,500,[wrong])==null);
+Check(FantasiaTeleportPlanner.Choose(flag with {X=float.NaN},default,false,true,500,[cheap])==null);
+Check(FantasiaTeleportPlanner.Matches(flag,flag with {X=900.01f}));
+Check(!FantasiaTeleportPlanner.Matches(flag,flag with {Map=52}));
+var tp=new FakeTeleport(){Crystals=[cheap]};
+var smart=new FantasiaCurrentMove(tp){AutoTeleport=true,AutoMount=false,TeleportMaxGil=500};
+unsafe
+{
+    Service.ClientState.TerritoryType=10;Service.ObjectTable.LocalPlayer!.Position=default;
+    Service.Condition[ConditionFlag.Mounted]=false;Service.Condition[ConditionFlag.BetweenAreas]=false;api.Running=false;
+    var map=AgentMap.Instance();map->FlagMarkerCount=1;map->CurrentMapId=50;
+    AgentMap.Markers[0]=new(){TerritoryId=11,MapId=51,XFloat=900,YFloat=0};
+    var before=api.Requests;smart.StartFlag();Check(smart.WaitingTeleport&&tp.Calls==1&&api.Requests==before);
+    smart.StartFlag();Check(tp.Calls==1);smart.Update();Check(api.Requests==before);
+    Service.Condition[ConditionFlag.BetweenAreas]=true;smart.Update();Check(smart.WaitingTeleport);
+    Service.Condition[ConditionFlag.BetweenAreas]=false;Service.ClientState.TerritoryType=11;map->CurrentMapId=51;
+    Service.ObjectTable.LocalPlayer.Position=cheap.Position;api.Flag=new(900,0,0);smart.Update();
+    Check(smart.WaitingTeleport&&api.Requests==before);
+    Thread.Sleep(530);smart.Update();Check(!smart.WaitingTeleport&&smart.Busy&&api.Requests==before+1&&tp.Calls==1);
+    smart.Cancel();
+    // No teleport when direct travel is closer.
+    Service.ObjectTable.LocalPlayer.Position=new(800,0,0);before=api.Requests;smart.StartFlag();
+    Check(!smart.WaitingTeleport&&api.Requests==before+1&&tp.Calls==1);smart.Cancel();
+    // Snapshot protects against flag changes and user-request cancellation.
+    Service.ClientState.TerritoryType=10;map->CurrentMapId=50;Service.ObjectTable.LocalPlayer.Position=default;
+    smart.StartFlag();Check(smart.WaitingTeleport&&tp.Calls==2);smart.Cancel();Check(!smart.Busy);
+    Service.ClientState.TerritoryType=11;map->CurrentMapId=51;Service.ObjectTable.LocalPlayer.Position=cheap.Position;before=api.Requests;smart.Update();Check(api.Requests==before);
+    Service.ClientState.TerritoryType=10;map->CurrentMapId=50;Service.ObjectTable.LocalPlayer.Position=default;
+    smart.StartFlag();Check(smart.WaitingTeleport&&tp.Calls==3);
+    Service.Condition[ConditionFlag.BetweenAreas]=true;smart.Update();Service.Condition[ConditionFlag.BetweenAreas]=false;
+    Service.ClientState.TerritoryType=11;map->CurrentMapId=51;Service.ObjectTable.LocalPlayer.Position=cheap.Position;
+    AgentMap.Markers[0]=new(){TerritoryId=11,MapId=51,XFloat=999,YFloat=0};
+    smart.Update();Thread.Sleep(530);smart.Update();Check(!smart.Busy&&api.Requests==before);
+    // Same-territory teleport must observe an actual transition/discontinuous movement.
+    Service.ClientState.TerritoryType=11;map->CurrentMapId=51;Service.ObjectTable.LocalPlayer.Position=default;
+    AgentMap.Markers[0]=new(){TerritoryId=11,MapId=51,XFloat=900,YFloat=0};
+    smart.StartFlag();Check(smart.WaitingTeleport&&tp.Calls==4);
+    smart.Update();Check(smart.WaitingTeleport);
+    Service.ObjectTable.LocalPlayer.Position=cheap.Position;smart.Update();Thread.Sleep(530);smart.Update();
+    Check(!smart.WaitingTeleport&&smart.Busy&&api.Requests==before+1);smart.Cancel();
+    // Explicit one-shot override respects gil limits even when auto mode is disabled.
+    smart.AutoTeleport=false;smart.TeleportMaxGil=0;Service.ClientState.TerritoryType=10;map->CurrentMapId=50;
+    Service.ObjectTable.LocalPlayer.Position=default;smart.StartFlag(true);
+    Check(!smart.Busy&&tp.Calls==4);
+}
+Console.WriteLine($"PASS {n}/{n} vnavmesh and teleport integration checks (mock IPC)");
+sealed class FakeTeleport:IFantasiaTeleportService
+{
+    public IReadOnlyList<FantasiaCrystal> Crystals=[];
+    public int Calls;
+    public IReadOnlyList<FantasiaCrystal> Candidates(FantasiaFlag flag)=>Crystals;
+    public bool TryTeleport(FantasiaCrystal c){Calls++;return true;}
+}
