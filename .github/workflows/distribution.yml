@@ -1,5 +1,5 @@
 name: Fantasia Release
-# Custom notification appearance and precise quest navigation.
+# Custom notification appearance and precise quest navigation; qualify action callback.
 on:
   push:
     branches: [main]

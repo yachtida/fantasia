@@ -13,7 +13,7 @@ using GamePlayer = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState;
 
 namespace Fantasia;
 
-internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQuestionable questionable,FantasiaOptions options,Action save)
+internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQuestionable questionable,FantasiaOptions options,System.Action save)
 {
     private static ExcelSheet<T>? Sheet<T>() where T:struct,IExcelRow<T> => Service.LuminaGameData.GetExcelSheet<T>(Lumina.Data.Language.Japanese);
     private sealed record Offer(Item Item, uint Cost, string Shop, uint ShopId, uint Quest, uint ListingQuest, uint Content, bool ContentComplete, uint Achievement);
