@@ -1,0 +1,67 @@
+using System.Globalization;
+using System.Text;
+namespace Fantasia;
+internal enum NativeFinderPhase{Browse,Matched,Entry,Waiting,Manual}
+internal readonly record struct NativeFinderContext(uint Duty,NativeFinderPhase Phase,int Remaining=0)
+{
+    public (uint,NativeFinderPhase) Key=>(Duty,Phase);
+    public string Status=>Phase switch
+    {
+        NativeFinderPhase.Browse=>"CF選択中",
+        NativeFinderPhase.Matched=>"突入確認",
+        NativeFinderPhase.Entry=>$"突入直後・残り{Remaining}秒",
+        NativeFinderPhase.Waiting=>"ルーレット・行き先確定待ち",
+        _=>"攻略メモ",
+    };
+}
+internal readonly record struct NativeFinderLine(string Text,bool Important=false);
+internal sealed record NativeFinderStage(string Title,string Category,IReadOnlyList<NativeFinderLine> Lines);
+internal sealed record NativeFinderDocument(uint Duty,string Title,IReadOnlyList<NativeFinderStage> Stages);
+internal static class NativeFinderLayout
+{
+    // Fixed-size native text rows. Count wide Unicode characters as two columns,
+    // keep grapheme clusters intact and never truncate any mechanics.
+    public const int DetailRows=11;
+    public const int DetailColumns=48;
+    public static IReadOnlyList<NativeFinderLine> Wrap(IEnumerable<NativeFinderLine> lines,int columns=DetailColumns)
+    {
+        var result=new List<NativeFinderLine>();
+        columns=Math.Max(4,columns);
+        foreach(var row in lines)
+        {
+            foreach(var paragraph in (row.Text??"").Replace("\r","").Split('\n'))
+            {
+                var e=StringInfo.GetTextElementEnumerator(paragraph);var b=new StringBuilder();int width=0;
+                while(e.MoveNext())
+                {
+                    string unit=e.GetTextElement();
+                    int w=Rune.GetRuneAt(unit,0).Value<0x80?1:2;
+                    if(width+w>columns&&b.Length>0){result.Add(new(b.ToString(),row.Important));b.Clear();width=0;}
+                    b.Append(unit);width+=w;
+                }
+                if(b.Length>0||paragraph.Length==0)result.Add(new(b.ToString(),row.Important));
+            }
+        }
+        return result;
+    }
+    public static int PageCount(int lines)=>Math.Max(1,(lines+DetailRows-1)/DetailRows);
+    public static int ClampPage(int page,int lines)=>Math.Clamp(page,0,PageCount(lines)-1);
+}
+// Explicit per-context dismissal: manually closing a memo doesn't pop it back
+// open every frame. A new CF selection, match, or entry phase is a fresh context.
+internal sealed class NativeFinderSession
+{
+    private (uint,NativeFinderPhase)? _key;
+    private bool _wasVisible,_dismissed;
+    public bool Dismissed=>_dismissed;
+    public void Observe(NativeFinderContext? context,bool visible)
+    {
+        if(context?.Key!=_key){_key=context?.Key;_wasVisible=false;_dismissed=false;}
+        if(context==null)return;
+        if(_wasVisible&&!visible)_dismissed=true;
+        _wasVisible=visible;
+    }
+    public void Dismiss(){_dismissed=true;_wasVisible=false;}
+    public void Reopen(){_dismissed=false;_wasVisible=false;}
+    public void Reset(){_key=null;_wasVisible=false;_dismissed=false;}
+}

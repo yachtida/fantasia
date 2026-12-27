@@ -67,4 +67,19 @@ C(capture.Sample(true,(ushort)(L|R),(ushort)(L|R))==new NativeBumperSample((usho
 C(NativeBumperCaptureState.Filter((ushort)(R|A),R)==A);
 C(NativeBumperCaptureState.Filter((ushort)(L|R|A|T),ushort.MaxValue)==(A|T));
 C(NativeBumperCaptureState.Filter(ushort.MaxValue,0)==ushort.MaxValue);
-Console.WriteLine($"PASS {n}/{n} native quest pagination and stale-action checks");
+// Memo context lifecycle and text pagination without truncation.
+var session=new NativeFinderSession();
+var browse=new NativeFinderContext(102,NativeFinderPhase.Browse);
+session.Observe(browse,false);C(!session.Dismissed);
+session.Observe(browse,true);session.Observe(browse,false);C(session.Dismissed);
+session.Observe(browse,false);C(session.Dismissed);
+session.Observe(new(102,NativeFinderPhase.Matched),false);C(!session.Dismissed);
+session.Observe(new(102,NativeFinderPhase.Entry,15),true);session.Observe(new(102,NativeFinderPhase.Entry,14),false);C(session.Dismissed);
+session.Reopen();C(!session.Dismissed);
+session.Reset();session.Observe(new(24,NativeFinderPhase.Browse),false);C(!session.Dismissed);
+string longLine=string.Concat(Enumerable.Repeat("始皇帝ザンデの攻撃🙂",35));
+var wrapped=NativeFinderLayout.Wrap([new(longLine,true),new("最後の警告")],12);
+C(wrapped.Count>NativeFinderLayout.DetailRows);C(string.Concat(wrapped.Take(wrapped.Count-1).Select(x=>x.Text))==longLine);
+C(wrapped.Take(wrapped.Count-1).All(x=>x.Important));C(wrapped.Last().Text=="最後の警告");
+C(NativeFinderLayout.PageCount(25)==3);C(NativeFinderLayout.ClampPage(4,25)==2);
+Console.WriteLine($"PASS {n}/{n} native quest pagination, memo lifecycle and complete text paging checks");

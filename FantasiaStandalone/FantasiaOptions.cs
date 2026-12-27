@@ -8,6 +8,7 @@ public sealed class FantasiaOptions
     public bool FollowDutyGuide = true;
     public bool FinderGuide = true;
     public bool FinderLoadingMemo = true;
+    public bool FinderNativeWindow = true;
     public int FinderEntrySeconds = 15;
     public bool FinderCloseOnAttack=true;
     public bool GuideLock; // legacy preference retained for settings migration

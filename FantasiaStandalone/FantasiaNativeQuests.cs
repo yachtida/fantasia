@@ -11,10 +11,9 @@ namespace Fantasia;
 
 // Opt-in experimental UI; KTK is not initialized at plugin startup. No native
 // game addon is modified or replaced; this creates one separate NativeAddon.
-internal sealed class FantasiaNativeQuests(IDalamudPluginInterface pi,FantasiaGuide guide,Func<bool> enabled,Func<bool> exclusiveBumpers,Action fallback)
+internal sealed class FantasiaNativeQuests(FantasiaNativeRuntime runtime,FantasiaGuide guide,Func<bool> enabled,Func<bool> exclusiveBumpers,Action fallback)
 {
-    private bool _requested,_disposed,_started,_ready,_failed;
-    private Task? _initialization;
+    private bool _requested,_disposed,_failed;
     private QuestAddon? _addon;
     public string Status {get;private set;}="実験的：ゲーム標準UIの新規ウィンドウ。";
     public bool IsOpen=>_addon?.IsOpen==true;
@@ -35,31 +34,19 @@ internal sealed class FantasiaNativeQuests(IDalamudPluginInterface pi,FantasiaGu
                 if(_addon?.IsOpen==true)_addon.Close();
                 return;
             }
-            if(_initialization is {} init&&init.IsCompleted)
-            {
-                _initialization=null;
-                init.GetAwaiter().GetResult();
-                _ready=true;
-                Status="ネイティブUIを準備しました。";
-            }
             if(!_requested)return;
             if(_addon?.IsOpen==true){_requested=false;_addon.Close();return;}
             if(!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||
                 Service.Condition[ConditionFlag.BetweenAreas]||Service.GameGui.GameUiHidden||
                 Service.Condition[ConditionFlag.WatchingCutscene]||Service.Condition[ConditionFlag.WatchingCutscene78])
             {_requested=false;Status="ログイン後、通常フィールドで開いてください。";return;}
-            if(!_ready)
+            if(!runtime.Prepare())
             {
-                if(!_started)
-                {
-                    _started=true;Status="ネイティブUIを初期化中…";
-                    // The toolkit schedules its own required game-thread work.
-                    _initialization=KamiToolKitLibrary.InitializeAsync(pi,"Fantasia");
-                }
-                return;
+                if(runtime.Failed)throw new InvalidOperationException("Native toolkit initialization failed");
+                Status="ネイティブUIを初期化中…";return;
             }
             _requested=false;
-            _addon??=new QuestAddon(guide,()=>!_disposed&&enabled(),exclusiveBumpers)
+            _addon??=new QuestAddon(guide,()=>!_disposed&&enabled(),exclusiveBumpers,runtime.Bumpers)
             {InternalName="FantasiaQuestList",Title="Fantasia",Subtitle="Navigation",Size=new(690,450),
              RememberClosePosition=true,DisableClamping=false,RespectCloseAll=true};
             _addon.Open();
@@ -76,17 +63,14 @@ internal sealed class FantasiaNativeQuests(IDalamudPluginInterface pi,FantasiaGu
     internal async ValueTask DisposeAsync()
     {
         StopRequests();
-        if(_initialization!=null)
-            try{await _initialization;}catch(Exception e){Service.Logger.Debug(e,"Fantasia native init shutdown");}
         if(_addon!=null)
             try{await _addon.DisposeAsync();}catch(Exception e){Service.Logger.Error(e,"Fantasia native addon close");}
-            finally{_addon.DisposeBumpers();}
-        if(_started)
-            try{await KamiToolKitLibrary.DisposeAsync();}catch(Exception e){Service.Logger.Error(e,"Fantasia native toolkit shutdown");}
+
+
     }
 }
 
-internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,Func<bool> exclusiveBumpers):NativeAddon
+internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,Func<bool> exclusiveBumpers,NativeBumperCapture bumpers):FantasiaNativeWindow
 {
     private sealed record ListRow(ListButtonNode Button,IconImageNode Icon);
     private readonly List<ListRow> _rows=[];
@@ -102,29 +86,11 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     private string _filter="";
     private int _page,_selectedIndex,_pendingFocus;
     private long _refresh,_lastPageChange;
-    private readonly NativeBumperCapture _bumpers=new();
+    private readonly NativeBumperCapture _bumpers=bumpers;
     private bool _bumperRequested;
     private const float ListWidth=254,RightX=270,RowY=82,RowHeight=25;
     private static readonly string[] TabNames=["進行中","風脈","自動進行","未解放ID","保存地点"];
     private static readonly uint[] TabIcons=[71021,60033,104,61801,60452];
-    private static readonly Vector4 Gold=new(1f,.86f,.61f,1f),White=new(.98f,.96f,.90f,1f),Muted=new(.84f,.82f,.76f,1f);
-    private TextNode AddText(float x,float y,float width,float height,uint font,Vector4 color,bool multiline=false)
-    {
-        var node=new TextNode{Position=ContentStartPosition+new Vector2(x,y),Size=new(width,height),FontSize=font,TextColor=color,LineSpacing=font+2};
-        if(multiline)node.AddTextFlags(TextFlags.MultiLine,TextFlags.WordWrap);
-        else node.AddTextFlags(TextFlags.Ellipsis);
-        node.AttachNode(this);return node;
-    }
-    private TextButtonNode AddButton(float x,float y,float width,string label,Action action,int nav)
-    {
-        var node=new TextButtonNode{Position=ContentStartPosition+new Vector2(x,y),Size=new(width,26),String=label,OnClick=action,NavIndex=nav};
-        node.AttachNode(this);return node;
-    }
-    private void AddBar(float x,float y,float width,float height,Vector4 color)
-    {
-        var line=new ColorImageNode{Position=ContentStartPosition+new Vector2(x,y),Size=new(width,height),Color=color};
-        line.AttachNode(this);
-    }
     protected override void OnSetup(AtkUnitBase* addon,Span<AtkValue> values)
     {
         _cards.Clear();_rows.Clear();_tabs.Clear();_actions.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;_lastPageChange=0;_pendingFocus=0;_bumperRequested=false;
@@ -226,22 +192,22 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
         if(_selected is not {} card||slot>=card.Buttons.Count||!card.Buttons[slot].Enabled)return;
         Safe(()=>guide.NativeNavCommand(card,card.Buttons[slot].Action));
     }
-    protected override void OnHide(AtkUnitBase* addon){_bumpers.Stop();_bumperRequested=false;base.OnHide(addon);}
-    internal void DisposeBumpers()=>_bumpers.Dispose();
+    protected override void OnHide(AtkUnitBase* addon){_bumpers.Stop(addon);_bumperRequested=false;base.OnHide(addon);}
+
     protected override void OnUpdate(AtkUnitBase* addon)
     {
         if(!enabled()||!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||Service.GameGui.GameUiHidden||Service.Condition[ConditionFlag.BetweenAreas]||Service.Condition[ConditionFlag.WatchingCutscene]||Service.Condition[ConditionFlag.WatchingCutscene78])
-        {if(_bumperRequested){_bumpers.Stop();_bumperRequested=false;}return;}
+        {if(_bumperRequested){_bumpers.Stop(addon);_bumperRequested=false;}return;}
         if(_rows.Count!=NativeQuestModel.PageSize)return;
-        bool requested=IsOpen&&exclusiveBumpers();
+        var mgr=RaptureAtkUnitManager.Instance();
+        bool focused=IsOpen&&mgr!=null&&mgr->FocusedAddon==addon&&!Service.GameGui.GameUiHidden&&!Service.Condition[ConditionFlag.BetweenAreas]&&!Service.Condition[ConditionFlag.WatchingCutscene]&&!Service.Condition[ConditionFlag.WatchingCutscene78];
+        bool requested=focused&&exclusiveBumpers();
         if(requested!=_bumperRequested)
         {
             _bumperRequested=requested;
-            if(requested)_bumpers.Start(addon);else _bumpers.Stop();
+            if(requested)_bumpers.Start(addon);else _bumpers.Stop(addon);
         }
-        var mgr=RaptureAtkUnitManager.Instance();
-        bool focused=IsOpen&&mgr!=null&&mgr->FocusedAddon==addon&&!Service.GameGui.GameUiHidden&&!Service.Condition[ConditionFlag.BetweenAreas]&&!Service.Condition[ConditionFlag.WatchingCutscene]&&!Service.Condition[ConditionFlag.WatchingCutscene78];
-        int step=_bumpers.TakeStep();
+        int step=_bumpers.TakeStep(addon);
         if(focused&&step!=0)
         {
             var dest=NativeQuestModel.StepTab(_tab,step);
@@ -275,18 +241,6 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
             if(index<_cards.Count&&index!=_selectedIndex){_selectedIndex=index;RenderPage(true);}
             break;
         }
-    }
-    private static bool MatchesFocus(AtkResNode* owner,AtkResNode* collision,AtkResNode* focus)
-        =>focus!=null&&(focus==owner||focus==collision);
-    private static void FocusComponent(AtkUnitBase* addon,ComponentNode target)
-    {
-        // Only called during this addon's own frame while it owns focus.
-        var component=target.ComponentBase;
-        if(component==null||component->OwnerNode==null||!target.IsVisible)return;
-        // Request both component and visible controller-cursor focus through the native UI API.
-        addon->SetComponentFocusNode(component);
-        var collision=(AtkResNode*)target.CollisionNode.Node;
-        if(collision!=null)addon->SetFocusNode(collision,true);
     }
     private void Refresh()
     {
@@ -408,11 +362,9 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
                     _actions[i].NavLeft=_rows[listRow].Button.NavIndex;
         }
     }
-    private static void Set(TextNode node,string value,bool force=false)
-    {if(force||node.String.ToString()!=value)node.String=value;}
     protected override void OnFinalize(AtkUnitBase* addon)
     {
-        _bumpers.Stop();_bumperRequested=false;
+        _bumpers.Stop(addon);_bumperRequested=false;
         _rows.Clear();_tabs.Clear();_actions.Clear();_cards.Clear();_selected=null;
         _status=_header=_pageLabel=_detailTitle=_objectiveLabel=_objective=_nextLabel=_nextText=_placeLabel=_place=null;
         _detailIcon=null;_prev=_next=_stop=_refreshDuties=null;_search=null;_pendingFocus=0;

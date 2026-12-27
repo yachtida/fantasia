@@ -22,7 +22,9 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly FantasiaQuestCoordinates _coordinates;
     private readonly FantasiaCurrentMove _currentMove;
     private readonly FantasiaNavPatch _navPatch;
+    private readonly FantasiaNativeRuntime _nativeRuntime;
     private readonly FantasiaNativeQuests _nativeQuests;
+    private readonly FantasiaNativeFinder _nativeFinder;
     private readonly FantasiaQuestionable _questionable;
     private readonly FantasiaDutyGuide _dutyGuide;
     private bool _open;
@@ -68,16 +70,18 @@ internal sealed class FantasiaSuite : IDisposable
         _questionable = new(_currentMove);
         _coordinates = new(pi.ConfigDirectory.FullName);
         _guide = new(_currentMove,_questionable,_config,Save,_coordinates);
-        _nativeQuests=new(pi,_guide,()=>_config.Navigation,()=>_config.NativeExclusiveBumpers,()=>{_config.NavigationWindowOpen=true;Save();});
+        _nativeRuntime=new(pi);
+        _nativeQuests=new(_nativeRuntime,_guide,()=>_config.Navigation,()=>_config.NativeExclusiveBumpers,()=>{_config.NavigationWindowOpen=true;Save();});
         _hud = new(pi, _config);
         _dutyGuide = new(_config,_hud);
+        _nativeFinder=new(_nativeRuntime,_dutyGuide,()=>_config.FinderNativeWindow&&_config.FinderGuide,()=>_config.NativeExclusiveBumpers);
         Current = this;
         pi.UiBuilder.Draw += Draw;
         Service.Framework.Update += Update;
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if((args.Trim().Equals("nativequests",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativenav",StringComparison.OrdinalIgnoreCase))){if(!_config.Navigation){_config.Navigation=true;Save();}_nativeQuests.Toggle();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("bookmark",StringComparison.OrdinalIgnoreCase)||args.Trim().StartsWith("bookmark ",StringComparison.OrdinalIgnoreCase))_guide.BookmarkCommand(args.Trim().Length==8?"":args.Trim()[9..]); else if(args.Trim().Equals("memo next",StringComparison.OrdinalIgnoreCase))_hud.MoveFinderPage(1); else if(args.Trim().Equals("memo prev",StringComparison.OrdinalIgnoreCase))_hud.MoveFinderPage(-1); else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia nativequests ネイティブクエスト /fantasia bookmark 名前で保存地点へ /fantasia stop 移動中止" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if((args.Trim().Equals("nativequests",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativenav",StringComparison.OrdinalIgnoreCase))){if(!_config.Navigation){_config.Navigation=true;Save();}_nativeQuests.Toggle();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("bookmark",StringComparison.OrdinalIgnoreCase)||args.Trim().StartsWith("bookmark ",StringComparison.OrdinalIgnoreCase))_guide.BookmarkCommand(args.Trim().Length==8?"":args.Trim()[9..]); else if(args.Trim().Equals("cf",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativememo",StringComparison.OrdinalIgnoreCase))_nativeFinder.Toggle(); else if(args.Trim().Equals("memo next",StringComparison.OrdinalIgnoreCase)){if(!_nativeFinder.Page(1))_hud.MoveFinderPage(1);} else if(args.Trim().Equals("memo prev",StringComparison.OrdinalIgnoreCase)){if(!_nativeFinder.Page(-1))_hud.MoveFinderPage(-1);} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia nativequests ネイティブクエスト /fantasia bookmark 名前で保存地点へ /fantasia cf ネイティブ攻略メモ /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -120,6 +124,7 @@ internal sealed class FantasiaSuite : IDisposable
             _currentMove.Update();
             _questionable.Update();
             _nativeQuests.Update();
+            _nativeFinder.Update();
             TryArmEntryGreeting();
             if (_pending != null && (!_config.Greetings || !Service.PlayerState.IsLoaded ||
                 Service.PlayerState.ContentId != _pendingPlayer || Service.ClientState.TerritoryType != _pendingTerritory ||
@@ -188,7 +193,7 @@ internal sealed class FantasiaSuite : IDisposable
         // While loading only the explicitly enabled, confirmed-duty memo may bypass UI hiding.
         if(_dutyGuide.WantsLoadingMemo){_dutyGuide.Draw();return;}
         if(!_open)_guidePreview=0;
-        if(_guidePreview!=3)_dutyGuide.Draw(_guidePreview);
+        if(_guidePreview!=3)_dutyGuide.Draw(_guidePreview,_nativeFinder.SuppressOverlay,_nativeFinder.SuppressOverlay&&_nativeFinder.IsOpen);
         DrawCombatHud();
         DrawNavigationWindow();
         _guide.DrawBookmarkEditor();
@@ -205,6 +210,9 @@ internal sealed class FantasiaSuite : IDisposable
                 {
                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
                     dirty |= ImGui.Checkbox("CF・突入時の攻略メモ",ref _config.FinderGuide);
+                    dirty |= ImGui.Checkbox("CF攻略メモをネイティブUIで表示",ref _config.FinderNativeWindow);
+                    if(ImGui.SmallButton(_nativeFinder.IsOpen?"ネイティブ攻略メモを閉じる":"ネイティブ攻略メモを開く"))_nativeFinder.Toggle();
+                    ImGui.TextDisabled(_nativeFinder.Status+" /fantasia cf");
                     dirty |= ImGui.Checkbox("突入ロード中もCFメモを表示",ref _config.FinderLoadingMemo);
                     dirty |= ImGui.Checkbox("自分の初回攻撃で突入後メモを閉じる",ref _config.FinderCloseOnAttack);
                     dirty |= ImGui.SliderInt("突入後のCFメモ表示秒数（0でオフ）",ref _config.FinderEntrySeconds,0,60);
@@ -407,11 +415,16 @@ internal sealed class FantasiaSuite : IDisposable
         }
         catch (Exception e) { Service.Logger.Debug(e, "Fantasia cue"); }
     }
-    internal ValueTask DisposeNativeAsync()=>_nativeQuests.DisposeAsync();
+    internal async ValueTask DisposeNativeAsync()
+    {
+        try{await _nativeFinder.DisposeAsync();}
+        finally{try{await _nativeQuests.DisposeAsync();}finally{await _nativeRuntime.DisposeAsync();}}
+    }
     public void Dispose()
     {
         _disposed = true; _pending = null;
         _nativeQuests.StopRequests();
+        _nativeFinder.StopRequests();
         _pi.UiBuilder.DisableUserUiHide=false;
         _pi.UiBuilder.Draw -= Draw;
         Service.Framework.Update -= Update;

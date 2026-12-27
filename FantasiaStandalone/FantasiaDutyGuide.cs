@@ -151,7 +151,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
         string name=ActionName(cue.Action);
         return (name.Length==0?"現在の詠唱":name)+"： "+cue.Text;
     }
-    public void Draw(int preview=0)
+    public void Draw(int preview=0,bool suppressFinder=false,bool nativeOpen=false)
     {
         if(!_catalog.IsLoaded)return;
         try
@@ -162,7 +162,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
             if(!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||Service.GameGui.GameUiHidden||IsCutscene()||IsLoading())return;
             if(preview==1){DrawFinderMemo(24);return;}
             if(preview==2){DrawGuidePreview();return;}
-            if(_options.FinderGuide)
+            if(_options.FinderGuide&&!suppressFinder)
             {
                 if(_memoView.EntryDuty!=0&&_options.FinderEntrySeconds>0&&!_progress.Ended)
                 {DrawFinderMemo(_memoView.EntryDuty,$"突入直後・残り{_memoView.RemainingSeconds}秒");return;}
@@ -170,6 +170,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
                 if(_memoView.WaitingForRoulette){DrawRouletteWaiting();return;}
                 if(DrawFinder())return;
             }
+            if(nativeOpen)return;
             if(_options.FollowDutyGuide&&_cfc!=0&&_catalog.Has(_cfc)&&!_progress.Ended)DrawRun();
         }
         catch(Exception e)
@@ -177,17 +178,62 @@ internal sealed class FantasiaDutyGuide: IDisposable
             if(Environment.TickCount64-_lastLog>10000){_lastLog=Environment.TickCount64;Service.Logger.Error(e,"Fantasia duty guide");}
         }
     }
-    private unsafe bool DrawFinder()
+    internal bool NativeFinderSafe=>Service.PlayerState.IsLoaded&&!Service.ClientState.IsPvP&&!Service.GameGui.GameUiHidden&&!IsCutscene()&&!IsLoading();
+    internal NativeFinderContext? CurrentNativeFinder()
+    {
+        if(!_catalog.IsLoaded||!_options.FinderGuide||!NativeFinderSafe)return null;
+        if(_memoView.EntryDuty!=0&&_options.FinderEntrySeconds>0&&!_progress.Ended)
+            return new(_memoView.EntryDuty,NativeFinderPhase.Entry,_memoView.RemainingSeconds);
+        if(_memoView.MatchedDuty!=0){_lastFinderDuty=_memoView.MatchedDuty;return new(_memoView.MatchedDuty,NativeFinderPhase.Matched);}
+        if(_memoView.WaitingForRoulette)return new(0,NativeFinderPhase.Waiting);
+        return SelectedFinder();
+    }
+    internal NativeFinderContext ManualNativeFinder()
+        =>CurrentNativeFinder()??new(_cfc!=0?_cfc:_lastFinderDuty,NativeFinderPhase.Manual);
+    private unsafe NativeFinderContext? SelectedFinder()
     {
         var addon=(AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address;
-        if(addon==null||!addon->IsVisible)return false;
+        if(addon==null||!addon->IsVisible)return null;
         var agent=AgentContentsFinder.Instance();
-        if(agent==null||agent->SelectedDuty.Id==0)return false;
-        if(agent->SelectedDuty.ContentType==ContentsType.Roulette&&_cfc==0){DrawRouletteWaiting();return true;}
-        if(agent->SelectedDuty.ContentType!=ContentsType.Regular)return false;
+        if(agent==null||agent->SelectedDuty.Id==0)return null;
+        if(agent->SelectedDuty.ContentType==ContentsType.Roulette&&_cfc==0)return new(0,NativeFinderPhase.Waiting);
+        if(agent->SelectedDuty.ContentType!=ContentsType.Regular)return null;
         _lastFinderDuty=agent->SelectedDuty.Id;
-        DrawFinderMemo(_lastFinderDuty);
+        return new(_lastFinderDuty,NativeFinderPhase.Browse);
+    }
+    private bool DrawFinder()
+    {
+        if(SelectedFinder() is not {} context)return false;
+        if(context.Duty==0)DrawRouletteWaiting();else DrawFinderMemo(context.Duty);
         return true;
+    }
+    internal NativeFinderDocument BuildNativeFinder(NativeFinderContext context)
+    {
+        if(context.Duty==0)
+            return new(0,context.Phase==NativeFinderPhase.Waiting?"コンテンツルーレット":"コンテンツ未選択",
+                [new("攻略メモ","", [new(context.Phase==NativeFinderPhase.Waiting?"行き先が確定すると攻略メモを表示します。":"CFでコンテンツを選択してください。")])]);
+        uint duty=context.Duty;
+        var stages=new List<NativeFinderStage>();
+        var bosses=_catalog.Bosses(duty);
+        for(int i=0;i<bosses.Count;i++)
+        {
+            var road=_catalog.Route(duty).Where(x=>x.Before==i+1).Select(x=>new NativeFinderLine(x.Text,true)).ToList();
+            if(road.Count>0)stages.Add(new($"道中・第{i+1}戦まで","道中",road));
+            stages.Add(new($"{i+1}. {ActorName(bosses[i])}","ボス",NativeLines(bosses[i])));
+        }
+        foreach(var trash in _catalog.Trash(duty))
+            if(trash.Cards.Length>0||trash.Notes.Length>0||trash.Critical.Length>0)
+                stages.Add(new("特殊敵："+ActorName(trash),"道中の特殊敵",NativeLines(trash)));
+        if(stages.Count==0)stages.Add(new("攻略データ未登録","",[new("このコンテンツの攻略データはまだありません。")]));
+        return new(duty,DutyName(duty),stages);
+    }
+    private IReadOnlyList<NativeFinderLine> NativeLines(DutyGuideStage stage)
+    {
+        var lines=DutyGuideMemo.Build(stage,int.MaxValue,ActionName,true).Select(row=>new NativeFinderLine(
+            (row.Kind switch {DutyGuideMemoKind.Critical=>"！ ",DutyGuideMemoKind.Status=>"",_=>"・ "})+row.Text,
+            row.Kind==DutyGuideMemoKind.Critical)).ToList();
+        if(stage.Maturity=="wip")lines.Add(new("元の判定モジュールは検証途上。"));
+        return lines;
     }
     private void DrawRouletteWaiting()=>_hud.Finder([new("コンテンツルーレット",FantasiaHudTone.Title),new("行き先が確定した時点で攻略メモを表示します。")]);
     private void DrawFinderMemo(uint duty,string context="",bool interactive=true)

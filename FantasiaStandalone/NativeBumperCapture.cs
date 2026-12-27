@@ -30,13 +30,12 @@ internal sealed unsafe class NativeBumperCapture:IDisposable
                 if(table==null||table->Update==null)throw new InvalidOperationException("PadDevice update unavailable");
                 _hook=Service.Interop.HookFromFunctionPointerVariable<PadDevice.Delegates.Update>((nint)(&table->Update),Detour);
             }
-            if(!_hook.IsEnabled)
+            if(Interlocked.CompareExchange(ref _owner,0,0)!=(nint)owner)
             {
-                _state=default;
-                Interlocked.Exchange(ref _step,0);
+                _state=default;Interlocked.Exchange(ref _step,0);
                 Interlocked.Exchange(ref _owner,(nint)owner);
-                _hook.Enable();
             }
+            if(!_hook.IsEnabled)_hook.Enable();
             return true;
         }
         catch(Exception e)
@@ -76,7 +75,8 @@ internal sealed unsafe class NativeBumperCapture:IDisposable
             Service.Logger.Error(e,"Fantasia bumper capture disabled; original input restored");
         }
     }
-    public int TakeStep()=>Interlocked.Exchange(ref _step,0);
+    public int TakeStep(AtkUnitBase* owner)=>Interlocked.CompareExchange(ref _owner,0,0)==(nint)owner?Interlocked.Exchange(ref _step,0):0;
+    public void Stop(AtkUnitBase* owner){if(Interlocked.CompareExchange(ref _owner,0,0)==(nint)owner)Stop();}
     public void Stop()
     {
         Interlocked.Exchange(ref _owner,0);Interlocked.Exchange(ref _step,0);
