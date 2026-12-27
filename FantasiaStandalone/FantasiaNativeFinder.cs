@@ -1,6 +1,5 @@
 using FFXIVClientStructs.FFXIV.Client.UI;
-using FFXIVClientStructs.FFXIV.Client.UI.Agent;
-using FFXIVClientStructs.FFXIV.Client.System.Input;
+using Dalamud.Game.ClientState.Conditions;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.BaseTypes;
 using KamiToolKit.Nodes;
@@ -17,7 +16,7 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
     private FinderMemoTab? _tab;
     private bool _manualFromFinder,_tabClosing,_tabFailed;
     private long _nextTabOpen;
-    private NativeFinderRightEdge _rightEdge;
+    private nint _cfCaptureOwner;
     private NativeFinderContext? _manual;
     private bool _toggle,_disposed,_failed,_closing,_explicitOpen;
     private long _nextOpen;
@@ -39,12 +38,12 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
         {
             if(!guide.NativeFinderSafe)
             {
-                _session.Reset();_rightEdge=default;_manual=null;_manualFromFinder=false;_toggle=false;_explicitOpen=false;CloseTab();Close();return;
+                _session.Reset();StopFinderCapture();_manual=null;_manualFromFinder=false;_toggle=false;_explicitOpen=false;CloseTab();Close();return;
             }
             var finder=(AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address;
             bool cfVisible=finder!=null&&finder->IsVisible;
             UpdateTab(cfVisible?finder:null);
-            HandleFinderRight(cfVisible?finder:null);
+            HandleFinderTrigger(cfVisible?finder:null);
             var automatic=enabled()?guide.CurrentNativeFinder():null;
             if(_manualFromFinder)
             {
@@ -77,7 +76,7 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
                 if(runtime.Failed)throw new InvalidOperationException("Native toolkit initialization failed");
                 Status="ネイティブ攻略メモを初期化中…";return;
             }
-            _addon??=new FinderMemoAddon(guide,bumpers,runtime.Bumpers)
+            _addon??=new FinderMemoAddon(guide,bumpers,FinderTriggerAvailable,Toggle,runtime.Bumpers)
             {
                 InternalName="FantasiaFinderMemo",Title="Fantasia",Subtitle="攻略メモ",Size=new(690,448),
                 RememberClosePosition=true,DisableClamping=false,RespectCloseAll=true,OpenWindowSoundEffectId=0
@@ -99,41 +98,32 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
         }
         catch(Exception e)
         {
-            _failed=true;SuppressOverlay=false;CloseTab();Close();
+            _failed=true;SuppressOverlay=false;StopFinderCapture();CloseTab();Close();
             Status="ネイティブ攻略メモを開始できませんでした。通常表示に戻しました。";
             Service.Logger.Error(e,"Fantasia native finder window");
         }
     }
-    // A deliberate right press at the edge of the game's own CF navigation
-    // opens/focuses the memo. If CF handled right and changed its focus/choice,
-    // leave that behavior alone. The small companion stays non-focusable.
-    private unsafe void HandleFinderRight(AtkUnitBase* finder)
+    private unsafe bool FinderTriggerAvailable()
+    {
+        var finder=(AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address;
+        return enabled()&&finder!=null&&finder->IsVisible&&guide.NativeFinderSafe&&!Service.Condition[ConditionFlag.InCombat];
+    }
+    private unsafe void HandleFinderTrigger(AtkUnitBase* finder)
     {
         var manager=RaptureAtkUnitManager.Instance();
-        var input=UIInputData.Instance();
-        bool usable=enabled()&&finder!=null&&manager!=null&&manager->FocusedAddon==finder&&input!=null;
-        if(!usable){_rightEdge=default;return;}
-        var context=guide.SelectedFinder();
-        if(context==null||IsTextFocus(finder->ComponentFocusNode)||IsTextFocus(manager->CursorFocusNode))
-        {_rightEdge=default;return;}
-        var agent=AgentContentsFinder.Instance();
-        var key=new NativeFinderFocusKey((nint)finder->FocusNode,(nint)finder->ComponentFocusNode,(nint)manager->CursorFocusNode,
-            agent==null?context.Value.Duty:agent->SelectedDuty.Id);
-        var raw=input->GamepadInputs.Buttons|input->GamepadInputs2.Buttons;
-        if((raw&(GamepadButtonsFlags.L2|GamepadButtonsFlags.R2))!=0){_rightEdge=default;return;}
-        const GamepadButtonsFlags right=GamepadButtonsFlags.DPadRight;
-        bool held=(raw&right)!=0;
-        bool pressed=((input->GamepadInputs.ButtonsPressed|input->GamepadInputs2.ButtonsPressed)&right)!=0||input->IsInputIdPressed(InputId.VIRTUAL_PAD_RIGHT);
-        bool released=((input->GamepadInputs.ButtonsReleased|input->GamepadInputs2.ButtonsReleased)&right)!=0||input->IsInputIdReleased(InputId.VIRTUAL_PAD_RIGHT);
-        if(!_rightEdge.Sample(key,held,pressed,released))return;
-        if(IsOpen)_addon?.FocusSelectedStage();
-        else _toggle=true;
+        if(finder==null||manager==null||manager->FocusedAddon!=finder||!FinderTriggerAvailable())
+        {StopFinderCapture();return;}
+        if(_cfCaptureOwner!=(nint)finder||!runtime.Bumpers.Owns(finder))
+        {
+            StopFinderCapture();
+            if(runtime.Bumpers.Start(finder,shoulders:false,rightTrigger:true))_cfCaptureOwner=(nint)finder;
+        }
+        if(runtime.Bumpers.TakeRightTrigger(finder))Toggle();
     }
-    private static unsafe bool IsTextFocus(AtkResNode* node)
+    private unsafe void StopFinderCapture()
     {
-        for(int i=0;i<8&&node!=null;i++,node=node->ParentNode)
-            if(node->GetAsAtkComponentTextInput()!=null||node->GetAsAtkComponentNumericInput()!=null)return true;
-        return false;
+        if(_cfCaptureOwner==0)return;
+        runtime.Bumpers.Stop((AtkUnitBase*)_cfCaptureOwner);_cfCaptureOwner=0;
     }
     private unsafe void UpdateTab(AtkUnitBase* finder)
     {
@@ -172,7 +162,7 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
     {
         if(_addon?.IsOpen==true&&!_closing){_closing=true;_addon.Close();}
     }
-    public void StopRequests(){_disposed=true;SuppressOverlay=false;_toggle=false;}
+    public void StopRequests(){_disposed=true;SuppressOverlay=false;_toggle=false;StopFinderCapture();}
     public async ValueTask DisposeAsync()
     {
         StopRequests();
@@ -195,7 +185,7 @@ internal sealed unsafe class FinderMemoTab(Action toggle,Func<bool> memoOpen):Fa
             window.HeaderContainerNode.IsVisible=false;
             window.HeaderCollisionNode.IsVisible=false;
         }
-        _button=new TextButtonNode{Position=new(8,8),Size=new(126,28),String="攻略メモ",FontSize=14,NavIndex=0,OnClick=toggle};
+        _button=new TextButtonNode{Position=new(8,8),Size=new(126,28),String="ZR 攻略メモ",FontSize=14,NavIndex=0,OnClick=toggle};
         _button.AttachNode(this);
         Anchor((AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address);
     }
@@ -224,7 +214,7 @@ internal sealed unsafe class FinderMemoTab(Action toggle,Func<bool> memoOpen):Fa
     protected override void OnUpdate(AtkUnitBase* addon)
     {
         if(_button==null)return;
-        string label=memoOpen()?"メモを閉じる":"攻略メモ →";
+        string label=memoOpen()?"ZR メモを閉じる":"ZR 攻略メモ";
         if(_button.String.ToString()!=label)_button.String=label;
     }
     protected override void OnFinalize(AtkUnitBase* addon)
@@ -233,7 +223,7 @@ internal sealed unsafe class FinderMemoTab(Action toggle,Func<bool> memoOpen):Fa
     }
 }
 
-internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> exclusiveBumpers,NativeBumperCapture bumpers):FantasiaNativeWindow
+internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> exclusiveBumpers,Func<bool> cfTrigger,Action toggle,NativeBumperCapture bumpers):FantasiaNativeWindow
 {
     private const float ListWidth=235,RightX=248,RowY=64,RowHeight=26;
     private const int ListRows=10;
@@ -250,15 +240,8 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     private TextNode? _title,_status,_stageTitle,_category,_leftPage;
     private TextButtonNode? _leftPrev,_leftNext;
     private int _stage,_listPage,_guideRevision=int.MinValue;
-    private bool _capture,_captureShoulders,_firstPlacement=true;
+    private bool _capture,_captureShoulders,_captureTrigger,_firstPlacement=true;
     public bool OpenWithoutFocus{get;set;}=true;
-    public void FocusSelectedStage()
-    {
-        if(!IsOpen||InternalAddon==null)return;
-        InternalAddon->Focus();
-        int row=_stage-_listPage*ListRows;
-        if(row>=0&&row<_rows.Count)FocusComponent(InternalAddon,_rows[row].Button);
-    }
     public void SetContext(NativeFinderContext context)
     {
         int revision=guide.GuideDataRevision;
@@ -403,12 +386,13 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     {
         var manager=RaptureAtkUnitManager.Instance();
         bool focused=IsOpen&&guide.NativeFinderSafe&&manager!=null&&manager->FocusedAddon==addon;
-        bool shoulders=exclusiveBumpers();
-        if(focused&&(!_capture||_captureShoulders!=shoulders))
+        bool shoulders=exclusiveBumpers(),trigger=cfTrigger();
+        if(focused&&(!_capture||!_bumper.Owns(addon)||_captureShoulders!=shoulders||_captureTrigger!=trigger))
         {
-            _capture=_bumper.Start(addon,shoulders,true);_captureShoulders=shoulders;
+            _capture=_bumper.Start(addon,shoulders,true,trigger);_captureShoulders=shoulders;_captureTrigger=trigger;
         }
         else if(!focused&&_capture){_bumper.Stop(addon);_capture=false;}
+        if(focused&&trigger&&_bumper.TakeRightTrigger(addon)){toggle();return;}
         int step=_bumper.TakeStep(addon);
         long now=Environment.TickCount64;
         long elapsed=_lastScrollTick==0?0:Math.Clamp(now-_lastScrollTick,0,100);

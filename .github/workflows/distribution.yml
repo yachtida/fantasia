@@ -10,7 +10,7 @@ on:
       version:
         description: 'Assembly version (four numbers)'
         required: true
-        default: '0.12.33.0'
+        default: '0.12.34.0'
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.12.33.0' }}
+      VERSION: ${{ inputs.version || '0.12.34.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -77,7 +77,7 @@ jobs:
           dotnet run --project tools/quest-guide-smoke/QuestGuideSmoke.csproj
           dotnet run --project tools/gear-smoke/GearSmoke.csproj
           dotnet run --project tools/duty-guide/Smoke/DutyGuideSmoke.csproj
-          if [[ "$VERSION" == "0.12.33.0" ]]; then
+          if [[ "$VERSION" == "0.12.34.0" ]]; then
             curl --retry 2 --max-time 180 -fsSL https://codeload.github.com/OverlayPlugin/cactbot/zip/3b179f895b994fdd7c40fb3643b0b7dd1778b68d -o "$RUNNER_TEMP/cactbot-source.zip"
             dotnet run --project tools/cactbot-smoke/CactbotSmoke.csproj -- "$RUNNER_TEMP/cactbot-source.zip"
           else

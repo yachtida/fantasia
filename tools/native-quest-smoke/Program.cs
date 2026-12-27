@@ -74,19 +74,26 @@ C(NativeQuestModel.ListFocusNavIndex(1,12,23)==12);
 C(NativeQuestModel.ListFocusNavIndex(2,99,23)==12);
 C(NativeQuestModel.ListFocusNavIndex(1,0,23)==10);
 C(NativeQuestModel.ListFocusNavIndex(0,0,0)==0);
-NativeFinderRightEdge rightEdge=default;
-NativeFinderFocusKey cfFocus=new(1,2,3,24),nextCfFocus=new(1,2,4,25);
-C(!rightEdge.Sample(cfFocus,true,true,false)); // opening CF while right held
-C(!rightEdge.Sample(cfFocus,false,false,true));
-C(!rightEdge.Sample(cfFocus,false,false,false));
-C(!rightEdge.Sample(cfFocus,true,true,false));
-C(rightEdge.Sample(cfFocus,false,false,true)); // no native movement => open memo
-C(!rightEdge.Sample(cfFocus,false,false,false));
-C(!rightEdge.Sample(nextCfFocus,true,true,false)); // native already changed focus
-C(!rightEdge.Sample(nextCfFocus,false,false,true));
-C(!rightEdge.Sample(nextCfFocus,true,true,false));
-C(!rightEdge.Sample(cfFocus,true,false,false)); // native moves during hold
-C(!rightEdge.Sample(cfFocus,false,false,true));
+NativeRightTriggerState zr=default;
+const ushort ZR=NativeRightTriggerState.ZR,ZL=NativeRightTriggerState.ZL;
+C(zr.Sample(false,ZR,ZR)==new NativeRightTriggerSample(0,false));
+C(zr.Sample(true,ZR,0)==new NativeRightTriggerSample(0,false)); // enter while held
+C(zr.Sample(true,0,0)==new NativeRightTriggerSample(0,false));
+C(zr.Sample(true,ZR,ZR)==new NativeRightTriggerSample(ZR,true));
+C(zr.Sample(true,ZR,ZR)==new NativeRightTriggerSample(ZR,false)); // held/repeated press
+C(zr.Sample(false,ZR,0)==new NativeRightTriggerSample(ZR,false)); // focus loss
+C(zr.Sample(true,ZR,0)==new NativeRightTriggerSample(ZR,false)); // memo takes focus
+C(zr.Sample(true,0,0)==new NativeRightTriggerSample(ZR,false)); // consume release
+C(zr.Sample(true,ZR,ZR)==new NativeRightTriggerSample(ZR,true)); // close on new press
+C(zr.Sample(true,0,0)==new NativeRightTriggerSample(ZR,false));
+C(zr.Sample(true,(ushort)(ZL|ZR),ZR)==new NativeRightTriggerSample(0,false)); // preserve combination
+C(zr.Sample(true,ZR,0)==new NativeRightTriggerSample(0,false));
+C(zr.Sample(false,0,0)==new NativeRightTriggerSample(0,false));
+C(zr.Sample(false,ZR,ZR)==new NativeRightTriggerSample(0,false)); // normal gameplay
+C(zr.Sample(true,0,0)==new NativeRightTriggerSample(0,false));
+C(zr.Sample(true,ZR,0)==new NativeRightTriggerSample(ZR,true)); // raw held edge fallback
+C(zr.Owned);
+C(zr.Sample(false,0,0)==new NativeRightTriggerSample(ZR,false)&&!zr.Owned);
 var session=new NativeFinderSession();
 var browse=new NativeFinderContext(102,NativeFinderPhase.Browse);
 session.Observe(browse,false);C(!session.Dismissed);

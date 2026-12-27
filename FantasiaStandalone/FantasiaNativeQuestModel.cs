@@ -124,3 +124,26 @@ internal struct NativeBumperCaptureState
     }
     public static ushort Filter(ushort buttons,ushort suppress)=>(ushort)(buttons&~(suppress&Shoulders));
 }
+
+// Separate CF-only ZR edge ownership. Require a neutral sample on entry, avoid
+// stealing ZL+ZR combinations, and do not retrigger a held press when ownership
+// moves directly from the CF window to the memo window.
+internal readonly record struct NativeRightTriggerSample(ushort Suppress,bool Pressed);
+internal struct NativeRightTriggerState
+{
+    public const ushort ZL=0x0200,ZR=0x1000;
+    private bool _armed,_held,_owned;
+    public bool Owned=>_owned;
+    public NativeRightTriggerSample Sample(bool active,ushort raw,ushort pressed)
+    {
+        bool held=(raw&ZR)!=0,edge=(pressed&ZR)!=0;
+        if(!active)_armed=false;
+        else if(!held&&!edge)_armed=true;
+        bool fire=active&&_armed&&!_held&&(held||edge)&&(raw&ZL)==0;
+        if(fire){_owned=true;_armed=false;}
+        ushort mask=_owned?ZR:(ushort)0;
+        if(!held)_owned=false;
+        _held=held;
+        return new(mask,fire);
+    }
+}
