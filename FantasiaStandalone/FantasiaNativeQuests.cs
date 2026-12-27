@@ -1,5 +1,6 @@
 using Dalamud.Game.ClientState.Conditions;
 using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.System.Input;
 using Dalamud.Plugin;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit;
@@ -102,7 +103,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
         for(int i=0;i<TabNames.Length;i++)
         {
             var tab=(NativeNavTab)i;
-            var node=new TabBarRadioButtonNode{Position=ContentStartPosition+new Vector2(32+i*(tabWidth+1),0),Size=new(tabWidth,26),String=TabNames[i],OnClick=()=>ChangeTab(tab),NavIndex=1+i,FontSize=13};
+            var node=new TabBarRadioButtonNode{Position=ContentStartPosition+new Vector2(32+i*(tabWidth+1),0),Size=new(tabWidth,26),String=TabNames[i],OnClick=()=>ConfirmTab(tab),NavIndex=1+i,FontSize=13};
             node.AttachNode(this);
             // Add icon within the native tab and reserve the label's space.
             var icon=new IconImageNode{Position=new(8,4),Size=new(18,18),FitTexture=true,IconId=TabIcons[i]};icon.AttachNode(node);
@@ -164,6 +165,14 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
         _cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;
         if(tab==NativeNavTab.Duties)Safe(guide.NativeRefreshDuties);
         Refresh();
+    }
+    private void ConfirmTab(NativeNavTab tab)
+    {
+        if(!enabled())return;
+        ChangeTab(tab);
+        // A confirm on the current radio tab must also enter the list.
+        // Resolve the selected row after any imminent periodic refresh.
+        _pendingFocus=-1;
     }
     private void ChangePage(int delta)
     {
@@ -232,10 +241,28 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
         {
             int nav=_pendingFocus;_pendingFocus=0;
             ComponentNode? target=null;
-            if(nav>=40&&nav-40<_actions.Count&&_actions[nav-40].IsVisible&&_actions[nav-40].IsEnabled)target=_actions[nav-40];
+            if(nav==-1)nav=NativeQuestModel.ListFocusNavIndex(_page,_selectedIndex,_cards.Count);
+            if(nav>=10&&nav<10+_rows.Count&&_rows[nav-10].Button.IsVisible&&_rows[nav-10].Button.IsEnabled)target=_rows[nav-10].Button;
+            else if(nav>=40&&nav-40<_actions.Count&&_actions[nav-40].IsVisible&&_actions[nav-40].IsEnabled)target=_actions[nav-40];
             else if(nav>=1&&nav<=_tabs.Count)target=_tabs[nav-1];
             if(target!=null)FocusComponent(addon,target);
             return;
+        }
+        // Selected radio components can consume confirm without a value change.
+        // Use the release edge only while an actual tab has native focus, so the
+        // same button press cannot also confirm a list row or execute its action.
+        var input=UIInputData.Instance();
+        if(input!=null&&input->IsInputIdReleased(InputId.PAD_OK))
+        {
+            for(int i=0;i<_tabs.Count;i++)
+            {
+                var tab=_tabs[i];var component=tab.ComponentBase;
+                if(component==null)continue;
+                var owner=(AtkResNode*)component->OwnerNode;
+                var collision=(AtkResNode*)tab.CollisionNode.Node;
+                if(!MatchesFocus(owner,collision,addon->FocusNode)&&!MatchesFocus(owner,collision,addon->ComponentFocusNode)&&!MatchesFocus(owner,collision,mgr->CursorFocusNode))continue;
+                ConfirmTab((NativeNavTab)i);return;
+            }
         }
         // Following the actual native focus (not mouse position) keeps the detail in sync
         // as the controller traverses the list. No extra click or global input capture.

@@ -20,6 +20,12 @@ internal static class NativeQuestModel
     }
     public static int PageCount(int count)=>Math.Max(1,(count+PageSize-1)/PageSize);
     public static int ClampPage(int page,int count)=>Math.Clamp(page,0,PageCount(count)-1);
+    public static int ListFocusNavIndex(int page,int selected,int count)
+    {
+        if(count<=0)return 0;
+        int first=ClampPage(page,count)*PageSize;
+        return 10+Math.Clamp(selected,first,Math.Min(count-1,first+PageSize-1))-first;
+    }
     public static string PageLabel(int page,int count)=>count==0?"0 / 0":$"{ClampPage(page,count)+1} / {PageCount(count)}";
     public static NativeNavTab StepTab(NativeNavTab current,int delta)
         =>(NativeNavTab)(((int)current+Math.Sign(delta)+5)%5);

@@ -68,6 +68,12 @@ C(NativeBumperCaptureState.Filter((ushort)(R|A),R)==A);
 C(NativeBumperCaptureState.Filter((ushort)(L|R|A|T),ushort.MaxValue)==(A|T));
 C(NativeBumperCaptureState.Filter(ushort.MaxValue,0)==ushort.MaxValue);
 // Memo context lifecycle and text pagination without truncation.
+C(NativeQuestModel.ListFocusNavIndex(0,0,9)==10);
+C(NativeQuestModel.ListFocusNavIndex(0,5,9)==15);
+C(NativeQuestModel.ListFocusNavIndex(1,12,23)==12);
+C(NativeQuestModel.ListFocusNavIndex(2,99,23)==12);
+C(NativeQuestModel.ListFocusNavIndex(1,0,23)==10);
+C(NativeQuestModel.ListFocusNavIndex(0,0,0)==0);
 var session=new NativeFinderSession();
 var browse=new NativeFinderContext(102,NativeFinderPhase.Browse);
 session.Observe(browse,false);C(!session.Dismissed);
