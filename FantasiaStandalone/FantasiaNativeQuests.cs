@@ -1,4 +1,6 @@
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.GamePad;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using Dalamud.Plugin;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit;
@@ -59,7 +61,7 @@ internal sealed class FantasiaNativeQuests(IDalamudPluginInterface pi,FantasiaGu
             }
             _requested=false;
             _addon??=new QuestAddon(guide,()=>!_disposed&&enabled())
-            {InternalName="FantasiaQuestList",Title="探索ナビ",Size=new(500,580),
+            {InternalName="FantasiaQuestList",Title="Fantasia",Subtitle="Navigation",Size=new(690,450),
              RememberClosePosition=true,DisableClamping=false,RespectCloseAll=true};
             _addon.Open();
             Status="ネイティブ探索ナビを開きました。";
@@ -86,76 +88,128 @@ internal sealed class FantasiaNativeQuests(IDalamudPluginInterface pi,FantasiaGu
 
 internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):NativeAddon
 {
-    private sealed record Row(TextNode Title,TextNode Objective,TextNode Next,TextNode Place,TextButtonNode[] Actions);
-    private readonly List<Row> _rows=[];
-    private readonly NativeNavItem?[] _visible=new NativeNavItem?[NativeQuestModel.PageSize];
-    private readonly List<TextButtonNode> _tabs=[];
-    private TextNode? _status,_header,_pageLabel;
-    private TextButtonNode? _prev,_next,_flag,_stop,_nearest,_refreshDuties;
+    private sealed record ListRow(ListButtonNode Button,IconImageNode Icon);
+    private readonly List<ListRow> _rows=[];
+    private readonly List<TabBarRadioButtonNode> _tabs=[];
+    private readonly List<TextButtonNode> _actions=[];
+    private List<NativeNavItem> _cards=[];
+    private NativeNavItem? _selected;
+    private TextNode? _status,_header,_pageLabel,_detailTitle,_objectiveLabel,_objective,_nextLabel,_nextText,_placeLabel,_place;
+    private IconImageNode? _detailIcon;
+    private TextButtonNode? _prev,_next,_stop,_refreshDuties;
     private TextInputNode? _search;
     private NativeNavTab _tab=NativeNavTab.Quests;
     private string _filter="";
-    private int _page;
-    private long _refresh;
+    private int _page,_selectedIndex;
+    private long _refresh,_lastPageChange;
+    private NativeShoulderInput _shoulders;
+    private const float ListWidth=254,RightX=270,RowY=82,RowHeight=25;
     private static readonly string[] TabNames=["進行中","風脈","自動進行","未解放ID"];
-    private TextNode AddText(float x,float y,float width,float height,uint font)
+    private static readonly uint[] TabIcons=[71021,60033,104,61801];
+    private static readonly Vector4 Gold=new(1f,.86f,.61f,1f),White=new(.98f,.96f,.90f,1f),Muted=new(.84f,.82f,.76f,1f);
+    private TextNode AddText(float x,float y,float width,float height,uint font,Vector4 color,bool multiline=false)
     {
-        var node=new TextNode{Position=ContentStartPosition+new Vector2(x,y),Size=new(width,height),FontSize=font,LineSpacing=font+2};
-        node.AddTextFlags(TextFlags.MultiLine,TextFlags.WordWrap);node.AttachNode(this);return node;
+        var node=new TextNode{Position=ContentStartPosition+new Vector2(x,y),Size=new(width,height),FontSize=font,TextColor=color,LineSpacing=2};
+        if(multiline)node.AddTextFlags(TextFlags.MultiLine,TextFlags.WordWrap);
+        else node.AddTextFlags(TextFlags.Ellipsis);
+        node.AttachNode(this);return node;
     }
     private TextButtonNode AddButton(float x,float y,float width,string label,Action action,int nav)
     {
-        var node=new TextButtonNode{Position=ContentStartPosition+new Vector2(x,y),Size=new(width,26),
-            String=label,OnClick=action,NavIndex=nav};
+        var node=new TextButtonNode{Position=ContentStartPosition+new Vector2(x,y),Size=new(width,26),String=label,OnClick=action,NavIndex=nav};
         node.AttachNode(this);return node;
+    }
+    private void AddBar(float x,float y,float width,float height,Vector4 color)
+    {
+        var line=new ColorImageNode{Position=ContentStartPosition+new Vector2(x,y),Size=new(width,height),Color=color};
+        line.AttachNode(this);
     }
     protected override void OnSetup(AtkUnitBase* addon,Span<AtkValue> values)
     {
-        _rows.Clear();_tabs.Clear();Array.Clear(_visible);_page=0;_refresh=0;
-        float tabWidth=(ContentSize.X-12)/4;
+        _cards.Clear();_rows.Clear();_tabs.Clear();_actions.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;_lastPageChange=0;_shoulders=default;
+        float tabWidth=(ContentSize.X-68)/4;
+        AddText(0,5,32,22,12,Muted).String="LB";
+        AddText(ContentSize.X-30,5,30,22,12,Muted).String="RB";
         for(int i=0;i<4;i++)
         {
             var tab=(NativeNavTab)i;
-            _tabs.Add(AddButton(i*(tabWidth+4),0,tabWidth,TabNames[i],()=>ChangeTab(tab),1+i));
+            var node=new TabBarRadioButtonNode{Position=ContentStartPosition+new Vector2(32+i*(tabWidth+1),0),Size=new(tabWidth,26),String=TabNames[i],OnClick=()=>ChangeTab(tab),NavIndex=1+i,FontSize=13};
+            node.AttachNode(this);
+            // Add icon within the native tab and reserve the label's space.
+            var icon=new IconImageNode{Position=new(7,3),Size=new(20,20),IconId=TabIcons[i]};icon.AttachNode(node);
+            node.LabelNode.Position=new(29,2);node.LabelNode.Size=new(tabWidth-33,22);
+            _tabs.Add(node);
         }
-        _flag=AddButton(0,32,110,"旗へ移動",()=>Safe(guide.NativeFlagMove),5);
-        _nearest=AddButton(116,32,181,"テレポ（ギル消費）",()=>Safe(guide.NativeNearestMove),6);
-        _stop=AddButton(303,32,100,"移動中止",()=>Safe(guide.NativeStop),7);
-        _search=new TextInputNode{Position=ContentStartPosition+new Vector2(0,64),Size=new(280,26),
-            MaxCharacters=100,ShowLimitText=false,PlaceholderString="ID名で検索",AutoSelectAll=false,NavIndex=8,
-            OnInputReceived=text=>{_filter=text.ToString();_page=0;_refresh=0;}};
+        AddBar(0,29,ContentSize.X,1,new(.66f,.54f,.32f,.6f));
+        _status=AddText(0,35,ContentSize.X-110,22,12,Muted);
+        _search=new TextInputNode{Position=ContentStartPosition+new Vector2(0,34),Size=new(280,26),MaxCharacters=100,ShowLimitText=false,PlaceholderString="ID名で検索",AutoSelectAll=false,NavIndex=5,
+            OnInputReceived=text=>{_filter=text.ToString();_cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;}};
         _search.AttachNode(this);
-        _refreshDuties=AddButton(286,64,122,"更新",()=>Safe(guide.NativeRefreshDuties),9);
-        _status=AddText(0,64,ContentSize.X,39,12);
-        _header=AddText(0,104,ContentSize.X,26,13);
-        float buttonWidth=(ContentSize.X-18)/4;
+        _refreshDuties=AddButton(286,34,100,"更新",()=>Safe(guide.NativeRefreshDuties),6);
+        _stop=AddButton(ContentSize.X-104,34,104,"移動中止",()=>Safe(guide.NativeStop),7);
+        _header=AddText(0,62,ListWidth,22,13,Gold);
+        float rightWidth=ContentSize.X-RightX;
+        AddBar(ListWidth+6,62,1,305,new(.65f,.54f,.33f,.45f));
+        AddBar(RightX,62,rightWidth,305,new(.04f,.04f,.04f,.20f));
         for(int i=0;i<NativeQuestModel.PageSize;i++)
         {
-            int row=i;float y=133+i*112;
-            var title=AddText(0,y,ContentSize.X,20,14);
-            var objective=AddText(0,y+21,ContentSize.X,29,12);
-            var next=AddText(0,y+50,ContentSize.X,16,12);
-            var place=AddText(0,y+66,ContentSize.X,16,12);
-            var buttons=new TextButtonNode[4];
-            for(int j=0;j<buttons.Length;j++)
-            {
-                int slot=j;
-                buttons[j]=AddButton(j*(buttonWidth+6),y+84,buttonWidth,"",()=>Invoke(row,slot),10+i*4+j);
-            }
-            _rows.Add(new(title,objective,next,place,buttons));
+            int index=i;
+            var node=new ListButtonNode{Position=ContentStartPosition+new Vector2(0,RowY+i*RowHeight),Size=new(ListWidth,RowHeight),String="",FontSize=13,NavIndex=10+i,OnClick=()=>SelectRow(index)};
+            node.AttachNode(this);
+            var icon=new IconImageNode{Position=new(5,2),Size=new(20,20),IconId=71021};
+            icon.AttachNode(node);
+            node.LabelNode.Position=new(30,2);node.LabelNode.Size=new(ListWidth-33,RowHeight-3);
+            _rows.Add(new(node,icon));
         }
-        _prev=AddButton(0,477,96,"前へ",()=>{_page--;_refresh=0;},22);
-        _pageLabel=AddText(105,482,ContentSize.X-210,20,12);
-        _next=AddButton(ContentSize.X-96,477,96,"次へ",()=>{_page++;_refresh=0;},23);
+        float footer=RowY+NativeQuestModel.PageSize*RowHeight+7;
+        _prev=AddButton(0,footer,65,"前へ",()=>ChangePage(-1),30);
+        _pageLabel=AddText(69,footer+3,ListWidth-138,22,13,White);
+        _pageLabel.AlignmentType=AlignmentType.Center;
+        _next=AddButton(ListWidth-65,footer,65,"次へ",()=>ChangePage(1),31);
+
+        _detailIcon=new IconImageNode{Position=ContentStartPosition+new Vector2(RightX+9,71),Size=new(32,32),IconId=71021};
+        _detailIcon.AttachNode(this);
+        _detailTitle=AddText(RightX+48,68,rightWidth-58,40,16,Gold,true);
+        AddBar(RightX+9,108,rightWidth-18,1,new(.65f,.54f,.33f,.45f));
+        _objectiveLabel=AddText(RightX+9,116,rightWidth-18,18,12,Gold);_objectiveLabel.String="現在の目的";
+        _objective=AddText(RightX+9,135,rightWidth-18,54,14,White,true);
+        _nextLabel=AddText(RightX+9,192,rightWidth-18,18,12,Gold);_nextLabel.String="次の予定";
+        _nextText=AddText(RightX+9,211,rightWidth-18,44,13,Muted,true);
+        _placeLabel=AddText(RightX+9,258,rightWidth-18,18,12,Gold);_placeLabel.String="目的地";
+        _place=AddText(RightX+9,277,rightWidth-18,34,13,White,true);
+        float actionWidth=(rightWidth-24)/2;
+        for(int i=0;i<4;i++)
+        {
+            int slot=i;float y=314+(i/2)*28;
+            _actions.Add(AddButton(RightX+9+i%2*(actionWidth+6),y,actionWidth,"",()=>Invoke(slot),40+i));
+        }
         if(_tab==NativeNavTab.Duties)Safe(guide.NativeRefreshDuties);
         Refresh();
     }
     private void ChangeTab(NativeNavTab tab)
     {
         if(!enabled()||tab==_tab)return;
-        _search?.ClearFocus();_tab=tab;_page=0;_refresh=0;Array.Clear(_visible);
+        _search?.ClearFocus();_tab=tab;_cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;
         if(tab==NativeNavTab.Duties)Safe(guide.NativeRefreshDuties);
         Refresh();
+    }
+    private void ChangePage(int delta)
+    {
+        long now=Environment.TickCount64;
+        if(!enabled()||now-_lastPageChange<180)return;
+        int next=NativeQuestModel.ClampPage(_page+delta,_cards.Count);
+        if(next==_page)return;
+        _lastPageChange=now;_page=next;_selectedIndex=_page*NativeQuestModel.PageSize;_selected=null;
+        // Update the number, buttons, rows and detail from one cached snapshot now,
+        // rather than depending on the next periodic quest refresh.
+        RenderPage(true);
+    }
+    private void SelectRow(int row)
+    {
+        int index=_page*NativeQuestModel.PageSize+row;
+        if(!enabled()||index<0||index>=_cards.Count)return;
+        _selectedIndex=index;
+        RenderPage(true);
     }
     private void Safe(Action action)
     {
@@ -164,71 +218,147 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
             Service.Condition[ConditionFlag.BetweenAreas]||Service.ClientState.IsPvP)return;
         try{action();_refresh=0;}catch(Exception e){Service.Logger.Debug(e,"Fantasia native navigation action");}
     }
-    private void Invoke(int row,int slot)
+    private void Invoke(int slot)
     {
-        if(_visible[row] is not {} item||slot>=item.Buttons.Count||!item.Buttons[slot].Enabled)return;
-        var action=item.Buttons[slot].Action;
-        Safe(()=>guide.NativeNavCommand(item,action));
+        if(_selected is not {} card||slot>=card.Buttons.Count||!card.Buttons[slot].Enabled)return;
+        Safe(()=>guide.NativeNavCommand(card,card.Buttons[slot].Action));
     }
     protected override void OnUpdate(AtkUnitBase* addon)
     {
         if(!enabled()||!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP)return;
-        if(Environment.TickCount64>=_refresh&&_rows.Count==NativeQuestModel.PageSize)Refresh();
+        if(_rows.Count!=NativeQuestModel.PageSize)return;
+        // Observe Dalamud's gamepad state only. No input hook, interception, or hardware remapping.
+        var mgr=RaptureAtkUnitManager.Instance();
+        bool focused=IsOpen&&mgr!=null&&mgr->FocusedAddon==addon&&!Service.GameGui.GameUiHidden&&!Service.Condition[ConditionFlag.BetweenAreas]&&!Service.Condition[ConditionFlag.WatchingCutscene]&&!Service.Condition[ConditionFlag.WatchingCutscene78];
+        var pad=Service.Gamepad;
+        if(pad!=null)
+        {
+            bool left=pad.Raw(GamepadButtons.L1)>0,right=pad.Raw(GamepadButtons.R1)>0;
+            bool modifier=pad.Raw(GamepadButtons.L2)>0||pad.Raw(GamepadButtons.R2)>0;
+            int step=_shoulders.Update(focused&&!modifier,left,right);
+            if(step!=0)
+            {
+                var dest=NativeQuestModel.StepTab(_tab,step);
+                ChangeTab(dest);
+                // Focus a component of our own addon only, not another game window.
+                if(_tabs.Count>=(int)dest+1)addon->SetComponentFocusNode(_tabs[(int)dest].ComponentBase);
+            }
+        }
+        if(Environment.TickCount64>=_refresh)Refresh();
     }
     private void Refresh()
     {
         _refresh=Environment.TickCount64+750;
-        var page=guide.NativePage(_tab,_filter);
-        var cards=page.Items;_page=NativeQuestModel.ClampPage(_page,cards.Count);
+        var data=guide.NativePage(_tab,_filter);
+        var previous=_selected;
+        _cards=NativeQuestModel.StableCards(_cards,data.Items);
+        _page=NativeQuestModel.ClampPage(_page,_cards.Count);
+        if(previous!=null)
+        {
+            int old=_cards.FindIndex(x=>NativeQuestModel.SameItem(x,previous));
+            if(old>=0&&old/NativeQuestModel.PageSize==_page)_selectedIndex=old;
+        }
+        if(_header!=null)Set(_header,NativeQuestModel.Compact(_tab==NativeNavTab.Quests?$"{data.Header}  {_cards.Count}件":data.Header,30));
         bool duties=_tab==NativeNavTab.Duties;
         if(_search!=null)_search.IsVisible=duties;
         if(_refreshDuties!=null)_refreshDuties.IsVisible=duties;
-        if(_status!=null){_status.IsVisible=!duties;Set(_status,NativeQuestModel.Compact(guide.NativeQuestStatus,100));}
-        if(_header!=null)Set(_header,NativeQuestModel.Compact(page.Header,53));
-        for(int i=0;i<_tabs.Count;i++)SetButton(_tabs[i],(i==(int)_tab?"● ":"")+TabNames[i]);
+        if(_stop!=null){_stop.IsVisible=guide.NativeMoveBusy;_stop.IsEnabled=guide.NativeMoveBusy;}
+        if(_status!=null)
+        {
+            _status.IsVisible=!duties;
+            string status=guide.NativeQuestStatus;
+            if(status.StartsWith("風脈を選ぶ")&&_tab!=NativeNavTab.Currents)status="選択した項目の詳細を右側に表示します。";
+            Set(_status,NativeQuestModel.Compact(status,48));
+        }
+        for(int i=0;i<_tabs.Count;i++)
+        {
+            bool selected=i==(int)_tab;
+            if(_tabs[i].IsChecked!=selected)_tabs[i].IsChecked=selected;
+            _tabs[i].IsSelected=selected;
+        }
+        RenderPage(false);
+    }
+    private void RenderPage(bool force)
+    {
+        _page=NativeQuestModel.ClampPage(_page,_cards.Count);
+        int first=_page*NativeQuestModel.PageSize;
+        int last=Math.Min(_cards.Count-1,first+NativeQuestModel.PageSize-1);
+        _selectedIndex=last>=first?Math.Clamp(_selectedIndex,first,last):0;
+        _selected=last>=first?_cards[_selectedIndex]:null;
+        // The page indicator is explicitly written before any row/texture update.
+        if(_pageLabel!=null)_pageLabel.String=NativeQuestModel.PageLabel(_page,_cards.Count);
+        if(_prev!=null)_prev.IsEnabled=_page>0;
+        if(_next!=null)_next.IsEnabled=_page+1<NativeQuestModel.PageCount(_cards.Count);
         for(int i=0;i<_rows.Count;i++)
         {
-            int index=_page*NativeQuestModel.PageSize+i;
-            var row=_rows[i];var card=index<cards.Count?cards[index]:null;
-            _visible[i]=card;
-            bool visible=card!=null;
-            row.Title.IsVisible=row.Objective.IsVisible=row.Next.IsVisible=row.Place.IsVisible=visible;
-            for(int j=0;j<row.Actions.Length;j++)
-            {
-                bool has=card!=null&&j<card.Buttons.Count;
-                var button=row.Actions[j];button.IsVisible=has;button.IsEnabled=has&&card!.Buttons[j].Enabled;
-                if(has)SetButton(button,card!.Buttons[j].Label);
-            }
-            if(card==null)continue;
-            Set(row.Title,NativeQuestModel.Compact(card.Title,35));
-            Set(row.Objective,NativeQuestModel.Compact(card.Objective,75));
-            Set(row.Next,card.Next.Length>0?(_tab==NativeNavTab.Quests||card.Kind==NativeNavKind.CurrentQuest?"次： ":"")+NativeQuestModel.Compact(card.Next,40):"");
-            Set(row.Place,NativeQuestModel.Compact(card.Place,41));
+            int index=first+i;var row=_rows[i];
+            var card=index<_cards.Count?_cards[index]:null;
+            row.Button.IsVisible=card!=null;row.Icon.IsVisible=card!=null;
+            if(card==null){row.Button.String="";continue;}
+            bool selected=index==_selectedIndex;
+            if(row.Button.IsSelected!=selected)row.Button.IsSelected=selected;
+            row.Button.TextColor=selected?Gold:White;
+            var title=NativeQuestModel.Compact(card.Title,37);
+            if(force||row.Button.String.ToString()!=title)row.Button.String=title;
+            uint icon=guide.NativeIcon(card);
+            if(row.Icon.IconId!=icon)row.Icon.IconId=icon;
         }
-        if(_pageLabel!=null)Set(_pageLabel,cards.Count==0?"表示項目なし":$"{_page+1} / {NativeQuestModel.PageCount(cards.Count)}  全{cards.Count}件");
-        if(_prev!=null)_prev.IsEnabled=_page>0;
-        if(_next!=null)_next.IsEnabled=_page+1<NativeQuestModel.PageCount(cards.Count);
-        // Native focus graph only references visible and enabled components.
-        List<ComponentNode> nav=[.._tabs];
-        if(_flag!=null)nav.Add(_flag);if(_nearest!=null)nav.Add(_nearest);if(_stop!=null)nav.Add(_stop);
-        if(duties&&_search!=null)nav.Add(_search);
-        if(duties&&_refreshDuties!=null)nav.Add(_refreshDuties);
-        foreach(var row in _rows)foreach(var button in row.Actions)
-            if(button.IsVisible&&button.IsEnabled)nav.Add(button);
-        if(_prev?.IsEnabled==true)nav.Add(_prev);if(_next?.IsEnabled==true)nav.Add(_next);
-        for(int i=0;i<nav.Count;i++)
+        RenderDetail(force);
+        UpdateFocusGraph();
+    }
+    private void RenderDetail(bool force)
+    {
+        var card=_selected;
+        bool visible=card!=null;
+        if(_detailTitle!=null)Set(_detailTitle,card==null?"表示項目なし":NativeQuestModel.Compact(card.Title,55),force);
+        if(_detailIcon!=null)
         {
-            var prior=nav[(i+nav.Count-1)%nav.Count].NavIndex;var after=nav[(i+1)%nav.Count].NavIndex;
-            nav[i].NavUp=nav[i].NavLeft=prior;nav[i].NavDown=nav[i].NavRight=after;
+            _detailIcon.IsVisible=visible;
+            if(card!=null){uint icon=guide.NativeIcon(card);if(_detailIcon.IconId!=icon)_detailIcon.IconId=icon;}
+        }
+        if(_objectiveLabel!=null)_objectiveLabel.IsVisible=visible;
+        if(_objective!=null){_objective.IsVisible=visible;Set(_objective,NativeQuestModel.Compact(card?.Objective,120),force);}
+        if(_nextLabel!=null)_nextLabel.IsVisible=visible&&!string.IsNullOrWhiteSpace(card?.Next);
+        if(_nextText!=null){_nextText.IsVisible=visible&&!string.IsNullOrWhiteSpace(card?.Next);Set(_nextText,NativeQuestModel.Compact(card?.Next,85),force);}
+        if(_placeLabel!=null)_placeLabel.IsVisible=visible&&!string.IsNullOrWhiteSpace(card?.Place);
+        if(_place!=null){_place.IsVisible=visible&&!string.IsNullOrWhiteSpace(card?.Place);Set(_place,NativeQuestModel.Compact(card?.Place,70),force);}
+        for(int i=0;i<_actions.Count;i++)
+        {
+            var button=_actions[i];bool show=card!=null&&i<card.Buttons.Count;
+            button.IsVisible=show;button.IsEnabled=show&&card!.Buttons[i].Enabled;
+            if(show)
+            {
+                button.TextColor=card!.Buttons[i].Action==NativeNavAction.Move?Gold:White;
+                string label=card.Buttons[i].Label;
+                if(force||button.String.ToString()!=label)button.String=label;
+            }
         }
     }
-    private static void Set(TextNode node,string value)
-    {if(node.String.ToString()!=value)node.String=value;}
-    private static void SetButton(TextButtonNode node,string value)
-    {if(node.String.ToString()!=value)node.String=value;}
+    private void UpdateFocusGraph()
+    {
+        List<ComponentNode> nav=[.._tabs];
+        if(_search?.IsVisible==true)nav.Add(_search);
+        if(_refreshDuties?.IsVisible==true)nav.Add(_refreshDuties);
+        if(_stop?.IsVisible==true)nav.Add(_stop);
+        foreach(var row in _rows)if(row.Button.IsVisible)nav.Add(row.Button);
+        if(_prev?.IsEnabled==true)nav.Add(_prev);if(_next?.IsEnabled==true)nav.Add(_next);
+        foreach(var button in _actions)if(button.IsVisible&&button.IsEnabled)nav.Add(button);
+        var points=nav.Select(n=>new NativeFocusPosition(n.NavIndex,n.X+n.Width/2,n.Y+n.Height/2)).ToArray();
+        foreach(var node in nav)
+        {
+            node.NavUp=NativeQuestModel.FocusNeighbor(points,node.NavIndex,0,-1);
+            node.NavDown=NativeQuestModel.FocusNeighbor(points,node.NavIndex,0,1);
+            node.NavLeft=NativeQuestModel.FocusNeighbor(points,node.NavIndex,-1,0);
+            node.NavRight=NativeQuestModel.FocusNeighbor(points,node.NavIndex,1,0);
+        }
+    }
+    private static void Set(TextNode node,string value,bool force=false)
+    {if(force||node.String.ToString()!=value)node.String=value;}
     protected override void OnFinalize(AtkUnitBase* addon)
     {
-        _rows.Clear();_tabs.Clear();Array.Clear(_visible);_status=_header=_pageLabel=null;_prev=_next=_flag=_nearest=_stop=_refreshDuties=null;_search=null;
+        _rows.Clear();_tabs.Clear();_actions.Clear();_cards.Clear();_selected=null;
+        _status=_header=_pageLabel=_detailTitle=_objectiveLabel=_objective=_nextLabel=_nextText=_placeLabel=_place=null;
+        _detailIcon=null;_prev=_next=_stop=_refreshDuties=null;_search=null;
         base.OnFinalize(addon);
     }
 }

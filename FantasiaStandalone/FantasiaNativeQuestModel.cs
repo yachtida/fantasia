@@ -10,9 +10,33 @@ internal sealed record NativeNavItem(NativeNavKind Kind,uint Id,uint Territory,N
 internal sealed record NativeNavPage(string Header,IReadOnlyList<NativeNavItem> Items);
 internal static class NativeQuestModel
 {
-    public const int PageSize=3;
+    public const int PageSize=10;
     public static int PageCount(int count)=>Math.Max(1,(count+PageSize-1)/PageSize);
     public static int ClampPage(int page,int count)=>Math.Clamp(page,0,PageCount(count)-1);
+    public static string PageLabel(int page,int count)=>count==0?"0 / 0":$"{ClampPage(page,count)+1} / {PageCount(count)}";
+    public static NativeNavTab StepTab(NativeNavTab current,int delta)
+        =>(NativeNavTab)(((int)current+Math.Sign(delta)+4)%4);
+    public static bool SameItem(NativeNavItem a,NativeNavItem b)=>a.Kind==b.Kind&&a.Id==b.Id&&a.Territory==b.Territory;
+    public static List<NativeNavItem> StableCards(IEnumerable<NativeNavItem> previous,IEnumerable<NativeNavItem> fresh)
+    {
+        var latest=fresh.DistinctBy(x=>(x.Kind,x.Id,x.Territory)).ToList();
+        var byKey=latest.ToDictionary(x=>(x.Kind,x.Id,x.Territory));
+        var ordered=new List<NativeNavItem>();
+        foreach(var old in previous)
+            if(byKey.Remove((old.Kind,old.Id,old.Territory),out var item))ordered.Add(item);
+        foreach(var item in latest)
+            if(byKey.Remove((item.Kind,item.Id,item.Territory)))ordered.Add(item);
+        return ordered;
+    }
+    public static int FocusNeighbor(IReadOnlyList<NativeFocusPosition> points,int id,int dx,int dy)
+    {
+        var source=points.FirstOrDefault(p=>p.Id==id);
+        if(source.Id!=id)return id;
+        var forward=points.Where(p=>p.Id!=id&&((p.X-source.X)*dx+(p.Y-source.Y)*dy)>0.1f)
+            .Select(p=>new{p.Id,Score=Math.Abs((p.X-source.X)*dx+(p.Y-source.Y)*dy)+4*Math.Abs((p.X-source.X)*dy+(p.Y-source.Y)*dx)})
+            .OrderBy(p=>p.Score).ThenBy(p=>p.Id).FirstOrDefault();
+        return forward?.Id??id;
+    }
     public static bool SameStage(NativeQuestCard shown,uint actualId,byte actualSequence,bool accepted)
         =>accepted&&shown.Id!=0&&shown.Id==actualId&&shown.Sequence==actualSequence;
     public static bool SameCurrent(uint shownTerritory,uint actualTerritory,uint shownId,uint actualId,bool unlocked)
@@ -32,5 +56,18 @@ internal static class NativeQuestModel
         int n=Math.Max(0,max-1);
         if(n>0&&char.IsHighSurrogate(value[n-1]))n--;
         return value[..n]+"…";
+    }
+}
+
+internal readonly record struct NativeFocusPosition(int Id,float X,float Y);
+internal struct NativeShoulderInput
+{
+    private bool _active,_left,_right;
+    public int Update(bool active,bool left,bool right)
+    {
+        // Never treat a held button as a new edge when focus enters the addon.
+        int delta=active&&_active&&!(left&&right)?left&&!_left?-1:right&&!_right?1:0:0;
+        _active=active;_left=left;_right=right;
+        return delta;
     }
 }

@@ -571,6 +571,27 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         finally {ImGui.PopID();}
     }
 
+    internal bool NativeMoveBusy=>currentMove.Busy;
+    internal uint NativeIcon(NativeNavItem item)
+    {
+        if(item.Kind==NativeNavKind.FieldCurrent)return 60033;
+        if(item.Kind==NativeNavKind.Provider)return 104;
+        if(item.Kind==NativeNavKind.Duty)
+        {
+            if(Sheet<ContentFinderCondition>()?.GetRowOrDefault(item.Id) is ContentFinderCondition content&&content.ContentType.IsValid)
+            {
+                var id=content.ContentType.Value.Icon;
+                if(id!=0)return id;
+            }
+            return 61801;
+        }
+        if(item.Quest is {} card&&Sheet<Quest>()?.GetRowOrDefault(card.Id) is Quest q&&q.EventIconType.IsValid)
+        {
+            var icon=q.EventIconType.Value;
+            if(icon.MapIconAvailable!=0)return icon.MapIconAvailable+(item.Accepted&&icon.IconRange>1?1u:0u);
+        }
+        return item.Accepted?71021u:71020u;
+    }
     internal string NativeQuestStatus => _questMoveStatus.Length>0?_questMoveStatus:currentMove.Status;
     internal unsafe List<NativeQuestCard> NativeQuestCards()
     {
