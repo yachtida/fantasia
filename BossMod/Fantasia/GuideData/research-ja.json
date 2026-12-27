@@ -2,14 +2,17 @@
   "schema": 1,
   "bosses": {
     "31:D051DemonTome": [
-      "中央・両端へ交互に来る直線範囲はその都度安地へ。",
-      "本が閉じ始めたら、側面の通路を使って反対側へ移動。閉じる側に残らない。",
-      "床が凍ったら移動入力で滑る。方向を決めて短く入力する。"
+      "黒い床の直線攻撃は中央と両側が交互。予兆のない列へ移動。",
+      "本が閉じて魔力を溜め始めたら左右の隙間から背後へ。ディスクロージャーは即死級なので正面に残らない。",
+      "ワード・オブ・ウィンターで床が凍ると滑る。向きを決めて短く入力し、背後への移動に間に合わせる。",
+      "移動速度低下を受けた味方はヒーラーがエスナで解除し、背後へ逃げる時間を確保する。"
     ],
     "31:D052Byblos": [
-      "本の上へ飛び無敵になったら、出現した64ページを倒す。",
-      "撃破で自分と光球がつながったら、球をボスまで誘導して無敵を解除。",
-      "風のもやには触れず、ボスの正面直線攻撃から横へ。"
+      "ボスが中央へ移動して無敵になったら、64ページを優先して倒す。",
+      "64ページ撃破後、線で結ばれた光球をボスに当てれば無敵解除。ボスの向こう側まで移動して球を誘導する。",
+      "誘導する光球の経路にかまいたちを入れない。風のもやに接触するとダメージと吹き飛ばしを受ける。",
+      "無敵中はボーンシェイカーで全体ダメージが続く。ヒーラーはHPを維持しながら解除を急ぐ。",
+      "突進対象者は他の味方を巻き込まない位置へ。"
     ],
     "38:D061Regula": [
       "魔導タレットが出たらボスより優先。自爆前に倒す。",
@@ -298,9 +301,11 @@
       "塔を各1人で踏み、視線は顔を背ける。エスナ可能な死の宣告は解除。"
     ],
     "31:D053EverlivingBibliotaph": [
-      "赤マーカーが付いたらパーティから離れて範囲を処理。",
-      "妖異召喚：床の円に立った光柱の数だけ、同時にプレイヤーが乗る。",
-      "外周へのドーナツ攻撃は中央寄り、ボス中心円は外側へ。"
+      "マーカー対象は球を外周のプレートとプレートの間に捨てる。召喚阻止に使うプレート上を危険地帯にしない。",
+      "妖異召喚は光柱の数と同じ人数が同時にプレートへ乗る。1→2→3人と増えるので他人と協力。",
+      "封印されたプレートには鎖が出る。未封印の光柱が残るプレートへ移動し、時間切れ前に塞ぐ。",
+      "召喚を阻止できなかったら増援を優先。ボスの攻撃と重なり負担が増える。",
+      "ディープヴォイドオーラは中央寄りへ、マジックバーストはボス中心の円から外へ。"
     ],
     "8:D120Hellbender": [
       "泡に拘束された味方を救出するため、クィアバブルを攻撃して壊す。"
@@ -344,62 +349,18 @@
     ]
   },
   "routes": {
-    "31": [
+    "2": [
       {
         "before": 2,
-        "text": "64ページの直線攻撃を味方と重ねない。特殊なデバフ「悲嘆」は対象への励ます・なぐさめるエモートで解除可能。"
-      }
-    ],
-    "38": [
-      {
-        "before": 2,
-        "text": "培養システムを攻撃すると追加の敵が出現。タンクは増援を拾い、範囲攻撃でまとめて処理。"
+        "text": "祭壇の宝珠を調べて封印を解く。"
       },
       {
         "before": 3,
-        "text": "クローン・サーマタージの石化攻撃に注意。詠唱中断できるものは止める。"
-      }
-    ],
-    "37": [
+        "text": "封印結界は付近の邪教の念珠を回収して開ける。"
+      },
       {
-        "before": 1,
-        "text": "竜毒草を先に破壊すると花粉の増殖を抑えられる。毒の床に入らない。"
-      }
-    ],
-    "141": [
-      {
-        "before": 1,
-        "text": "ビフェリケラスを先に倒すと麻痺を受けにくい。"
-      }
-    ],
-    "182": [
-      {
-        "before": 1,
-        "text": "道中の落石に当たらない。敵を落石範囲に誘導できれば弱体化する。"
-      }
-    ],
-    "219": [
-      {
-        "before": 1,
-        "text": "スカイアーマーの線が付いたプレイヤーはタンクが集めた敵の近くへ寄せる。"
-      }
-    ],
-    "238": [
-      {
-        "before": 3,
-        "text": "レイスの吸引系の長い詠唱は中断可能なら止める。"
-      }
-    ],
-    "240": [
-      {
-        "before": 3,
-        "text": "奥から巨大な岩が転がって来る通路。岩の進路から外れる。"
-      }
-    ],
-    "241": [
-      {
-        "before": 3,
-        "text": "ドマ・アームドウェポンの大きなランチャー範囲、追加で出現する敵に注意。"
+        "before": 4,
+        "text": "最後の祭壇には宝珠が2つあるので両方を調べる。"
       }
     ],
     "4": [
@@ -432,10 +393,42 @@
         "text": "真理の天秤は石像がなくても触れて出現する敵を倒せば進める。"
       }
     ],
+    "24": [
+      {
+        "before": 1,
+        "text": "線でつながったガーゴイル・アッシャーは先にデーモンボーンを倒して無敵を解除。"
+      },
+      {
+        "before": 2,
+        "text": "3つの穢された石棺を調べ、湧いた敵を全て倒す。恐怖を受けるので周囲で援護する。"
+      }
+    ],
     "25": [
       {
         "before": 2,
         "text": "ドラゴンブラッド詠唱中の敵を優先。大砲を操作して外の竜を撃ち、増援を処理して進む。"
+      }
+    ],
+    "31": [
+      {
+        "before": 2,
+        "text": "64ページの直線攻撃を味方と重ねない。特殊なデバフ「悲嘆」は対象への励ます・なぐさめるエモートで解除可能。"
+      }
+    ],
+    "37": [
+      {
+        "before": 1,
+        "text": "竜毒草を先に破壊すると花粉の増殖を抑えられる。毒の床に入らない。"
+      }
+    ],
+    "38": [
+      {
+        "before": 2,
+        "text": "培養システムを攻撃すると追加の敵が出現。タンクは増援を拾い、範囲攻撃でまとめて処理。"
+      },
+      {
+        "before": 3,
+        "text": "クローン・サーマタージの石化攻撃に注意。詠唱中断できるものは止める。"
       }
     ],
     "41": [
@@ -444,36 +437,52 @@
         "text": "蜂が増える区間では速やかに壁を破壊。敵の増援と範囲に注意。"
       }
     ],
+    "141": [
+      {
+        "before": 1,
+        "text": "ビフェリケラスを先に倒すと麻痺を受けにくい。"
+      }
+    ],
+    "182": [
+      {
+        "before": 1,
+        "text": "道中の落石に当たらない。敵を落石範囲に誘導できれば弱体化する。"
+      }
+    ],
+    "219": [
+      {
+        "before": 1,
+        "text": "スカイアーマーの線が付いたプレイヤーはタンクが集めた敵の近くへ寄せる。"
+      }
+    ],
     "221": [
       {
         "before": 3,
         "text": "長い詠唱のあるスライムを優先して処理し、床の蒸気から離れる。"
       }
     ],
+    "238": [
+      {
+        "before": 3,
+        "text": "レイスの吸引系の長い詠唱は中断可能なら止める。"
+      }
+    ],
+    "240": [
+      {
+        "before": 3,
+        "text": "奥から巨大な岩が転がって来る通路。岩の進路から外れる。"
+      }
+    ],
+    "241": [
+      {
+        "before": 3,
+        "text": "ドマ・アームドウェポンの大きなランチャー範囲、追加で出現する敵に注意。"
+      }
+    ],
     "285": [
       {
         "before": 1,
         "text": "キマイラの氷結は離れ、雷電は近づく。中断可能な詠唱は止める。"
-      }
-    ],
-    "2": [
-      {
-        "before": 2,
-        "text": "祭壇の宝珠を調べて封印を解く。"
-      },
-      {
-        "before": 3,
-        "text": "封印結界は付近の邪教の念珠を回収して開ける。"
-      },
-      {
-        "before": 4,
-        "text": "最後の祭壇には宝珠が2つあるので両方を調べる。"
-      }
-    ],
-    "834": [
-      {
-        "before": 3,
-        "text": "ヨカフイの大型敵は側面の像を線でつなぎ直線攻撃を放つ。像の正面を避ける。"
       }
     ],
     "659": [
@@ -486,89 +495,28 @@
         "text": "巨大な敵の広い範囲攻撃に注意。味方のHPと退避先を確認。"
       }
     ],
-    "24": [
+    "834": [
       {
-        "before": 1,
-        "text": "線でつながったガーゴイル・アッシャーは先にデーモンボーンを倒して無敵を解除。"
-      },
-      {
-        "before": 2,
-        "text": "3つの穢された石棺を調べ、湧いた敵を全て倒す。恐怖を受けるので周囲で援護する。"
+        "before": 3,
+        "text": "ヨカフイの大型敵は側面の像を線でつなぎ直線攻撃を放つ。像の正面を避ける。"
       }
     ]
   },
   "sources": {
-    "31": [
-      "https://www.nyacchi.com/gubal-library/",
-      "https://www.thonky.com/final-fantasy-xiv/duties/the-great-gubal-library",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    "1": [
+      "https://ru-eka.com/archives/864",
+      "https://tamaki-game.com/ff14-totorak"
     ],
-    "38": [
-      "https://www.thonky.com/final-fantasy-xiv/duties/aetherochemical-research-facility",
-      "https://poppoco.com/ff14-6-3-the-aetherochemical-research-facility-5628/",
-      "https://nowff14.blogspot.com/2020/05/Research-Facility.html",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "36": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "37": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "39": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "34": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "141": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "171": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "182": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "219": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "238": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "235": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "240": [
-      "https://tamaki-game.com/ff14-leveling-roulette",
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "241": [
-      "https://tamaki-game.com/ff14-leveling-roulette",
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "242": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "247": [
-      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    "2": [
+      "https://ff14beginnersite.com/dungeons-tamtara/",
+      "https://jp.finalfantasyxiv.com/lodestone/playguide/db/duty/29e71c3b0a0/"
     ],
     "4": [
       "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3864158/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "5": [
+      "https://umadori-ff14.com/archives/62856761.html",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
     "6": [
@@ -591,22 +539,28 @@
       "https://ff14beginnersite.com/dungeons-stone-vigil/",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
-    "13": [
-      "https://umadori-ff14.com/archives/62856761.html",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
-    "5": [
-      "https://umadori-ff14.com/archives/62856761.html",
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
-    ],
     "12": [
       "https://tamaki-game.com/ff14-leveling-roulette",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "13": [
+      "https://umadori-ff14.com/archives/62856761.html",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
     "20": [
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
     "23": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "24": [
+      "https://ru-eka.com/archives/4973",
+      "https://ff14beginnersite.com/dungeons-tam-tara-hard/",
+      "https://tamaki-game.com/ff14-tamtara-hard",
+      "https://github.com/yachtida/fantasia/tree/main/BossMod/Modules/RealmReborn/Dungeon/D24TamTaraDeepcroftHard"
+    ],
+    "25": [
+      "https://nowff14.blogspot.com/2020/03/StoneVigil-Hard.html",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
     "26": [
@@ -618,7 +572,18 @@
     "30": [
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
+    "31": [
+      "https://www.nyacchi.com/gubal-library/",
+      "https://www.thonky.com/final-fantasy-xiv/duties/the-great-gubal-library",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules",
+      "https://ffxiv.gamerescape.com/wiki/The_Great_Gubal_Library",
+      "https://jp.finalfantasyxiv.com/lodestone/character/1030908/blog/2350785"
+    ],
     "33": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "34": [
       "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
@@ -626,18 +591,41 @@
       "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
-    "834": [
-      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules",
-      "https://www.icy-veins.com/ffxiv/tender-valley-full-dungeon-guide"
-    ],
-    "896": [
+    "36": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
-    "25": [
-      "https://nowff14.blogspot.com/2020/03/StoneVigil-Hard.html",
+    "37": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "38": [
+      "https://www.thonky.com/final-fantasy-xiv/duties/aetherochemical-research-facility",
+      "https://poppoco.com/ff14-6-3-the-aetherochemical-research-facility-5628/",
+      "https://nowff14.blogspot.com/2020/05/Research-Facility.html",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "39": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
     "41": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "141": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "171": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "182": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "219": [
       "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
@@ -645,27 +633,46 @@
       "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
-    "285": [
+    "235": [
       "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
       "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
-    "1": [
-      "https://ru-eka.com/archives/864",
-      "https://tamaki-game.com/ff14-totorak"
+    "238": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
-    "2": [
-      "https://ff14beginnersite.com/dungeons-tamtara/",
-      "https://jp.finalfantasyxiv.com/lodestone/playguide/db/duty/29e71c3b0a0/"
+    "240": [
+      "https://tamaki-game.com/ff14-leveling-roulette",
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "241": [
+      "https://tamaki-game.com/ff14-leveling-roulette",
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "242": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "247": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "285": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ],
     "659": [
       "https://www.thonky.com/final-fantasy-xiv/duties/mt-gulg",
       "https://gamerescape.com/2019/07/13/ffxiv-shadowbringers-guide-mt-gulg/"
     ],
-    "24": [
-      "https://ru-eka.com/archives/4973",
-      "https://ff14beginnersite.com/dungeons-tam-tara-hard/",
-      "https://tamaki-game.com/ff14-tamtara-hard",
-      "https://github.com/yachtida/fantasia/tree/main/BossMod/Modules/RealmReborn/Dungeon/D24TamTaraDeepcroftHard"
+    "834": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules",
+      "https://www.icy-veins.com/ffxiv/tender-valley-full-dungeon-guide"
+    ],
+    "896": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
     ]
   },
   "reviewedDuties": [
@@ -750,6 +757,16 @@
     "24:D243AvereBravearm": [
       "外周から中央へ這うグルーム・トゥ・ビーはボスより優先して倒す。到達数でレッドウェディングが強化される。",
       "中央の黒い床は危険。純白のエッダを攻撃する必要はない。"
+    ],
+    "31:D051DemonTome": [
+      "本が閉じて魔力を溜め始めたら左右の隙間から背後へ。ディスクロージャーは即死級なので正面に残らない。"
+    ],
+    "31:D052Byblos": [
+      "64ページ撃破後、線で結ばれた光球をボスに当てれば無敵解除。ボスの向こう側まで移動して球を誘導する。"
+    ],
+    "31:D053EverlivingBibliotaph": [
+      "マーカー対象は球を外周のプレートとプレートの間に捨てる。召喚阻止に使うプレート上を危険地帯にしない。",
+      "妖異召喚は光柱の数と同じ人数が同時にプレートへ乗る。1→2→3人と増えるので他人と協力。"
     ]
   }
 }

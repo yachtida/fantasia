@@ -27,7 +27,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private int _manual=-1;
     private long _lastLog;
     private string _search="";
-    private uint _searchDuty;
+    private uint _searchDuty, _lastFinderDuty;
     internal BossModule? CombatModule => _active ?? _trash;
     internal FantasiaDutyGuide(FantasiaOptions options,BossModuleManager manager,FantasiaHud hud)
     {
@@ -169,7 +169,8 @@ internal sealed class FantasiaDutyGuide: IDisposable
         if(addon==null||!addon->IsVisible)return false;
         var agent=AgentContentsFinder.Instance();
         if(agent==null||agent->SelectedDuty.ContentType!=ContentsType.Regular||agent->SelectedDuty.Id==0)return false;
-        DrawFinderMemo(agent->SelectedDuty.Id);
+        _lastFinderDuty=agent->SelectedDuty.Id;
+        DrawFinderMemo(_lastFinderDuty);
         return true;
     }
     private void DrawFinderMemo(uint duty)
@@ -181,7 +182,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
             foreach(var note in _catalog.Route(duty)) if(note.Before==i+1)
                 lines.Add(new("道中："+note.Text, FantasiaHudTone.Warning));
             lines.Add(new($"{i+1}. {ActorName(rows[i])}", FantasiaHudTone.Title));
-            AddCards(lines, rows[i], 2);
+            AddCards(lines, rows[i], _options.FinderMemoLines);
         }
         if(rows.Count==0) lines.Add(new("このコンテンツの攻略データはまだありません。"));
         _hud.Finder(lines);
@@ -191,7 +192,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
         var rows=_catalog.Bosses(24);
         if(rows.Count==0)return;
         List<FantasiaHudLine> lines=[new("次の戦闘　1/3　"+ActorName(rows[0]),FantasiaHudTone.Title)];
-        AddCards(lines,rows[0],4);
+        AddCards(lines,rows[0],_options.GuideMemoLines);
         _hud.Guide(lines);
     }
     public void DrawSettingsPreview()
@@ -205,6 +206,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
             ImGui.SameLine(); if(ImGui.SmallButton("次の区間"))_manual=Math.Min(count-1,index+1);
             ImGui.SameLine(); if(ImGui.SmallButton("自動追従に戻す"))_manual=-1;
         }
+        if(_lastFinderDuty!=0 && ImGui.SmallButton("CFで最後に選択したコンテンツの詳細"))_searchDuty=_lastFinderDuty;
         if(ImGui.InputText("コンテンツ検索",ref _search,80))_searchDuty=0;
         if(!string.IsNullOrWhiteSpace(_search))
         {
@@ -233,14 +235,14 @@ internal sealed class FantasiaDutyGuide: IDisposable
             }
             ImGui.PushID(i);
             if(ImGui.CollapsingHeader($"{i+1}. {ActorName(rows[i])}",i==0?ImGuiTreeNodeFlags.DefaultOpen:0))
-                DrawCards(rows[i],max:7,brief:false);
+                DrawCards(rows[i]);
             ImGui.PopID();
         }
         foreach(var trash in _catalog.Trash(duty))
         {
             if(trash.Cards.Length==0&&trash.Notes.Length==0)continue;
             if(ImGui.CollapsingHeader("道中の特殊敵: "+ActorName(trash)+"###preview-trash-"+trash.Module))
-                DrawCards(trash,max:3,brief:false);
+                DrawCards(trash);
         }
         if(_catalog.Sources(duty).Count>0 && ImGui.CollapsingHeader("情報源"))
         {
@@ -265,7 +267,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
             {
                 lines.Add(new("特殊な敵： "+ActorName(_trashData), FantasiaHudTone.Title));
                 AddCurrentCast(lines,_trashData,_trash.PrimaryActor);
-                AddCards(lines,_trashData,2);
+                AddCards(lines,_trashData,Math.Min(4,_options.GuideMemoLines));
             }
         }
         if(inBoss)
@@ -274,7 +276,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
                 lines.Add(new($"フェーズ {_active.StateMachine.ActivePhaseIndex+1}/{_active.StateMachine.Phases.Count}"));
             AddCurrentCast(lines,stage,_active?.PrimaryActor??_lastActor);
         }
-        AddCards(lines,stage,inBoss?3:4);
+        AddCards(lines,stage,_options.GuideMemoLines);
         _hud.Guide(lines);
     }
     private void AddCurrentCast(List<FantasiaHudLine> lines,DutyGuideStage stage,Actor? actor)
@@ -290,65 +292,20 @@ internal sealed class FantasiaDutyGuide: IDisposable
     }
     private void AddCards(List<FantasiaHudLine> lines,DutyGuideStage stage,int max)
     {
-        int n=0;
-        // Specific mechanics and prohibitions outrank generic damage shapes.
-        foreach(var warning in stage.Critical)
-        {
-            if(n>=max)break;
-            lines.Add(new("！ "+warning,FantasiaHudTone.Warning));n++;
-        }
-        if(n>0)return;
-        foreach(var note in stage.Notes)
-        {
-            if(n>=max)break;
-            lines.Add(new("・"+note));n++;
-        }
-        if(n>0)return;
-        var kinds=new HashSet<string>();
-        // Only unusually actionable standard categories belong in a quick memo.
-        foreach(var card in stage.Cards)
-        {
-            if(n>=max)break;
-            if(card.Type is not ("gaze" or "interrupt" or "knockback" or "stack" or "spread"))continue;
-            if(!kinds.Add(card.Type))continue;
-            var action=ActionName(card.Action);
-            if(action.Length==0)continue;
-            lines.Add(new("・"+action+"： "+card.Text));n++;
-        }
-        if(n==0)lines.Add(new("固有の事故要因は未確認。"));
+        foreach(var row in DutyGuideMemo.Build(stage,Math.Clamp(max,3,12),ActionName))
+            lines.Add(new((row.Kind switch { DutyGuideMemoKind.Critical=>"！ ", DutyGuideMemoKind.Status=>"", _=>"・" })+row.Text,
+                row.Kind==DutyGuideMemoKind.Critical?FantasiaHudTone.Warning:FantasiaHudTone.Normal));
     }
-    private void DrawCards(DutyGuideStage stage,int max,bool brief)
+    private void DrawCards(DutyGuideStage stage)
     {
-        int n=0;
-        foreach(var warning in stage.Critical)
+        foreach(var row in DutyGuideMemo.Build(stage,int.MaxValue,ActionName,true))
         {
-            if(n>=max)break;
-            ImGui.TextColored(new Vector4(1,.65f,.35f,1),"重要");ImGui.SameLine();ImGui.TextWrapped(warning);n++;
+            if(row.Kind==DutyGuideMemoKind.Critical)ImGui.TextColored(new Vector4(1,.65f,.35f,1),"重要");
+            else if(row.Kind==DutyGuideMemoKind.Status){ImGui.TextDisabled(row.Text);continue;}
+            else ImGui.Bullet();
+            ImGui.SameLine();ImGui.TextWrapped(row.Text);
         }
-        if(stage.Notes.Length>0)
-        {
-            foreach(var note in stage.Notes)
-            {
-                if(n>=max)break;
-                ImGui.Bullet();ImGui.SameLine();ImGui.TextWrapped(note);n++;
-            }
-        }
-        // Group mechanically equivalent instructions; use actual Japanese game action name.
-        var kinds=new HashSet<string>();
-        foreach(var card in stage.Cards)
-        {
-            if(n>=max)break;
-            if(!kinds.Add(card.Type))continue;
-            var action=ActionName(card.Action);
-            if(action.Length==0)continue;
-            ImGui.Bullet();ImGui.SameLine();ImGui.TextWrapped(action+"： "+card.Text);n++;
-        }
-        if(n==0)ImGui.TextDisabled("個別攻略データ未登録。画面の予兆を確認。");
-        if(!brief)
-        {
-            if(stage.Notes.Length==0)ImGui.TextDisabled("実装中のギミック分類から生成した候補です。");
-            if(stage.Maturity=="wip")ImGui.TextDisabled("元の判定モジュールは検証途上。");
-        }
+        if(stage.Maturity=="wip")ImGui.TextDisabled("元の判定モジュールは検証途上。");
     }
     public void Dispose()
     {

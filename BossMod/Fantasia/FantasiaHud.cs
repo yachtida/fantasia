@@ -60,6 +60,7 @@ internal sealed class FantasiaHud : IDisposable
                 var pos = new Vector2(MathF.Round(left), MathF.Round(top + pad));
                 var limit = vp.Pos.Y + vp.Size.Y - pad - 10;
                 List<(Vector2 Position,uint Color,string Text)> parts=[];
+                bool clipped=false;
                 foreach (var line in lines)
                 {
                     if (string.IsNullOrWhiteSpace(line.Text)) continue;
@@ -73,14 +74,19 @@ internal sealed class FantasiaHud : IDisposable
                     var label = _options.Icons && line.Cue.Length > 0 ? "◆ " + line.Text : line.Text;
                     foreach (var part in Wrap(label, width - 2*pad))
                     {
-                        if (pos.Y + size > limit) break;
+                        if (pos.Y + size > limit) {clipped=true;break;}
                         var measured = ImGui.CalcTextSize(part);
                         var p = new Vector2(MathF.Round(centered ? left + (width - measured.X) / 2f : left + pad), MathF.Round(pos.Y));
                         parts.Add((p,color,part));
                         pos.Y += MathF.Ceiling(size * 1.15f);
                     }
                     pos.Y += centered ? 4 : 2;
-                    if(pos.Y + size > limit)break;
+                    if(clipped)break;
+                }
+                if(clipped&&!centered&&parts.Count>0)
+                {
+                    var end=parts[^1];
+                    parts[^1]=(end.Position,0xFFD0E4FF,"続き：/fantasia → 攻略（詳細）");
                 }
                 if(background>0 && parts.Count>0)
                 {

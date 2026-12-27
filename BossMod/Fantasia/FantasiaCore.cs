@@ -32,6 +32,8 @@ public sealed class FantasiaOptions
     public int FinderY = 15;
     public int FinderBackground = 92;
     public int GuideBackground = 0;
+    public int FinderMemoLines = 5;
+    public int GuideMemoLines = 8;
     public bool Icons = true;
     public bool Sound;
     public int Volume = 45;
@@ -229,10 +231,12 @@ internal sealed class FantasiaSuite : IDisposable
                     dirty |= ImGui.SliderInt("CFメモの横位置 (%)", ref _config.FinderX, 0, 85);
                     dirty |= ImGui.SliderInt("CFメモの縦位置 (%)", ref _config.FinderY, 0, 85);
                     dirty |= ImGui.SliderInt("CFメモの背景濃度 (%)", ref _config.FinderBackground, 0, 100);
+                    dirty |= ImGui.SliderInt("CFメモの1ボスあたりの項目数",ref _config.FinderMemoLines,3,10);
                     if (ImGui.Button(_guidePreview==1?"CFプレビューを閉じる":"CFメモをプレビュー")) _guidePreview=_guidePreview==1?0:1;
                     dirty |= ImGui.SliderInt("進行メモの横位置 (%)", ref _config.GuideX, 0, 85);
                     dirty |= ImGui.SliderInt("進行メモの縦位置 (%)", ref _config.GuideY, 0, 85);
                     dirty |= ImGui.SliderInt("進行メモの背景濃度 (%)", ref _config.GuideBackground, 0, 100);
+                    dirty |= ImGui.SliderInt("進行メモの項目数",ref _config.GuideMemoLines,3,12);
                     if (ImGui.Button(_guidePreview==2?"進行プレビューを閉じる":"進行メモをプレビュー")) _guidePreview=_guidePreview==2?0:2;
                     if (ImGui.Button("HUD位置を初期化")) { _config.HintX=50; _config.HintY=22; _config.GuideX=3; _config.GuideY=29; _config.FinderX=62; _config.FinderY=15; _config.FinderBackground=92; _config.GuideBackground=0; dirty=true; }
                     _dutyGuide.DrawSettingsPreview();
