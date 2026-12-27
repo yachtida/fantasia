@@ -23,4 +23,25 @@ Check(FantasiaLogic.SafeGreeting("よろしくお願いします！"),"greeting"
 Check(!FantasiaLogic.SafeGreeting(""),"empty");
 Check(!FantasiaLogic.SafeGreeting("hello\r\n/leave"),"newline");
 Check(!FantasiaLogic.SafeGreeting(new string('a',101)),"length");
+
+var vals=new HashSet<int>();
+bool Down(int key)=>vals.Contains(key);
+for(int mask=0;mask<16;mask++)
+{
+    vals.Clear();
+    for(int i=0;i<4;i++)if((mask&(1<<i))!=0)vals.Add(0x7C+i);
+    Check(FantasiaBridgeInput.Decode(Down,true)==mask,"F13-F16 "+mask);
+    vals.Clear();vals.UnionWith([0x11,0x12,0x10]);
+    for(int i=0;i<4;i++)if((mask&(1<<i))!=0)vals.Add(0x78+i);
+    Check(FantasiaBridgeInput.Decode(Down,false)==mask,"modified F9-F12 "+mask);
+}
+vals.Clear();vals.Add(0x78);Check(FantasiaBridgeInput.Decode(Down,false)==0,"bare F9 not used");
+vals.UnionWith([0x11,0x12]);Check(FantasiaBridgeInput.Decode(Down,false)==0,"missing shift");
+var gate=new FantasiaBridgeGate();
+Check(gate.Filter(3)==0,"held at focus");
+Check(gate.Filter(0)==0,"arm only on neutral");
+Check(gate.Filter(3)==3,"independent simultaneous press");
+Check(gate.Filter(0)==0,"release");
+gate.Reset();Check(gate.Filter(1)==0,"focus loss does not rearm held key");
+Check(gate.Filter(0)==0&&gate.Filter(1)==1,"release then new input");
 Console.WriteLine($"Fantasia smoke: {passed} passed.");

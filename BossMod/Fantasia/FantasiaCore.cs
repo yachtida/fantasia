@@ -17,6 +17,8 @@ namespace BossMod;
 public sealed class FantasiaOptions
 {
     public bool Controller;
+    public bool ControllerKeyboardBridge;
+    public bool ControllerBridgeExtended;
     public bool Hints = true;
     public bool FollowDutyGuide = true;
     public bool FinderGuide = true;
@@ -167,7 +169,17 @@ internal sealed class FantasiaSuite : IDisposable
                 if (ImGui.BeginTabItem("操作"))
                 {
                     var dirty = ImGui.Checkbox("コントローラー拡張（実験版）", ref _config.Controller);
-                    ImGui.TextWrapped("Ultimate 2 Wireless / DInput（2.4GHz、Bを押しながら起動）。追加ボタンを未割り当てにしてください。");
+
+                    dirty |= ImGui.Checkbox("仮想XInput連携（OpenControllerなど）",ref _config.ControllerKeyboardBridge);
+                    if(_config.ControllerKeyboardBridge)
+                    {
+                        dirty |= ImGui.Checkbox("F13～F16を使用（割り当てられる場合）",ref _config.ControllerBridgeExtended);
+                        ImGui.TextWrapped(_config.ControllerBridgeExtended
+                            ? "OpenControllerで L4=F13、R4=F14、PL=F15、PR=F16 を割り当てます。"
+                            : "OpenControllerで L4=Ctrl+Alt+Shift+F9、R4=F10、PL=F11、PR=F12（すべて同じ3修飾キー）を割り当てます。");
+                        ImGui.TextWrapped("通常の操作は仮想Xboxコントローラーで行います。キーは押している間だけ送る設定にしてください。FF14の同じキーバインドは解除してください。");
+                    }
+                    else ImGui.TextWrapped("Ultimate 2 Wireless / DInput（2.4GHz、Bを押しながら起動）。追加ボタンを未割り当てにしてください。");
                     ImGui.Text($"入力: {_controller.Status}");
                     ImGui.Text($"L4 {(_controller.Mask & 1)}   R4 {((_controller.Mask >> 1)&1)}   PL {((_controller.Mask >> 2)&1)}   PR {((_controller.Mask >> 3)&1)}");
                     string[] labels = ["L4", "R4", "PL", "PR"];

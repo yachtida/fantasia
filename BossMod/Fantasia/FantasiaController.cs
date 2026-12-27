@@ -5,10 +5,11 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.System.Input;
 using System.Threading;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace BossMod;
 
-// Only reads standard HID input reports from the explicitly supported controller.
+// Manual controller remapping: direct HID, or held keyboard keys from a virtual XInput companion.
 internal sealed class FantasiaController : IDisposable
 {
     private readonly FantasiaOptions _options;
@@ -16,6 +17,13 @@ internal sealed class FantasiaController : IDisposable
     private readonly Task _worker;
     private volatile int _mask;
     private volatile bool _enabled;
+    private volatile bool _hidEnabled;
+    private volatile bool _usingBridge;
+    private bool _bridgeExtended;
+    private volatile int _bridgeMask;
+    private long _bridgeObserved;
+    private readonly FantasiaBridgeGate _bridgeGate = new();
+    private string _bridgeStatus = "キー連携待機中";
     private volatile string _status = "停止中";
     private long _observed;
     private int _lastMask;
@@ -28,8 +36,10 @@ internal sealed class FantasiaController : IDisposable
     private Hook<FilterDelegate>? _hook;
     private bool _hookFailed;
     private unsafe delegate void FilterDelegate(UIInputData* self);
-    public int Mask => Environment.TickCount64 - Interlocked.Read(ref _observed) < 300 ? _mask : 0;
-    public string Status => _status + (_hookFailed ? " / WXHB入力接続失敗" : _hook != null ? " / 入力接続済" : "");
+    public int Mask => _usingBridge
+        ? (Environment.TickCount64 - Interlocked.Read(ref _bridgeObserved) < 300 ? _bridgeMask : 0)
+        : (Environment.TickCount64 - Interlocked.Read(ref _observed) < 300 ? _mask : 0);
+    public string Status => (_usingBridge ? _bridgeStatus : _status) + (_hookFailed ? " / WXHB入力接続失敗" : _hook != null ? " / 入力接続済" : "");
     public FantasiaController(FantasiaOptions options)
     {
         _options = options;
@@ -39,7 +49,7 @@ internal sealed class FantasiaController : IDisposable
     {
         while (!_stop.IsCancellationRequested)
         {
-            if (!_enabled)
+            if (!_hidEnabled)
             {
                 _mask=0; _status="停止中";
                 try { await Task.Delay(250,_stop.Token); } catch (OperationCanceledException) { break; }
@@ -56,7 +66,7 @@ internal sealed class FantasiaController : IDisposable
                 {
                     stream.ReadTimeout=150;
                     var buffer=new byte[34]; _status="追加ボタンを監視中";
-                    while(_enabled&&!_stop.IsCancellationRequested)
+                    while(_hidEnabled&&!_stop.IsCancellationRequested)
                     {
                         try
                         {
@@ -123,20 +133,55 @@ internal sealed class FantasiaController : IDisposable
         if(current==1)input.L2=1;
         if(current==2)input.R2=1;
     }
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd,out uint processId);
+    private static bool IsGameForeground()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        var hwnd=GetForegroundWindow();
+        return hwnd!=0 && GetWindowThreadProcessId(hwnd,out uint pid)!=0 && pid==(uint)Environment.ProcessId;
+    }
+    private static bool KeyDown(int key) => (GetAsyncKeyState(key) & 0x8000)!=0;
+    private void ResetInput()
+    {
+        if(_livingOwner>=0 && Service.PlayerState.IsLoaded && _previousPage>0 && !Service.ClientState.IsPvP) RestoreLiving();
+        _lastMask=0; _desiredTrigger=0; _phase=0; _bridgeMask=0;
+        _bridgeGate.Reset(); Interlocked.Exchange(ref _bridgeObserved,0);
+    }
     public void Update()
     {
+        var requestedBridge=_options.ControllerKeyboardBridge;
+        var requestedExtended=_options.ControllerBridgeExtended;
+        if(requestedBridge!=_usingBridge || requestedExtended!=_bridgeExtended)
+        {
+            ResetInput();
+            _usingBridge=requestedBridge; _bridgeExtended=requestedExtended;
+            Interlocked.Exchange(ref _observed,0); _mask=0;
+        }
         _enabled=_options.Controller;
+        _hidEnabled=_enabled&&!_usingBridge;
         if(_enabled)StartHook();
         else if(_hook!=null){_desiredTrigger=0;_phase=0;_hook.Dispose();_hook=null;_lastInjected=0;_hookFailed=false;}
         var territory=Service.ClientState.TerritoryType;
-        if(territory!=_lastTerritory){_lastTerritory=territory;_livingOwner=-1;_previousPage=0;_lastMask=0;_desiredTrigger=0;_phase=0;return;}
-        if(!CanUse())
+        if(territory!=_lastTerritory){_lastTerritory=territory;_livingOwner=-1;_previousPage=0;ResetInput();return;}
+        if(!CanUse() || (_usingBridge && !IsGameForeground()))
         {
-            if(_livingOwner>=0&&Service.PlayerState.IsLoaded&&_previousPage>0&&!Service.ClientState.IsPvP)RestoreLiving();
-            _lastMask=0; _desiredTrigger=0; _phase=0; return;
+            ResetInput();
+            if(_usingBridge)_bridgeStatus=_enabled?"FF14の入力待機中":"停止中";
+            return;
         }
-        var mask=Mask; var now=Environment.TickCount64;
-        if(now-Interlocked.Read(ref _observed)>=300){if(_livingOwner>=0)RestoreLiving();_lastMask=0;_desiredTrigger=0;_phase=0;return;}
+        var now=Environment.TickCount64;
+        if(_usingBridge)
+        {
+            var raw=FantasiaBridgeInput.Decode(KeyDown,_bridgeExtended);
+            _bridgeMask=_bridgeGate.Filter(raw);
+            Interlocked.Exchange(ref _bridgeObserved,now);
+            _bridgeStatus=_bridgeExtended?"キー連携 F13～F16":"キー連携 Ctrl+Alt+Shift+F9～F12";
+        }
+        var mask=Mask;
+        long observed=_usingBridge?Interlocked.Read(ref _bridgeObserved):Interlocked.Read(ref _observed);
+        if(now-observed>=300){ResetInput();return;}
         int trigger=0;
         for(int i=0;i<4;i++)
         {
@@ -191,7 +236,7 @@ internal sealed class FantasiaController : IDisposable
     public void Dispose()
     {
         if(_livingOwner>=0&&Service.PlayerState.IsLoaded)RestoreLiving();
-        _enabled=false;_desiredTrigger=0;_stop.Cancel();
+        _enabled=false;_hidEnabled=false;_bridgeMask=0;_desiredTrigger=0;_stop.Cancel();
         try{_worker.Wait(500);}catch{}
         _hook?.Dispose();_stop.Dispose();
     }
