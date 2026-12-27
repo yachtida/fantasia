@@ -44,6 +44,7 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly FantasiaOptions _config;
     private readonly FantasiaController _controller;
     private readonly FantasiaGuide _guide;
+    private readonly FantasiaCurrentMove _currentMove;
     private readonly FantasiaDutyGuide _dutyGuide;
     private bool _open;
     private bool _previewHints;
@@ -67,7 +68,8 @@ internal sealed class FantasiaSuite : IDisposable
         catch { _config = new(); }
         if (_config.Bindings.Length != 4) _config.Bindings = new FantasiaOptions().Bindings;
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
-        _guide = new();
+        _currentMove = new();
+        _guide = new(_currentMove);
         _dutyGuide = new(_config,manager);
         _controller = new(_config);
         Current = this;
@@ -84,7 +86,7 @@ internal sealed class FantasiaSuite : IDisposable
         try { var tmp = _path + ".tmp"; File.WriteAllText(tmp, JsonSerializer.Serialize(_config, new JsonSerializerOptions { WriteIndented = true })); File.Move(tmp, _path, true); }
         catch (Exception e) { Service.Logger.Error(e, "Fantasia settings save failed"); }
     }
-    private void TerritoryChanged(uint _) { _duty = 0; _pending = null; _sentStart = _sentEnd = false; }
+    private void TerritoryChanged(uint _) { if(_currentMove.Busy)_currentMove.Cancel("エリアが変わったため中止しました。"); _duty = 0; _pending = null; _sentStart = _sentEnd = false; }
     private void DutyStarted(Dalamud.Game.DutyState.IDutyStateEventArgs _)
     {
         var id = Service.DutyState.ContentFinderCondition.RowId;
@@ -114,6 +116,8 @@ internal sealed class FantasiaSuite : IDisposable
         try
         {
             _controller.Update();
+            if(!_config.Navigation&&_currentMove.Busy)_currentMove.Cancel();
+            _currentMove.Update();
             if (_pending != null && (!_config.Greetings || !Service.PlayerState.IsLoaded ||
                 Service.PlayerState.ContentId != _pendingPlayer || Service.ClientState.TerritoryType != _pendingTerritory ||
                 Service.DutyState.ContentFinderCondition.RowId != _duty)) _pending = null;
@@ -318,6 +322,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.ClientState.TerritoryChanged -= TerritoryChanged;
         Service.CommandManager.RemoveHandler("/fantasia");
         _dutyGuide.Dispose();
+        _currentMove.Dispose();
         _controller.Dispose();
         if (OperatingSystem.IsWindows()) PlaySoundW(null,0,0);
         Current = null;

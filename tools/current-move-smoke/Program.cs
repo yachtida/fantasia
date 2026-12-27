@@ -1,0 +1,26 @@
+using BossMod;
+using Dalamud.Game.ClientState.Conditions;
+var api=Service.PluginInterface;
+var nav=new FantasiaCurrentMove();
+int n=0;
+void Check(bool result){n++;if(!result)throw new Exception($"check {n} failed: {nav.Status}");}
+var dest=new Vector3(50,0,0);
+nav.Update();Check(api.Requests==0&&api.Moves==0);
+nav.Start(11,dest);Check(api.Requests==0);
+nav.Start(10,new(float.NaN,0,0));Check(api.Requests==0);
+Service.Condition[ConditionFlag.InCombat]=true;nav.Start(10,dest);Check(api.Requests==0);Service.Condition[ConditionFlag.InCombat]=false;
+Service.ClientState.IsPvP=true;nav.Start(10,dest);Check(api.Requests==0);Service.ClientState.IsPvP=false;
+api.Ready=false;nav.Start(10,dest);Check(api.Requests==0);api.Ready=true;
+api.Running=true;nav.Start(10,dest);Check(api.Requests==0&&api.Stops==0);api.Running=false;
+nav.Start(10,dest);Check(api.Requests==1&&nav.Busy);nav.Update();Check(api.Moves==0);
+var stale=api.Next;nav.Cancel();stale.SetResult([dest]);nav.Update();Check(!nav.Busy&&api.Moves==0);
+nav.Start(10,dest);api.Next.SetResult([new(1,0,0)]);nav.Update();Check(!nav.Busy&&api.Moves==0);
+nav.Start(10,dest);api.OtherPending=true;api.Next.SetResult([dest]);nav.Update();Check(!nav.Busy&&api.Moves==0);api.OtherPending=false;
+nav.Start(10,dest);api.Next.SetResult([dest]);nav.Update();Check(nav.Busy&&api.Moves==1&&api.Running);
+Service.ObjectTable.LocalPlayer!.Position=dest;nav.Update();Check(!nav.Busy&&!api.Running&&api.Stops==1);
+Service.ObjectTable.LocalPlayer.Position=default;
+nav.Start(10,dest);api.Next.SetResult([dest]);nav.Update();Check(api.Moves==2&&nav.Busy);
+Service.Condition[ConditionFlag.InCombat]=true;nav.Update();Check(api.Stops==2&&!nav.Busy);Service.Condition[ConditionFlag.InCombat]=false;
+nav.Start(10,dest);var zoned=api.Next;Service.ClientState.TerritoryType=11;nav.Update();zoned.SetResult([dest]);nav.Update();Check(api.Moves==2&&!nav.Busy);
+nav.Dispose();Check(api.Stops==2);
+Console.WriteLine($"PASS {n}/{n} vnavmesh integration checks (mock IPC)");

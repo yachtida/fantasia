@@ -12,7 +12,7 @@ using GamePlayer = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState;
 
 namespace BossMod;
 
-internal sealed class FantasiaGuide
+internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
 {
     private static ExcelSheet<T>? Sheet<T>() where T:struct,IExcelRow<T> => Service.LuminaGameData.GetExcelSheet<T>(Lumina.Data.Language.Japanese);
     private sealed record Offer(Item Item, uint Cost, string Shop, uint ShopId, uint Quest, uint ListingQuest, uint Content, bool ContentComplete, uint Achievement);
@@ -238,6 +238,8 @@ internal sealed class FantasiaGuide
         foreach(var c in group.AetherCurrents){if(c.RowId==0)continue;total++;if(state->IsAetherCurrentUnlocked(c.RowId))done++;}
         ImGui.Text($"{zone.Value.PlaceName.Value.Name}  {done}/{total}");
         ImGui.ProgressBar(total==0?0:(float)done/total,new Vector2(-1,12));
+        ImGui.TextWrapped(currentMove.Status);
+        if(currentMove.Busy&&ImGui.Button("移動を中止"))currentMove.Cancel();
         var list=new List<(uint Id,Level? Pos,float Dist,string Label)>();
         var player=Service.ObjectTable.LocalPlayer;
         foreach(var c in group.AetherCurrents)
@@ -263,7 +265,15 @@ internal sealed class FantasiaGuide
             {
                 if(player!=null&&loc.Territory.RowId==territory)
                 { var dir=DirectionFrom(player.Position,new Vector3(loc.X,loc.Y,loc.Z)); ImGui.TextDisabled("方角 "+dir+"（直線距離順・地形は未考慮）"); }
-                MapButton(loc,"current"+entry.Id);
+                ImGui.PushID("current"+entry.Id);
+                ImGui.TextWrapped(Location(loc));
+                if(entry.Dist<float.MaxValue&&loc.Territory.RowId==territory)
+                {
+                    if(ImGui.SmallButton("ここへ移動"))currentMove.Start(territory,new Vector3(loc.X,loc.Y,loc.Z));
+                    ImGui.SameLine();
+                }
+                if(ImGui.SmallButton("地図"))OpenMap(loc);
+                ImGui.PopID();
             }
             else ImGui.TextDisabled("地図データなし（風脈のコンパスで確認）");
         }
