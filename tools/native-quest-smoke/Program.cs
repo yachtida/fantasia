@@ -74,6 +74,19 @@ C(NativeQuestModel.ListFocusNavIndex(1,12,23)==12);
 C(NativeQuestModel.ListFocusNavIndex(2,99,23)==12);
 C(NativeQuestModel.ListFocusNavIndex(1,0,23)==10);
 C(NativeQuestModel.ListFocusNavIndex(0,0,0)==0);
+NativeFinderRightEdge rightEdge=default;
+NativeFinderFocusKey cfFocus=new(1,2,3,24),nextCfFocus=new(1,2,4,25);
+C(!rightEdge.Sample(cfFocus,true,true,false)); // opening CF while right held
+C(!rightEdge.Sample(cfFocus,false,false,true));
+C(!rightEdge.Sample(cfFocus,false,false,false));
+C(!rightEdge.Sample(cfFocus,true,true,false));
+C(rightEdge.Sample(cfFocus,false,false,true)); // no native movement => open memo
+C(!rightEdge.Sample(cfFocus,false,false,false));
+C(!rightEdge.Sample(nextCfFocus,true,true,false)); // native already changed focus
+C(!rightEdge.Sample(nextCfFocus,false,false,true));
+C(!rightEdge.Sample(nextCfFocus,true,true,false));
+C(!rightEdge.Sample(cfFocus,true,false,false)); // native moves during hold
+C(!rightEdge.Sample(cfFocus,false,false,true));
 var session=new NativeFinderSession();
 var browse=new NativeFinderContext(102,NativeFinderPhase.Browse);
 session.Observe(browse,false);C(!session.Dismissed);

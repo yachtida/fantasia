@@ -1,4 +1,6 @@
 using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Client.System.Input;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.BaseTypes;
 using KamiToolKit.Nodes;
@@ -15,6 +17,7 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
     private FinderMemoTab? _tab;
     private bool _manualFromFinder,_tabClosing,_tabFailed;
     private long _nextTabOpen;
+    private NativeFinderRightEdge _rightEdge;
     private NativeFinderContext? _manual;
     private bool _toggle,_disposed,_failed,_closing,_explicitOpen;
     private long _nextOpen;
@@ -36,11 +39,12 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
         {
             if(!guide.NativeFinderSafe)
             {
-                _session.Reset();_manual=null;_manualFromFinder=false;_toggle=false;_explicitOpen=false;CloseTab();Close();return;
+                _session.Reset();_rightEdge=default;_manual=null;_manualFromFinder=false;_toggle=false;_explicitOpen=false;CloseTab();Close();return;
             }
             var finder=(AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address;
             bool cfVisible=finder!=null&&finder->IsVisible;
             UpdateTab(cfVisible?finder:null);
+            HandleFinderRight(cfVisible?finder:null);
             var automatic=enabled()?guide.CurrentNativeFinder():null;
             if(_manualFromFinder)
             {
@@ -99,6 +103,37 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
             Status="ネイティブ攻略メモを開始できませんでした。通常表示に戻しました。";
             Service.Logger.Error(e,"Fantasia native finder window");
         }
+    }
+    // A deliberate right press at the edge of the game's own CF navigation
+    // opens/focuses the memo. If CF handled right and changed its focus/choice,
+    // leave that behavior alone. The small companion stays non-focusable.
+    private unsafe void HandleFinderRight(AtkUnitBase* finder)
+    {
+        var manager=RaptureAtkUnitManager.Instance();
+        var input=UIInputData.Instance();
+        bool usable=enabled()&&finder!=null&&manager!=null&&manager->FocusedAddon==finder&&input!=null;
+        if(!usable){_rightEdge=default;return;}
+        var context=guide.SelectedFinder();
+        if(context==null||IsTextFocus(finder->ComponentFocusNode)||IsTextFocus(manager->CursorFocusNode))
+        {_rightEdge=default;return;}
+        var agent=AgentContentsFinder.Instance();
+        var key=new NativeFinderFocusKey((nint)finder->FocusNode,(nint)finder->ComponentFocusNode,(nint)manager->CursorFocusNode,
+            agent==null?context.Value.Duty:agent->SelectedDuty.Id);
+        var raw=input->GamepadInputs.Buttons|input->GamepadInputs2.Buttons;
+        if((raw&(GamepadButtonsFlags.L2|GamepadButtonsFlags.R2))!=0){_rightEdge=default;return;}
+        const GamepadButtonsFlags right=GamepadButtonsFlags.DPadRight;
+        bool held=(raw&right)!=0;
+        bool pressed=((input->GamepadInputs.ButtonsPressed|input->GamepadInputs2.ButtonsPressed)&right)!=0||input->IsInputIdPressed(InputId.VIRTUAL_PAD_RIGHT);
+        bool released=((input->GamepadInputs.ButtonsReleased|input->GamepadInputs2.ButtonsReleased)&right)!=0||input->IsInputIdReleased(InputId.VIRTUAL_PAD_RIGHT);
+        if(!_rightEdge.Sample(key,held,pressed,released))return;
+        if(IsOpen)_addon?.FocusSelectedStage();
+        else _toggle=true;
+    }
+    private static unsafe bool IsTextFocus(AtkResNode* node)
+    {
+        for(int i=0;i<8&&node!=null;i++,node=node->ParentNode)
+            if(node->GetAsAtkComponentTextInput()!=null||node->GetAsAtkComponentNumericInput()!=null)return true;
+        return false;
     }
     private unsafe void UpdateTab(AtkUnitBase* finder)
     {
@@ -189,7 +224,7 @@ internal sealed unsafe class FinderMemoTab(Action toggle,Func<bool> memoOpen):Fa
     protected override void OnUpdate(AtkUnitBase* addon)
     {
         if(_button==null)return;
-        string label=memoOpen()?"メモを閉じる":"攻略メモ";
+        string label=memoOpen()?"メモを閉じる":"攻略メモ →";
         if(_button.String.ToString()!=label)_button.String=label;
     }
     protected override void OnFinalize(AtkUnitBase* addon)
@@ -215,8 +250,15 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     private TextNode? _title,_status,_stageTitle,_category,_leftPage;
     private TextButtonNode? _leftPrev,_leftNext;
     private int _stage,_listPage;
-    private bool _capture,_firstPlacement=true;
+    private bool _capture,_captureShoulders,_firstPlacement=true;
     public bool OpenWithoutFocus{get;set;}=true;
+    public void FocusSelectedStage()
+    {
+        if(!IsOpen||InternalAddon==null)return;
+        InternalAddon->Focus();
+        int row=_stage-_listPage*ListRows;
+        if(row>=0&&row<_rows.Count)FocusComponent(InternalAddon,_rows[row].Button);
+    }
     public void SetContext(NativeFinderContext context)
     {
         bool changed=_document==null||_document.Duty!=context.Duty||
@@ -360,19 +402,20 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     {
         var manager=RaptureAtkUnitManager.Instance();
         bool focused=IsOpen&&guide.NativeFinderSafe&&manager!=null&&manager->FocusedAddon==addon;
-        bool requested=focused&&exclusiveBumpers();
-        if(requested!=_capture)
-        {_capture=requested;if(requested)_bumper.Start(addon);else _bumper.Stop(addon);}
+        bool shoulders=exclusiveBumpers();
+        if(focused&&(!_capture||_captureShoulders!=shoulders))
+        {
+            _capture=_bumper.Start(addon,shoulders,true);_captureShoulders=shoulders;
+        }
+        else if(!focused&&_capture){_bumper.Stop(addon);_capture=false;}
         int step=_bumper.TakeStep(addon);
         long now=Environment.TickCount64;
         long elapsed=_lastScrollTick==0?0:Math.Clamp(now-_lastScrollTick,0,100);
         _lastScrollTick=focused?now:0;
         if(!focused||_document==null){_scrollRemainder=0;return;}
-        var input=UIInputData.Instance();
-        if(input!=null&&_detailScroll!=null)
+        if(_capture&&_detailScroll!=null)
         {
-            int axis=input->GamepadInputs.RightStickY;
-            if(axis==0)axis=input->GamepadInputs2.RightStickY;
+            int axis=_bumper.ReadRightStickY(addon);
             float change=NativeFinderLayout.StickScroll(axis,elapsed);
             if(change==0)_scrollRemainder=0;
             else
