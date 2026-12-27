@@ -1,0 +1,63 @@
+name: Fantasia Release
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/distribution.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Assembly version (four numbers)'
+        required: true
+        default: '0.7.0.0'
+permissions:
+  contents: write
+concurrency:
+  group: fantasia-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version || '0.7.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Download current Dalamud stable API references
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dalamud"
+          curl -fsSL https://kamori.goats.dev/Dalamud/Release/VersionInfo?track=release -o "$RUNNER_TEMP/dalamud-version.json"
+          url="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["downloadUrl"])' "$RUNNER_TEMP/dalamud-version.json")"
+          curl -fsSL "$url" -o "$RUNNER_TEMP/dalamud.zip"
+          unzip -q "$RUNNER_TEMP/dalamud.zip" -d "$RUNNER_TEMP/dalamud"
+          echo "DALAMUD_HOME=$RUNNER_TEMP/dalamud" >> "$GITHUB_ENV"
+      - name: Build and test
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          dotnet build BossMod/BossModReborn.csproj -c Release -p:EnableWindowsTargeting=true -p:Version="$VERSION"
+          dotnet run --project tools/current-move-smoke/CurrentMoveSmoke.csproj
+          dotnet run --project tools/questionable-smoke/QuestionableSmoke.csproj
+          dotnet run --project tools/quest-guide-smoke/QuestGuideSmoke.csproj
+          dotnet run --project tools/duty-guide/Smoke/DutyGuideSmoke.csproj
+          python tools/duty-guide/check_catalog.py
+          python tools/ja-hints/check_hints.py
+      - name: Package Dalamud distribution
+        run: python tools/distribution/package.py --build-dir BossMod/bin/Release --output dist --version "$VERSION" --repo "$GITHUB_REPOSITORY"
+      - name: Publish a versioned GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "This version already exists; increment the version instead of replacing it."
+            exit 1
+          fi
+          gh release create "$tag" dist/latest.zip dist/pluginmaster.json --target "$GITHUB_SHA" --title "Fantasia $VERSION" --notes "Dalamud API 15. Build and automated tests passed; in-game verification pending." --latest

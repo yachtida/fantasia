@@ -4,7 +4,20 @@
 2026-12-27 の Dalamud API 15 / Stable 15.0.5.0 の参照DLLを用いた Windows x64 向けビルド。
 **FF14の実機起動・コントローラー入力・ゲーム内UI動作は未検証です。** 初回は機能を一つずつ有効にしてください。
 
-## インストール
+## Dalamudカスタムリポジトリからインストール
+
+公開配布のURL（最初のGitHub Releaseが公開された後に利用できます）:
+
+`https://github.com/yachtida/fantasia/releases/latest/download/pluginmaster.json`
+
+1. 既存のBoss Mod Rebornを無効にする。すでに開発版のFantasiaを読み込んでいる場合は、重複しないようDev Plugin Locationsから削除する。
+2. ゲーム内で `/xlsettings` → Experimental → Custom Plugin Repositories に上記URLを追加・有効化し、保存。
+3. `/xlplugins` で Fantasia を検索してインストール。設定は `/fantasia`。
+4. 更新版は同じリポジトリ経由でDalamudの通常の更新機能から取得できる。
+
+配布はGitHub Actionsの Fantasia Release で4桁のAssemblyVersionを指定して実行する。バージョンごとに固定のZIPとindexを生成し、同一バージョンを上書きしない。API 15のビルド・自動テスト通過後のみ公開する。
+
+## 手動インストール（開発版）
 
 1. Boss Mod Reborn（本家・日本語専用版）を無効にする。CBTの自動挨拶も、Fantasiaで挨拶を有効にする場合はOFFにする。
 2. 配布 ZIP を Windows 上の任意のフォルダに展開。Fantasia.dll / Fantasia.json / HidSharp.dll / RebornMaterial.dll / RebornPresets.json をまとめて置く。
