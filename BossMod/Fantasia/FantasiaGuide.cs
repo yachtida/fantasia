@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using System.Reflection;
@@ -241,14 +242,14 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
         ImGui.TextWrapped(currentMove.Status);
         if(currentMove.Busy&&ImGui.Button("移動を中止"))currentMove.Cancel();
         var list=new List<(uint Id,Level? Pos,float Dist,string Label)>();
+        var quests=new List<(uint Current, uint Quest)>();
         var player=Service.ObjectTable.LocalPlayer;
         foreach(var c in group.AetherCurrents)
         {
             if(c.RowId==0||state->IsAetherCurrentUnlocked(c.RowId)||!c.IsValid)continue;
             if(c.Value.Quest.RowId!=0)
             {
-                var q=c.Value.Quest.Value;
-                list.Add((c.RowId,q.IssuerLocation.IsValid?q.IssuerLocation.Value:null,float.MaxValue,"クエスト: "+q.Name.ToString()));
+                quests.Add((c.RowId,FantasiaQuestGuideLogic.CurrentQuest(c.RowId,c.Value.Quest.RowId)));
             }
             else
             {
@@ -277,6 +278,11 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
             }
             else ImGui.TextDisabled("地図データなし（風脈のコンパスで確認）");
         }
+        foreach(var entry in quests)
+        {
+            if(Sheet<Quest>()?.GetRowOrDefault(entry.Quest) is Quest q)
+                DrawQuestDestination(q, $"current-quest-{entry.Current}", true);
+        }
         if(done==total)ImGui.Text("このエリアの風脈は完了しました。");
     }
     private static string DirectionFrom(Vector3 start, Vector3 goal)
@@ -285,6 +291,136 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
         var angle=Math.Atan2(goal.X-start.X,-(goal.Z-start.Z))*180/Math.PI;
         return directions[((int)Math.Round(angle/45)+8)%8];
     }
+    private static QuestGuidePoint Point(Level loc) =>
+        new(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z));
+
+    private static unsafe void FlagQuestPoint(QuestGuidePoint point)
+    {
+        if(!point.Valid)return;
+        var map=AgentMap.Instance();
+        if(map==null)return;
+        map->SetFlagMapMarker(point.Territory,point.Map,point.Position);
+        map->OpenMap(point.Map,point.Territory);
+    }
+
+    private static string QuestPointText(QuestGuidePoint point)
+    {
+        var map=Sheet<Map>()?.GetRowOrDefault(point.Map);
+        if(map==null||map.Value.SizeFactor==0)return "地図座標を取得できません。";
+        double factor=map.Value.SizeFactor/100.0;
+        var x=41/factor*((point.Position.X+map.Value.OffsetX)*factor+1024)/2048+1;
+        var y=41/factor*((point.Position.Z+map.Value.OffsetY)*factor+1024)/2048+1;
+        return $"{(map.Value.PlaceName.IsValid?map.Value.PlaceName.Value.Name.ToString():"")} X:{x:0.0} Y:{y:0.0}";
+    }
+
+    // Use the actual tracked Todo list when the game has loaded this quest and sequence.
+    // This is read-only; if the quest is not tracked, fall back to the exact EXD sequence.
+    private static unsafe (bool Found, List<QuestGuidePoint> Points, List<string> Objectives) TrackedQuestPoints(uint questId,byte seq)
+    {
+        var candidates=new List<QuestGuideCandidate>();
+        var objectives=new List<string>();
+        bool found=false;
+        var ui=UIState.Instance();
+        if(ui==null)return (false,[],[]);
+        var vec=&ui->QuestTodoList.Todo.TrackedQuests;
+        if(vec->LongCount<0||vec->LongCount>30||vec->First==null)return (false,[],[]);
+        for(int i=0;i<vec->Count;i++)
+        {
+            ref var tracked=ref (*vec)[i];
+            if(tracked.QuestId!=(ushort)(questId&0xffff)||tracked.Sequence!=seq)continue;
+            var rows=tracked.Objectives;
+            int count=Math.Clamp(tracked.ObjectivesCount,0,rows.Length);
+            for(int j=0;j<count;j++)
+            {
+                ref var obj=ref rows[j];
+                if(obj.Sequence!=seq)continue;
+                found=true;
+                if(obj.IsTodoChecked)continue;
+                var text=obj.Objective.ToString();
+                if(!string.IsNullOrWhiteSpace(text)&&!objectives.Contains(text))objectives.Add(text);
+                foreach(var loc in obj.LevelEntries)
+                {
+                    if(loc.LevelId!=0 && Sheet<Level>()?.GetRowOrDefault(loc.LevelId) is Level level)
+                    {
+                        candidates.Add(new(seq,false,Point(level)));
+                    }
+                    else if(loc.Icon!=0||loc.Radius>0)
+                    {
+                        // Game-supplied positions without an EXD Level row are still usable if their
+                        // territory/map are known. Do not treat zero-filled placeholder entries as targets.
+                        candidates.Add(new(seq,false,new(obj.TerritoryTypeId,obj.MapId,new(loc.X,loc.Y,loc.Z))));
+                    }
+                }
+            }
+        }
+        return (found,FantasiaQuestGuideLogic.Select(seq,candidates),objectives);
+    }
+
+    private static List<QuestGuidePoint> StaticQuestPoints(Quest q,byte seq)
+    {
+        var candidates=new List<QuestGuideCandidate>();
+        foreach(var todo in q.TodoParams)
+        {
+            if(todo.ToDoCompleteSeq!=seq)continue;
+            foreach(var r in todo.ToDoLocation)
+                if(r.IsValid)candidates.Add(new(seq,false,Point(r.Value)));
+        }
+        return FantasiaQuestGuideLogic.Select(seq,candidates);
+    }
+
+    private static unsafe void DrawQuestDestination(Quest q,string id,bool windCurrent)
+    {
+        ImGui.PushID(id);
+        try
+        {
+            ImGui.Separator();
+            ImGui.TextColored(new Vector4(.8f,.90f,1,1),q.Name.ToString());
+            var mgr=QuestManager.Instance();
+            if(mgr==null)return;
+            bool accepted=mgr->IsQuestAccepted(q.RowId);
+            if(!accepted)
+            {
+                if(Complete(q.RowId))
+                {
+                    ImGui.TextDisabled(windCurrent?"クリア済み（風脈の解放状況を確認）":"クリア済み");
+                    return;
+                }
+                ImGui.TextDisabled("未受注：クエスト開始地点");
+                if(q.IssuerLocation.IsValid)
+                {
+                    var point=Point(q.IssuerLocation.Value);
+                    if(point.Valid)
+                    {
+                        ImGui.TextWrapped(QuestPointText(point));
+                        if(ImGui.SmallButton("受注地点をマーク"))FlagQuestPoint(point);
+                        return;
+                    }
+                }
+                ImGui.TextDisabled("受注地点が不明です。");
+                return;
+            }
+            var seq=QuestManager.GetQuestSequence(q.RowId);
+            ImGui.TextColored(new Vector4(.45f,.85f,.62f,1),seq==255?"報告・完了地点":"受注済み：現在の目的地");
+            var native=TrackedQuestPoints(q.RowId,seq);
+            var points=native.Found?native.Points:StaticQuestPoints(q,seq);
+            foreach(var objective in native.Objectives)ImGui.TextWrapped(objective);
+            if(!native.Found&&points.Count>0)ImGui.TextDisabled("現在の段階の地図データ（複数の候補を含む場合あり）");
+            if(points.Count==0)
+            {
+                ImGui.TextDisabled("現在の段階の目的地は取得できません。クエストジャーナルを確認してください。");
+                return;
+            }
+            for(int i=0;i<points.Count;i++)
+            {
+                ImGui.PushID(i);
+                ImGui.TextWrapped(QuestPointText(points[i]));
+                if(ImGui.SmallButton("目的地をマーク"))FlagQuestPoint(points[i]);
+                ImGui.PopID();
+            }
+        }
+        finally {ImGui.PopID();}
+    }
+
     private static unsafe void DrawQuests()
     {
         var mgr=QuestManager.Instance();if(mgr==null)return;
@@ -292,20 +428,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove)
         {
             if(work.QuestId==0)continue;
             uint id=0x10000u|work.QuestId;
-            var q=Sheet<Quest>()?.GetRowOrDefault(id);
-            if(q==null)continue;
-            var seq=QuestManager.GetQuestSequence(id);
-            ImGui.TextColored(new Vector4(.8f,.90f,1,1),q.Value.Name.ToString());
-            byte next=byte.MaxValue;
-            foreach(var todo in q.Value.TodoParams)
-                if(todo.ToDoCompleteSeq>seq&&todo.ToDoCompleteSeq<next)
-                    foreach(var r in todo.ToDoLocation)if(r.IsValid&&r.Value.Map.RowId!=0){next=todo.ToDoCompleteSeq;break;}
-            bool found=false;
-            foreach(var todo in q.Value.TodoParams)
-                if(todo.ToDoCompleteSeq==next)
-                    foreach(var r in todo.ToDoLocation)if(r.IsValid&&r.Value.Map.RowId!=0){MapButton(r.Value,$"q{id}-{r.RowId}");found=true;}
-            if(!found)ImGui.TextDisabled("現在の目的地を取得できません。");
-            ImGui.Separator();
+            if(Sheet<Quest>()?.GetRowOrDefault(id) is Quest q)DrawQuestDestination(q,$"q{id}",false);
         }
     }
     private readonly List<ContentFinderCondition> _locked=[];

@@ -1,0 +1,24 @@
+using BossMod;
+int n=0;
+void Check(bool v){n++;if(!v)throw new Exception($"Check {n} failed");}
+var first=new QuestGuidePoint(1,2,new(5,6,7));
+var second=new QuestGuidePoint(9,10,new(50,60,70));
+var third=new QuestGuidePoint(9,10,new(55,66,77));
+var end=new QuestGuidePoint(2,4,new(14,15,16));
+QuestGuideCandidate[] candidates=[new(1,false,first),new(2,false,second),new(2,false,second),new(2,false,third),new(255,false,end)];
+Check(FantasiaQuestGuideLogic.Select(1,candidates).SequenceEqual([first]));
+Check(FantasiaQuestGuideLogic.Select(2,candidates).SequenceEqual([second,third]));
+Check(FantasiaQuestGuideLogic.Select(255,candidates).SequenceEqual([end]));
+Check(FantasiaQuestGuideLogic.Select(0,candidates).Count==0);
+Check(FantasiaQuestGuideLogic.Select(3,candidates).Count==0);
+Check(FantasiaQuestGuideLogic.Select(1,[new(1,true,first),new(2,false,second)]).Count==0);
+Check(FantasiaQuestGuideLogic.Select(2,[new(2,true,second),new(2,false,third)]).SequenceEqual([third]));
+Check(FantasiaQuestGuideLogic.Select(1,[new(1,false,new(0,2,default)),new(1,false,new(1,0,default)),new(1,false,new(1,2,new(float.NaN,0,0)))]).Count==0);
+Check(FantasiaQuestGuideLogic.CurrentQuest(2818065,67328)==67326);
+Check(FantasiaQuestGuideLogic.CurrentQuest(2818066,67334)==67333);
+Check(FantasiaQuestGuideLogic.CurrentQuest(2818096,67365)==67364);
+Check(FantasiaQuestGuideLogic.CurrentQuest(2818110,67437)==67410);
+Check(FantasiaQuestGuideLogic.CurrentQuest(2818328,70030)==69793);
+Check(FantasiaQuestGuideLogic.CurrentQuest(2818065,99999)==99999);
+Check(FantasiaQuestGuideLogic.CurrentQuest(123,67328)==67328);
+Console.WriteLine($"PASS {n}/{n} objective selection checks");
