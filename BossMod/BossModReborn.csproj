@@ -54,7 +54,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="HidSharp" Version="2.1.0" />
     <PackageReference Include="DalamudPackager" Version="15.0.0" />
     <PackageReference Include="RebornMaterial" Version="7.5.8.28" />
     <PackageReference Include="TerraFX.Interop.Windows" Version="10.0.28000" />
@@ -141,7 +140,7 @@
 
   <Target Name="CleanupOutput" AfterTargets="Build" BeforeTargets="DalamudPackage">
     <ItemGroup>
-      <_ExtraOutputFiles Include="$(OutputPath)*" Exclude="$(OutputPath)Fantasia.*;$(OutputPath)RebornMaterial.dll;$(OutputPath)RebornPresets.json;$(OutputPath)HidSharp.dll;" />
+      <_ExtraOutputFiles Include="$(OutputPath)*" Exclude="$(OutputPath)Fantasia.*;$(OutputPath)RebornMaterial.dll;$(OutputPath)RebornPresets.json;" />
     </ItemGroup>
     <Delete Files="@(_ExtraOutputFiles)" />
   </Target>

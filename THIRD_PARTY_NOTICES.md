@@ -38,7 +38,7 @@ Licensed under the GNU Lesser General Public License, version 3 or any later ver
 
 ---
 
-Fantasia's read-only HID transport uses HIDSharp 2.1.0 by James F. Bellinger.
+Fantasia versions through 0.10.0 included HIDSharp 2.1.0 by James F. Bellinger. Version 0.10.1 removes this library and all in-process HID discovery; the historic notice is retained.
 License: see HIDSharp-LICENSE.txt. Input report mapping was independently checked
 against the documented real-device captures at
 https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux/blob/main/docs/DINPUT_PROTOCOL.md.

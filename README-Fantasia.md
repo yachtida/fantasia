@@ -1,4 +1,4 @@
-# Fantasia 0.10.0 — FF14 快適化プラグイン（進行連動攻略ガイド）
+# Fantasia 0.10.1 — FF14 快適化プラグイン（進行連動攻略ガイド）
 
 攻略サイトや操作の手間を減らし、ゲームそのものを楽しむための日本語プラグイン。
 2026-12-27 の Dalamud API 15 / Stable 15.0.5.0 の参照DLLを用いた Windows x64 向けビルド。
@@ -20,13 +20,19 @@
 ## 手動インストール（開発版）
 
 1. Boss Mod Reborn（本家・日本語専用版）を無効にする。CBTの自動挨拶も、Fantasiaで挨拶を有効にする場合はOFFにする。
-2. 配布 ZIP を Windows 上の任意のフォルダに展開。Fantasia.dll / Fantasia.json / HidSharp.dll / RebornMaterial.dll / RebornPresets.json をまとめて置く。
+2. 配布 ZIP を Windows 上の任意のフォルダに展開。Fantasia.dll / Fantasia.json / RebornMaterial.dll / RebornPresets.json をまとめて置く。
 3. ゲーム内で `/xlsettings` → Experimental → Dev Plugin Locations に展開した **Fantasia.dll** を登録。
 4. Dev Plugins から Fantasia を有効にする。`/fantasia` で日本語設定を開く。
 5. 攻略タブの「通知プレビュー」で文字・アイコンの見え方を確認する。コンテンツファインダーでIDを選ぶと攻略ガイドが開く。
 
 同時にBMRを読み込むと観測フックやコマンドが競合し得るため、必ず無効にしてからご使用ください。
 本プラグインは非公式です。FF14の利用規約では外部ツール使用は禁止されています。使用の可否とリスクは公式案内をご確認ください。
+
+## 0.10.1 — コントローラーのHID直読を廃止
+
+- 利用者のクラッシュ時ログで、Fantasiaのデバイス読み取りがHidSharpの初期化待機中だったことを確認。例外の詳細は未確定だが、HidSharpとすべてのバックグラウンドHID監視をプロジェクト・配布ZIPから削除。
+- 追加ボタンの利用はOpenController等の外部仮想XInputアプリが保持する4つのキーだけを、FF14がフォーカスされている間に読む。ネイティブの入力フックとホットバー直接操作は引き続き無効。
+- 既存設定から移行する際は入力診断とPT選択を再びOFFにする。FF14起動後、必要な場合のみ診断をON。安全モードの実機での再現確認・復旧確認は未実施。
 
 ## 0.10.0 — 事故を防ぐ攻略メモとコントローラー安全修正
 

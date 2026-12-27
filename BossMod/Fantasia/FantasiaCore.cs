@@ -19,7 +19,6 @@ public sealed class FantasiaOptions
     public bool Controller;
     public bool ControllerSafeParty;
     public int ControllerSafetyVersion;
-    public bool ControllerKeyboardBridge;
     public bool ControllerBridgeExtended;
     public bool Hints = true;
     public bool FollowDutyGuide = true;
@@ -87,13 +86,12 @@ internal sealed class FantasiaSuite : IDisposable
         _path = Path.Combine(pi.ConfigDirectory.FullName, "fantasia-options.json");
         try { _config = JsonSerializer.Deserialize<FantasiaOptions>(File.ReadAllText(_path)) ?? new(); }
         catch { _config = new(); }
-        if (_config.ControllerSafetyVersion < 1)
+        if (_config.ControllerSafetyVersion < 2)
         {
             // Prevent a crash-on-start loop after upgrading a previously enabled controller.
             _config.Controller=false;
             _config.ControllerSafeParty=false;
-            _config.ControllerKeyboardBridge=true;
-            _config.ControllerSafetyVersion=1;
+            _config.ControllerSafetyVersion=2;
             Save();
         }
         if (_config.Bindings.Length != 4) _config.Bindings = new FantasiaOptions().Bindings;
@@ -189,16 +187,12 @@ internal sealed class FantasiaSuite : IDisposable
                     dirty |= ImGui.Checkbox("PT選択だけ有効（任意）",ref _config.ControllerSafeParty);
                     ImGui.TextWrapped("クラッシュ報告を受け、ネイティブWXHB入力フックと生活パレット切替を無効にしています。まず入力診断で4ボタンを確認してください。");
 
-                    dirty |= ImGui.Checkbox("仮想XInput連携（OpenControllerなど）",ref _config.ControllerKeyboardBridge);
-                    if(_config.ControllerKeyboardBridge)
-                    {
-                        dirty |= ImGui.Checkbox("F13～F16を使用（割り当てられる場合）",ref _config.ControllerBridgeExtended);
-                        ImGui.TextWrapped(_config.ControllerBridgeExtended
-                            ? "OpenControllerで L4=F13、R4=F14、PL=F15、PR=F16 を割り当てます。"
-                            : "OpenControllerで L4=Ctrl+Alt+Shift+F9、R4=F10、PL=F11、PR=F12（すべて同じ3修飾キー）を割り当てます。");
-                        ImGui.TextWrapped("通常の操作は仮想Xboxコントローラーで行います。キーは押している間だけ送る設定にしてください。FF14の同じキーバインドは解除してください。");
-                    }
-                    else ImGui.TextWrapped("Ultimate 2 Wireless / DInput（2.4GHz、Bを押しながら起動）。追加ボタンを未割り当てにしてください。");
+
+                    dirty |= ImGui.Checkbox("F13～F16を使用（割り当てられる場合）",ref _config.ControllerBridgeExtended);
+                    ImGui.TextWrapped(_config.ControllerBridgeExtended
+                        ? "OpenControllerで L4=F13、R4=F14、PL=F15、PR=F16 を割り当てます。"
+                        : "OpenControllerで L4=Ctrl+Alt+Shift+F9、R4=Ctrl+Alt+Shift+F10、PL=Ctrl+Alt+Shift+F11、PR=Ctrl+Alt+Shift+F12 を割り当てます。");
+                    ImGui.TextWrapped("通常の操作は外部の仮想Xboxコントローラーで行います。HIDの直接読み取りはクラッシュ対策のため廃止しました。キーは押している間だけ送る設定にしてください。");
                     ImGui.Text($"入力: {_controller.Status}");
                     ImGui.Text($"L4 {(_controller.Mask & 1)}   R4 {((_controller.Mask >> 1)&1)}   PL {((_controller.Mask >> 2)&1)}   PR {((_controller.Mask >> 3)&1)}");
                     string[] labels = ["L4", "R4", "PL", "PR"];

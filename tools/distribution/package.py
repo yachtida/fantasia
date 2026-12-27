@@ -7,8 +7,8 @@ import time
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-PLUGIN_FILES = ("Fantasia.dll", "Fantasia.json", "HidSharp.dll", "RebornMaterial.dll", "RebornPresets.json")
-LICENSE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md", "HIDSharp-LICENSE.txt")
+PLUGIN_FILES = ("Fantasia.dll", "Fantasia.json", "RebornMaterial.dll", "RebornPresets.json")
+LICENSE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
 
 def main():
     p = argparse.ArgumentParser()
