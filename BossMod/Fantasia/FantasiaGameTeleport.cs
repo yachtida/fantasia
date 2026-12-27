@@ -41,7 +41,7 @@ internal sealed class FantasiaGameTeleport : IFantasiaTeleportService
         if(!available)return false;
         var manager=ActionManager.Instance();
         var telepo=Telepo.Instance();
-        if(manager==null||telepo==null||manager->GetActionStatus(ActionType.Action,5)!=0)return false;
+        if(manager==null||telepo==null||manager->GetActionStatus(FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,5)!=0)return false;
         return telepo->Teleport(crystal.Id,crystal.SubIndex);
     }
 }
