@@ -47,4 +47,23 @@ C(NativeQuestModel.PreferredAction(NativeQuestModel.QuestButtons(false,false,fal
 C(NativeQuestModel.PreferredAction([new(NativeNavAction.Map,"地図",true)])==0);
 C(NativeQuestModel.PreferredAction([])==-1);
 C(NativeQuestModel.RowIconSize<25);
+NativeBumperCaptureState capture=default;
+const ushort L=NativeBumperCaptureState.Left,R=NativeBumperCaptureState.Right,T=NativeBumperCaptureState.Triggers,A=0x20;
+C(capture.Sample(false,R,R)==new NativeBumperSample(0,0));
+C(capture.Sample(true,R,0)==new NativeBumperSample(0,0)); // entered focus holding RB
+C(capture.Sample(true,0,0)==new NativeBumperSample(0,0));
+C(capture.Sample(true,(ushort)(R|A),R)==new NativeBumperSample(R,1));
+C(capture.Sample(true,R,R)==new NativeBumperSample(R,0)); // repeated press bit, still one tab
+C(capture.Sample(false,R,0)==new NativeBumperSample(R,0)); // captured press survives focus loss to release
+C(capture.Sample(false,0,0)==new NativeBumperSample(R,0)); // release suppressed
+C(capture.Sample(false,R,R)==new NativeBumperSample(0,0)); // new press outside unaffected
+C(capture.Sample(false,0,0)==new NativeBumperSample(0,0));
+C(capture.Sample(true,(ushort)(L|T),L)==new NativeBumperSample(0,0)); // triggers bypass
+C(capture.Sample(true,0,0)==new NativeBumperSample(0,0));
+C(capture.Sample(true,L,L)==new NativeBumperSample(L,-1));
+C(capture.Sample(true,0,0)==new NativeBumperSample(L,0));
+C(capture.Sample(true,(ushort)(L|R),(ushort)(L|R))==new NativeBumperSample((ushort)(L|R),0));
+C(NativeBumperCaptureState.Filter((ushort)(R|A),R)==A);
+C(NativeBumperCaptureState.Filter((ushort)(L|R|A|T),ushort.MaxValue)==(A|T));
+C(NativeBumperCaptureState.Filter(ushort.MaxValue,0)==ushort.MaxValue);
 Console.WriteLine($"PASS {n}/{n} native quest pagination and stale-action checks");

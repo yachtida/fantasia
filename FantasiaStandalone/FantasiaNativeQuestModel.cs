@@ -78,3 +78,30 @@ internal struct NativeShoulderInput
         return delta;
     }
 }
+
+internal readonly record struct NativeBumperSample(ushort Suppress,int Step);
+internal struct NativeBumperCaptureState
+{
+    // Identical to the official GamepadButtonsFlags masks; no other bits can be owned.
+    public const ushort Left=0x0100,Right=0x0800,Shoulders=Left|Right,Triggers=0x0200|0x1000;
+    private ushort _previousRaw,_owned;
+    private bool _active;
+    public NativeBumperSample Sample(bool focused,ushort raw,ushort pressed)
+    {
+        bool active=focused&&(raw&Triggers)==0;
+        ushort fresh=active?(ushort)((raw|pressed)&Shoulders&~_previousRaw):(ushort)0;
+        // On entry, don't steal a shoulder already held from the gameplay context.
+        if(!_active)fresh=(ushort)(fresh&pressed);
+        _owned|=fresh;
+        ushort suppression=_owned;
+        int step=0;
+        if(active&&(raw&Shoulders)!=Shoulders)
+            step=fresh==Left?-1:fresh==Right?1:0;
+        // Continue swallowing the release of a press captured by our window even
+        // if focus changes before release. A subsequent fresh press is untouched.
+        _owned=(ushort)(_owned&raw);
+        _previousRaw=raw;_active=active;
+        return new(suppression,step);
+    }
+    public static ushort Filter(ushort buttons,ushort suppress)=>(ushort)(buttons&~(suppress&Shoulders));
+}

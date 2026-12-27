@@ -29,6 +29,7 @@ public sealed class FantasiaOptions
     public bool Gear = true;
     public bool Navigation = true;
     public bool NavigationWindowOpen;
+    public bool NativeExclusiveBumpers = true;
     public uint SelectedQuestId;
     public bool PreferRealm = true;
     public bool AutoFly = true;

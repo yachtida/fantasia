@@ -68,7 +68,7 @@ internal sealed class FantasiaSuite : IDisposable
         _questionable = new(_currentMove);
         _coordinates = new(pi.ConfigDirectory.FullName);
         _guide = new(_currentMove,_questionable,_config,Save,_coordinates);
-        _nativeQuests=new(pi,_guide,()=>_config.Navigation,()=>{_config.NavigationWindowOpen=true;Save();});
+        _nativeQuests=new(pi,_guide,()=>_config.Navigation,()=>_config.NativeExclusiveBumpers,()=>{_config.NavigationWindowOpen=true;Save();});
         _hud = new(pi, _config);
         _dutyGuide = new(_config,_hud);
         Current = this;
@@ -255,6 +255,8 @@ internal sealed class FantasiaSuite : IDisposable
                         ImGui.TextWrapped("風脈・進行中クエスト・自動進行・未解放IDは独立ウィンドウで操作できます。 /fantasia nav でも開閉できます。");
                         if(ImGui.Button(_nativeQuests.IsOpen?"ネイティブ探索ナビを閉じる":"ネイティブ探索ナビを開く（実験的）"))_nativeQuests.Toggle();
                         ImGui.TextWrapped(_nativeQuests.Status+" /fantasia nativenav でも開閉できます。");
+                        if(ImGui.Checkbox("ネイティブUI内でLB/RBを専有",ref _config.NativeExclusiveBumpers))Save();
+                        ImGui.TextDisabled("フォーカス中だけ。オフにするとLB/RBタブ操作を無効にします。");
                         if(!_currentMove.UsingRealm)_navPatch.Draw();
                     }
                     ImGui.EndTabItem();

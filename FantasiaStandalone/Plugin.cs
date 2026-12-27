@@ -45,7 +45,7 @@ internal sealed class Service
     [PluginService] public static IPluginLog Logger {get;private set;}=null!;
     [PluginService] public static IDataManager DataManager {get;private set;}=null!;
     [PluginService] public static IDalamudPluginInterface PluginInterface {get;private set;}=null!;
-    [PluginService] public static IGamepadState Gamepad {get;private set;}=null!;
+    [PluginService] public static IGameInteropProvider Interop {get;private set;}=null!;
     [PluginService] public static IGameGui GameGui {get;private set;}=null!;
     [PluginService] public static IDutyState DutyState {get;private set;}=null!;
     [PluginService] public static ICondition Condition {get;private set;}=null!;

@@ -1,5 +1,4 @@
 using Dalamud.Game.ClientState.Conditions;
-using Dalamud.Game.ClientState.GamePad;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using Dalamud.Plugin;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -12,7 +11,7 @@ namespace Fantasia;
 
 // Opt-in experimental UI; KTK is not initialized at plugin startup. No native
 // game addon is modified or replaced; this creates one separate NativeAddon.
-internal sealed class FantasiaNativeQuests(IDalamudPluginInterface pi,FantasiaGuide guide,Func<bool> enabled,Action fallback)
+internal sealed class FantasiaNativeQuests(IDalamudPluginInterface pi,FantasiaGuide guide,Func<bool> enabled,Func<bool> exclusiveBumpers,Action fallback)
 {
     private bool _requested,_disposed,_started,_ready,_failed;
     private Task? _initialization;
@@ -60,7 +59,7 @@ internal sealed class FantasiaNativeQuests(IDalamudPluginInterface pi,FantasiaGu
                 return;
             }
             _requested=false;
-            _addon??=new QuestAddon(guide,()=>!_disposed&&enabled())
+            _addon??=new QuestAddon(guide,()=>!_disposed&&enabled(),exclusiveBumpers)
             {InternalName="FantasiaQuestList",Title="Fantasia",Subtitle="Navigation",Size=new(690,450),
              RememberClosePosition=true,DisableClamping=false,RespectCloseAll=true};
             _addon.Open();
@@ -81,12 +80,13 @@ internal sealed class FantasiaNativeQuests(IDalamudPluginInterface pi,FantasiaGu
             try{await _initialization;}catch(Exception e){Service.Logger.Debug(e,"Fantasia native init shutdown");}
         if(_addon!=null)
             try{await _addon.DisposeAsync();}catch(Exception e){Service.Logger.Error(e,"Fantasia native addon close");}
+            finally{_addon.DisposeBumpers();}
         if(_started)
             try{await KamiToolKitLibrary.DisposeAsync();}catch(Exception e){Service.Logger.Error(e,"Fantasia native toolkit shutdown");}
     }
 }
 
-internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):NativeAddon
+internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,Func<bool> exclusiveBumpers):NativeAddon
 {
     private sealed record ListRow(ListButtonNode Button,IconImageNode Icon);
     private readonly List<ListRow> _rows=[];
@@ -102,7 +102,8 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
     private string _filter="";
     private int _page,_selectedIndex,_pendingFocus;
     private long _refresh,_lastPageChange;
-    private NativeShoulderInput _shoulders;
+    private readonly NativeBumperCapture _bumpers=new();
+    private bool _bumperRequested;
     private const float ListWidth=254,RightX=270,RowY=82,RowHeight=25;
     private static readonly string[] TabNames=["進行中","風脈","自動進行","未解放ID"];
     private static readonly uint[] TabIcons=[71021,60033,104,61801];
@@ -126,7 +127,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
     }
     protected override void OnSetup(AtkUnitBase* addon,Span<AtkValue> values)
     {
-        _cards.Clear();_rows.Clear();_tabs.Clear();_actions.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;_lastPageChange=0;_pendingFocus=0;_shoulders=default;
+        _cards.Clear();_rows.Clear();_tabs.Clear();_actions.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;_lastPageChange=0;_pendingFocus=0;_bumperRequested=false;
         float tabWidth=(ContentSize.X-68)/4;
         AddText(0,5,32,22,12,Muted).String="LB";
         AddText(ContentSize.X-30,5,30,22,12,Muted).String="RB";
@@ -225,25 +226,27 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
         if(_selected is not {} card||slot>=card.Buttons.Count||!card.Buttons[slot].Enabled)return;
         Safe(()=>guide.NativeNavCommand(card,card.Buttons[slot].Action));
     }
+    protected override void OnHide(AtkUnitBase* addon){_bumpers.Stop();_bumperRequested=false;base.OnHide(addon);}
+    internal void DisposeBumpers()=>_bumpers.Dispose();
     protected override void OnUpdate(AtkUnitBase* addon)
     {
-        if(!enabled()||!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP)return;
+        if(!enabled()||!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||Service.GameGui.GameUiHidden||Service.Condition[ConditionFlag.BetweenAreas]||Service.Condition[ConditionFlag.WatchingCutscene]||Service.Condition[ConditionFlag.WatchingCutscene78])
+        {if(_bumperRequested){_bumpers.Stop();_bumperRequested=false;}return;}
         if(_rows.Count!=NativeQuestModel.PageSize)return;
-        // Observe Dalamud's gamepad state only. No input hook, interception, or hardware remapping.
+        bool requested=IsOpen&&exclusiveBumpers();
+        if(requested!=_bumperRequested)
+        {
+            _bumperRequested=requested;
+            if(requested)_bumpers.Start(addon);else _bumpers.Stop();
+        }
         var mgr=RaptureAtkUnitManager.Instance();
         bool focused=IsOpen&&mgr!=null&&mgr->FocusedAddon==addon&&!Service.GameGui.GameUiHidden&&!Service.Condition[ConditionFlag.BetweenAreas]&&!Service.Condition[ConditionFlag.WatchingCutscene]&&!Service.Condition[ConditionFlag.WatchingCutscene78];
-        var pad=Service.Gamepad;
-        if(pad!=null)
+        int step=_bumpers.TakeStep();
+        if(focused&&step!=0)
         {
-            bool left=pad.Raw(GamepadButtons.L1)>0,right=pad.Raw(GamepadButtons.R1)>0;
-            bool modifier=pad.Raw(GamepadButtons.L2)>0||pad.Raw(GamepadButtons.R2)>0;
-            int step=_shoulders.Update(focused&&!modifier,left,right);
-            if(step!=0)
-            {
-                var dest=NativeQuestModel.StepTab(_tab,step);
-                ChangeTab(dest);
-                _pendingFocus=1+(int)dest;
-            }
+            var dest=NativeQuestModel.StepTab(_tab,step);
+            ChangeTab(dest);
+            _pendingFocus=1+(int)dest;
         }
         if(Environment.TickCount64>=_refresh)Refresh();
         if(!focused){_pendingFocus=0;return;}
@@ -307,6 +310,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
             _status.IsVisible=!duties;
             string status=guide.NativeQuestStatus;
             if(status.StartsWith("風脈を選ぶ")&&_tab!=NativeNavTab.Currents)status="上下：項目選択　決定：右側へ　左：一覧へ";
+            if(_bumpers.Failed)status="LB/RB専有を開始できません。タブを直接選んでください。";
             Set(_status,NativeQuestModel.Compact(status,48));
         }
         for(int i=0;i<_tabs.Count;i++)
@@ -408,6 +412,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
     {if(force||node.String.ToString()!=value)node.String=value;}
     protected override void OnFinalize(AtkUnitBase* addon)
     {
+        _bumpers.Stop();_bumperRequested=false;
         _rows.Clear();_tabs.Clear();_actions.Clear();_cards.Clear();_selected=null;
         _status=_header=_pageLabel=_detailTitle=_objectiveLabel=_objective=_nextLabel=_nextText=_placeLabel=_place=null;
         _detailIcon=null;_prev=_next=_stop=_refreshDuties=null;_search=null;_pendingFocus=0;
