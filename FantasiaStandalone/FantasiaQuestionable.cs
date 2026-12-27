@@ -73,6 +73,7 @@ internal sealed class FantasiaQuestionable(FantasiaCurrentMove currentMove) : ID
             if(!_session.InvokeFunc(profile)||_activeProfile.InvokeFunc()!=profile)
             { Cleanup();Status="手動戦闘プロファイルを適用できません。開始しません。";return; }
             _profileActivated=true;
+            currentMove.StopOtherMovement?.Invoke();
             if(currentMove.Busy)currentMove.Cancel("Questionableへ引き継ぎます。");
             _requestedId=id;_ownerPlayer=Service.PlayerState.ContentId;
             _startTime=Environment.TickCount64;_stopping=false;

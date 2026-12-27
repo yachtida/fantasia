@@ -41,6 +41,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private uint _realmTerritory;
     private FantasiaFlag? _realmFailureFlag,_realmInitialFlag;
     internal Func<FantasiaFlag,string?>? RealmFailureFallback;
+    internal Action? StopOtherMovement;
     private ulong _realmPlayer;
     public bool PreferRealm {get;set;}=true;
     public bool UsingRealm => PreferRealm && _realm?.Available==true;
@@ -152,6 +153,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     }
     public unsafe void StartFlag(bool forceTeleport=false,Func<FantasiaFlag,Vector3?>? questTarget=null,float areaRadius=0)
     {
+        StopOtherMovement?.Invoke();
         if(!CanMove()){Status="今の状態では移動できません。";return;}
         if(WaitingTeleport||PlanningTeleport){Status="テレポ・経路の判定中です。連続実行しません。";return;}
         var maybeFlag=GetFlag();
@@ -206,6 +208,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     // no combat, no flight, and the game's own availability rules.
     public void StartFlagNearest()
     {
+        StopOtherMovement?.Invoke();
         if(!CanMove()||Busy||InFlight||_teleportService==null)
         {Status="現在の状態ではテレポートできません。";return;}
         if(GetFlag() is not {} flag){Status="地図に旗を立ててください。";return;}
@@ -390,6 +393,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
     public void Start(uint territory, Vector3 target)
     {
+        StopOtherMovement?.Invoke();
         if(UsingRealm){StartRealm(territory,target,true,0,false);return;}
         if(WaitingTeleport||PlanningTeleport){Status="テレポート・経路判定待機中です。";return;}
         if (!CanMove() || territory != Service.ClientState.TerritoryType || !Finite(target))
@@ -426,6 +430,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     // The quest entry point does not write or read a map flag.
     public bool TryStartQuest(uint territory,Vector3 point,bool precise,uint npc,uint map=0)
     {
+        StopOtherMovement?.Invoke();
         if(!UsingRealm)return false;
         StartRealm(territory,point,precise,npc,false,failureFlag:map==0?null:new(territory,map,point.X,point.Z));
         return true; // A failed MTR request must not silently start a second backend.
@@ -526,6 +531,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
     public bool Cancel(string reason = "移動を中止しました。")
     {
+        StopOtherMovement?.Invoke();
         ClearSprint();
         _realmFailureFlag=null;
         if(_realmTask is {} route)

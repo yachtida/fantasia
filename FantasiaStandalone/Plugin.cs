@@ -53,6 +53,8 @@ internal sealed class Service
     [PluginService] public static ICommandManager CommandManager {get;private set;}=null!;
     [PluginService] public static IClientState ClientState {get;private set;}=null!;
     [PluginService] public static IObjectTable ObjectTable {get;private set;}=null!;
+    [PluginService] public static ITargetManager TargetManager {get;private set;}=null!;
+    [PluginService] public static IChatGui ChatGui {get;private set;}=null!;
     [PluginService] public static IPartyList PartyList {get;private set;}=null!;
     [PluginService] public static IPlayerState PlayerState {get;private set;}=null!;
     [PluginService] public static IAetheryteList AetheryteList {get;private set;}=null!;
