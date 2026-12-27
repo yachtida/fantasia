@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Generate Japanese mechanic cards from the pinned BSD BossMod module source.
+Uses only explicit enum IDs and recognized component types; unclassified mechanics
+remain unclassified, never manufacture behavior from an ability name.
+Human-authored, source-checked notes are maintained separately in research-ja.json.
+"""
+import json, re, pathlib, collections, gzip
+ROOT=pathlib.Path(__file__).resolve().parents[2]
+MODULES=ROOT/'BossMod'/'Modules'
+OUT=ROOT/'BossMod'/'Fantasia'/'GuideData'/'catalog-ja.json'
+FILES=list(MODULES.rglob('*.cs'))
+PATTERN=re.compile(r'\[ModuleInfo\((.*?)\)\]\s*(?:(?://[^\n]*\n|/\*.*?\*/)\s*)*(?:public |internal |sealed |unsafe |partial )*class\s+(\w+)',re.S)
+ENUM=re.compile(r'\benum\s+AID\s*:\s*uint\s*\{(.*?)\n\}',re.S)
+ENTRY=re.compile(r'^\s*(\w+)\s*=\s*(0x[\da-fA-F]+|\d+)[uU]?\s*,?\s*(?://\s*(.*))?$',re.M)
+COMPONENT=re.compile(r'\bclass\s+(\w+)[^;{\n]{0,160}?:\s*Components\.(\w+)\s*\(([^;{]{0,700})', re.S)
+def getnum(attrs, key):
+    m=re.search(r'\b'+key+r'\s*=\s*(\d+)[uU]?',attrs)
+    return int(m[1]) if m else 0
+
+texts={}
+by_ns=collections.defaultdict(list)
+for f in FILES:
+    s=f.read_text(encoding='utf-8-sig', errors='replace')
+    nm=re.search(r'\bnamespace\s+([\w.]+)\s*[;{]',s)
+    if not nm:continue
+    ns=nm[1]
+    texts[f]=(ns,s)
+    by_ns[ns].append(s)
+
+RULES={
+'raidwide': ('全体攻撃。ヒーラーは全員のHPを戻す。',8),
+'stack': ('頭割り対象に集まって受ける。',10),
+'spread': ('他のメンバーと重ならない位置に離れる。',10),
+'gaze': ('視線の発生源から顔を背ける。',10),
+'knockback': ('吹き飛ばされた先が安全か確認する。',9),
+'interrupt': ('詠唱中断可能な場合は中断する。',10),
+'tank': ('タンクへの強攻撃。防御バフ・回復を準備。',7),
+'donut': ('ドーナツ状の攻撃範囲から外れる。中央の穴が安全なら入る。',6),
+'cone': ('扇形の前方範囲を横や後方へ回避。',4),
+'rect': ('直線範囲を横に避ける。',4),
+'circle': ('表示された円形範囲から出る。',3),
+}
+def classify(component,args,comment):
+    c=component.lower(); a=args.lower(); note=(comment or '').lower()
+    if 'stackspread' in c or 'stackandspread' in c: return None
+    if 'raidwide' in c:return 'raidwide'
+    if 'stack' in c:return 'stack'
+    if 'spread' in c:return 'spread'
+    if 'gaze' in c:return 'gaze'
+    if 'knockback' in c:return 'knockback'
+    if 'interrupt' in c:return 'interrupt'
+    if 'tankbuster' in c or ('tankbuster' in note and 'cast' in c):return 'tank'
+    if 'aoe' in c or 'cleave' in c:
+        if 'aoeshapedonut' in a:return 'donut'
+        if 'aoeshapecone' in a:return 'cone'
+        if 'aoeshaperect' in a:return 'rect'
+        if 'locationtargeted' in c or 'aoeshapecircle' in a:return 'circle'
+        if c=='simpleaoes' and re.search(r'AID\.\w+\s*,\s*\d+(?:\.\d+)?f?\b',args):return 'circle'
+    return None
+def read_actions(src):
+    found={}
+    for en in ENUM.finditer(src):
+        for m in ENTRY.finditer(en[1]):
+            found[m[1]]=(int(m[2],0),m[3] or '')
+    return found
+notes=json.loads((OUT.parent/'research-ja.json').read_text()) if (OUT.parent/'research-ja.json').exists() else {'bosses':{},'routes':{}}
+result=[]
+for f,(ns,s) in texts.items():
+    for m in PATTERN.finditer(s):
+        attrs,name=m.groups()
+        if not re.search(r'GroupType\s*=\s*BossModuleInfo\.GroupType\.CFC\b',attrs):continue
+        cfc=getnum(attrs,'GroupID'); nid=getnum(attrs,'NameID')
+        if not cfc or 'Maturity.Dummy' in attrs:continue
+        if 'Maturity.WIP' in attrs: maturity='wip'
+        else:maturity='registered'
+        is_dungeon='Dungeon' in f.relative_to(MODULES).parts
+        num=re.match(r'D[O0]?(\d+)',name)
+        # Use explicit sort order when available (many trash modules specify it).
+        num2=re.match(r'D(\d+)',name)
+        sort=getnum(attrs,'SortOrder') or (int(num2[1]) if num2 else int(num[1]) if num else 0)
+        kind='trash' if is_dungeon and (num2 and num2[1].endswith('0')) else 'boss'
+        if is_dungeon and ('Trash' in name or 'trash' in f.name.lower()):kind='trash'
+        if is_dungeon:
+            # Module file numbering, not registry sort: mixes explicit and default orders in old IDs.
+            digits=re.match(r'D(\d+)',name) or re.match(r'DO(\d+)',name)
+            if digits:sort=int(digits[1])*10
+            if name=='D012CaptainMadisonSecond':sort=121
+            if name=='D120Hellbender':kind='boss';sort=730
+            if name in ('D052ForgivenApathy','D054ForgivenRevelry','D073YokHuyAttestant'):kind='trash'
+            if name=='D172Zu':nid=2261
+            if name=='D043Tangata':nid=1197
+            if name=='D053Graffias':sort=30
+            if name=='D022GalvanthTheDominator':sort=240
+        # Use own file first, then other files in the same exact namespace when enums are split.
+        scope='\n'.join(by_ns[ns])
+        actions=read_actions(scope)
+        actions.update(read_actions(s))
+        cards={}
+        for cm in COMPONENT.finditer(scope):
+            cl,component,args=cm.groups()
+            for aid in re.findall(r'\bAID\.(\w+)',args):
+                if aid not in actions:continue
+                id,comment=actions[aid]
+                key=classify(component,args,comment)
+                if not key: continue
+                if kind=='trash' and key not in ('gaze','interrupt','knockback','stack','spread'):continue
+                text,priority=RULES[key]
+                card={'action':id,'type':key,'text':text,'priority':priority}
+                if priority>cards.get(id,{}).get('priority',0):cards[id]=card
+        # Multiple module classes in one file can share enum/components. These cards are
+        # listed as candidates, never asserted to be a timed sequence.
+        for aid,(id,comment) in actions.items():
+            # Explicit source comments can cover custom components, but never infer from action names.
+            note=comment.lower(); key=None
+            if 'raidwide' in note or 'raid-wide' in note:key='raidwide'
+            elif 'tankbuster' in note:key='tank'
+            elif re.search(r'\bgaze\b',note):key='gaze'
+            elif 'knockback' in note and 'no knockback' not in note:key='knockback'
+            if not key or (kind=='trash' and key not in ('gaze','knockback')):continue
+            text,priority=RULES[key]
+            cards.setdefault(id,{'action':id,'type':key,'text':text,'priority':priority})
+        ordered=sorted(cards.values(),key=lambda x:(-x['priority'],x['action']))
+        key=f'{cfc}:{name}'
+        manual=notes['bosses'].get(key,[])
+        result.append({'cfc':cfc,'nameId':nid,'module':ns+'.'+name,'kind':kind,'dungeon':is_dungeon,'sort':sort,
+                       'maturity':maturity,'cards':ordered,'notes':manual,'source':str(f.relative_to(ROOT))})
+special=[]
+for row in result:
+    if row['cfc']==2 and row['module'].endswith('.D021VoidSoulcounter'):
+        row['sort']=210;row['variant']=1
+        for variant in (2,3):
+            special.append(dict(row,sort=210+variant,variant=variant))
+result.extend(special)
+for row in notes.get('synthetic',[]):
+    result.append(dict(row,maturity='researched'))
+result.sort(key=lambda m:(m['cfc'],m['kind']!='boss',m['sort'],m['module']))
+catalog={'schema':1,'modules':result,'routes':notes['routes'],'sources':notes.get('sources',{}),'reviewedDuties':notes.get('reviewedDuties',[])}
+encoded=(json.dumps(catalog,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
+OUT.write_bytes(encoded)
+OUT.with_suffix('.json.gz').write_bytes(gzip.compress(encoded,compresslevel=9,mtime=0))
+print('CFC',len({x['cfc'] for x in result}),'dungeons',len({x['cfc'] for x in result if x['dungeon']}),'modules',len(result),'cards',sum(len(x['cards']) for x in result),'trash',sum(x['kind']=='trash' and bool(x['cards'] or x['notes']) for x in result),'curated',sum(bool(x['notes']) for x in result),'bytes',OUT.stat().st_size)

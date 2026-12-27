@@ -18,6 +18,9 @@ public sealed class FantasiaOptions
 {
     public bool Controller;
     public bool Hints = true;
+    public bool FollowDutyGuide = true;
+    public bool FinderGuide = true;
+    public bool GuideLock;
     public bool Icons = true;
     public bool Sound;
     public int Volume = 45;
@@ -41,6 +44,7 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly FantasiaOptions _config;
     private readonly FantasiaController _controller;
     private readonly FantasiaGuide _guide;
+    private readonly FantasiaDutyGuide _dutyGuide;
     private bool _open;
     private bool _previewHints;
     private uint _duty;
@@ -51,11 +55,11 @@ internal sealed class FantasiaSuite : IDisposable
     private bool _sentStart, _sentEnd;
     private bool _disposed;
     internal static FantasiaSuite? Current;
-    internal static bool HintsEnabled => Current?._config.Hints ?? true;
+    internal static bool HintsEnabled => Current==null || (Current._config.Hints&&!Current._dutyGuide.OwnsLive);
     private readonly HashSet<string> _present = new(), _previous = new();
     private bool _drawingHints;
     private long _lastSound;
-    internal FantasiaSuite(IDalamudPluginInterface pi)
+    internal FantasiaSuite(IDalamudPluginInterface pi,BossModuleManager manager)
     {
         _pi = pi;
         _path = Path.Combine(pi.ConfigDirectory.FullName, "fantasia-options.json");
@@ -64,6 +68,7 @@ internal sealed class FantasiaSuite : IDisposable
         if (_config.Bindings.Length != 4) _config.Bindings = new FantasiaOptions().Bindings;
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _guide = new();
+        _dutyGuide = new(_config,manager);
         _controller = new(_config);
         Current = this;
         pi.UiBuilder.Draw += Draw;
@@ -128,6 +133,7 @@ internal sealed class FantasiaSuite : IDisposable
     }
     private void Draw()
     {
+        _dutyGuide.Draw();
         if (_previewHints)
         {
             ImGui.SetNextWindowSize(new Vector2(320,100),ImGuiCond.FirstUseEver);
@@ -174,6 +180,11 @@ internal sealed class FantasiaSuite : IDisposable
                 if (ImGui.BeginTabItem("攻略"))
                 {
                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
+                    dirty |= ImGui.Checkbox("コンテンツファインダーで選択した攻略ガイド",ref _config.FinderGuide);
+                    dirty |= ImGui.Checkbox("進行連動ガイド（道中・ボス）",ref _config.FollowDutyGuide);
+                    dirty |= ImGui.Checkbox("進行ガイドの位置を固定",ref _config.GuideLock);
+                    _dutyGuide.DrawSettingsPreview();
+                    ImGui.Separator();
                     dirty |= ImGui.Checkbox("方向・行動アイコン", ref _config.Icons);
                     dirty |= ImGui.Checkbox("新しい指示でSEを鳴らす", ref _config.Sound);
                     dirty |= ImGui.SliderInt("SE音量", ref _config.Volume, 0, 100);
@@ -306,6 +317,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyCompleted -= DutyCompleted;
         Service.ClientState.TerritoryChanged -= TerritoryChanged;
         Service.CommandManager.RemoveHandler("/fantasia");
+        _dutyGuide.Dispose();
         _controller.Dispose();
         if (OperatingSystem.IsWindows()) PlaySoundW(null,0,0);
         Current = null;

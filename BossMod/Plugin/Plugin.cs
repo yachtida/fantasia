@@ -150,7 +150,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         RebornUI.MaterialUI.Start(_dalamud, _ws, _presetDB, _planDB, _planner, _ai, new DirectoryInfo(replayDir));
         _commands = new(OpenSettings, _wndDebug, _wndReplay, _wndPlan, _ai, _planner);
         _frame = new(_wsSync, _partyRoles, _bossmod, _zonemod);
-        _fantasia = new FantasiaSuite(_dalamud);
+        _fantasia = new FantasiaSuite(_dalamud,_bossmod);
 
         _dalamud.UiBuilder.DisableAutomaticUiHide = true;
         _dalamud.UiBuilder.Draw += _frame.Run;

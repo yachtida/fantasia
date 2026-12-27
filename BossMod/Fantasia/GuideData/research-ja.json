@@ -1,0 +1,724 @@
+{
+  "schema": 1,
+  "bosses": {
+    "31:D051DemonTome": [
+      "中央・両端へ交互に来る直線範囲はその都度安地へ。",
+      "本が閉じ始めたら、側面の通路を使って反対側へ移動。閉じる側に残らない。",
+      "床が凍ったら移動入力で滑る。方向を決めて短く入力する。"
+    ],
+    "31:D052Byblos": [
+      "本の上へ飛び無敵になったら、出現した64ページを倒す。",
+      "撃破で自分と光球がつながったら、球をボスまで誘導して無敵を解除。",
+      "風のもやには触れず、ボスの正面直線攻撃から横へ。"
+    ],
+    "38:D061Regula": [
+      "魔導タレットが出たらボスより優先。自爆前に倒す。",
+      "側面に移動して正面の直線を避け、広い後方以外の攻撃ではボスの背後へ。",
+      "拘束された味方の周囲には近寄らない。"
+    ],
+    "38:D062Harmachis": [
+      "視線の予兆は顔を背ける。",
+      "オレンジのバリスティックミサイル円には対象を含め2人入る。通常の頭割りとは区別。"
+    ],
+    "38:D063LahabreaIgeyorhm": [
+      "2体を両方倒す必要がある。片方だけに偏りすぎない。",
+      "炎球＝爆発地点の外、氷球＝球の中心へ。線で結ばれた球は合流地点から攻撃。"
+    ],
+    "38:D064AscianPrime": [
+      "ダブルスフィアは短い線の組から発動。炎は合流地点から離れ、氷は合流地点へ。先に出る範囲を避けてから次の安地へ。",
+      "法則改変：鎖は相手から離れて切る、頭割りは集合、円は散開、ドーナツは穴へ。",
+      "中央の立体魔法陣を破壊。魔力が増える前に攻撃を集中。"
+    ],
+    "36:D011ToweringOliphant": [
+      "直線で狙われた味方への攻撃は途中で受けて分散する。扇形と個別円は他人に重ねない。",
+      "ノックバックを伴う全体攻撃後はHPを回復。"
+    ],
+    "36:D012SerYuhelmeric": [
+      "ドーナツ範囲はボスに寄る。増援を優先して倒す。",
+      "ボスを死体・増援の円から出して戦う。"
+    ],
+    "36:D013Opinicus": [
+      "ホワール・ジェイルは中央の竜巻との間に瓦礫を挟む。ウィンターウィンドはボスとの間に瓦礫を挟む。",
+      "フリーフォール対象は味方と瓦礫を巻き込まない位置へ。"
+    ],
+    "37:D021Raskovnik": [
+      "吸い寄せの後、ボス中心の攻撃から離れる。",
+      "蜂の増援はボスに近づく前に処理。"
+    ],
+    "37:D022Myath": [
+      "緑の大きなスライムが湧いたら優先して倒し、ラストソングを阻止。",
+      "赤い頭割りと青い散開のマーカーを見分ける。"
+    ],
+    "37:D023Tioman": [
+      "コメット対象は端へ誘導し着弾から離れる。",
+      "無敵中は左右の翼を倒して解除。"
+    ],
+    "39:D031Rangda": [
+      "雷の線がついたら外周の像へ近づいて移す。",
+      "雷放射はドーナツ型。ボスの近くへ。"
+    ],
+    "39:D032Gyascutus": [
+      "ガスの白い円を避け、ノックバック先に注意。"
+    ],
+    "39:D033Nidhogg": [
+      "漆黒の縛炎に仲間が捕まったら拘束を攻撃して解放。",
+      "外周からの直線突進を確認して横へ逃げる。"
+    ],
+    "34:D041SerAdelphel": [
+      "白い光球は爆発するため、その周辺から離れる。",
+      "全体攻撃の後はパーティのHPを確認。"
+    ],
+    "34:D042SerGrinnaux": [
+      "次元の裂け目を味方から離した位置に置く。",
+      "フェイスアンムーブは吹き飛ばし先が裂け目や危険床にならないように。"
+    ],
+    "34:D043SerCharibert": [
+      "聖なる鎖でつながれた2人は互いに離れて切る。",
+      "外周から歩いて来る騎兵の列は隙間を通る。",
+      "聖火が出現したら破壊し、次の全体攻撃を軽減。"
+    ],
+    "141:D111ZuroRoggo": [
+      "カエルの歌で拘束された味方を助けるため増援を撃破。",
+      "解除可能な脳しんとうはエスナ。"
+    ],
+    "141:D112Ziggy": [
+      "線がついたら隕石を間に挟んで攻撃を遮る。直後は隕石から離れる。"
+    ],
+    "141:D113Calcabrina": [
+      "拘束された仲間は小さい人形を壊すと解放できる。",
+      "視線攻撃では対象から顔を背ける。"
+    ],
+    "171:D131ChieftainMoglin": [
+      "無敵を維持するモーグリの増援を倒す。",
+      "倒れた増援は復活範囲から攻撃で押し出す。"
+    ],
+    "171:D132Poqhiraj": [
+      "吹き飛ばしでは壊れていない壁の方へ。",
+      "マーカーの範囲を壁に重ねて壊さないように。"
+    ],
+    "171:D133Hraesvelgr": [
+      "発光していない側の翼へ逃げる。",
+      "突進後の跡地へ移動。アク・モーンは連続頭割りなので最後まで集合。"
+    ],
+    "182:D151NuzalHueloc": [
+      "ボスが上昇して無敵になったら、増援と空中装置を破壊。",
+      "落下の吹き上げでボスの下へ入り攻撃を再開。"
+    ],
+    "182:D152DotoliCiloc": [
+      "広い吹き飛ばしは安全な衝立を背に。個別マーカーは味方から離れて処理。"
+    ],
+    "182:D153TozolHuatotl": [
+      "召喚されたガルーダによる攻撃とボスの範囲を見分ける。頭割りは集合、個別円は散開。"
+    ],
+    "219:D171MagitekPredator": [
+      "増援を早めに処理。狙われた個人へのミサイルに備えてHPを保つ。"
+    ],
+    "219:D172ArmoredWeapon": [
+      "動体感知ジャマーのカウントが0になるとき、移動・アクションを止める。"
+    ],
+    "219:D173TheGriffin": [
+      "フラッシュパウダーは視線回避。ボスが端へ移動したら正面を離れる。",
+      "剣が並んだら近くの剣を1本破壊し安地を作る。拘束されたヒーラーの鎖を攻撃して助ける。"
+    ],
+    "238:D011Lugat": [
+      "半面攻撃に備えてボスの近くに立ち、反対側へ素早く移動。"
+    ],
+    "238:DO12TheGovernor": [
+      "引き寄せられ、線でつながったらボスとの距離を取って解除。人影が攻撃する方向を避ける。"
+    ],
+    "238:D013Lorelei": [
+      "デスマーチの詠唱完了前に、強制移動しても危険床に入らない向きに調整。"
+    ],
+    "235:D021Amikiri": [
+      "増援のカミキリの脚を優先して倒す。個人マーカーは散開。"
+    ],
+    "235:D022RubyPrincess": [
+      "誘惑の詠唱中、近くの玉手箱に触れて老化状態になり誘惑を回避。",
+      "追尾する噴火範囲は味方から離れて外周へ誘導し続ける。"
+    ],
+    "235:D023ShisuiYohi": [
+      "増援のサメを処理。ボスの視線攻撃から顔を背ける。"
+    ],
+    "240:D031Garula": [
+      "突進の線には入らない。突進先の獣が続けて攻撃するので距離を取る。"
+    ],
+    "240:D032HunterOfBardam": [
+      "試練は攻撃ではなく回避が目的。床予兆・視線・頭上マーカーを順に確認し、安全地帯を移動する。"
+    ],
+    "240:D033Yol": [
+      "羽の攻撃に合わせて安全な中央や反対側へ。全体攻撃に回復。"
+    ],
+    "241:D041MagitekRearguard": [
+      "黄色いビットの進行経路と爆発範囲に近づかない。"
+    ],
+    "241:D042MagitekHexadrone": [
+      "細いレーザー予兆を見て移動。太くなった線はノックバックを受けるため通らない。塔と頭割りも忘れずに。"
+    ],
+    "241:D043HypertunedGrynewaht": [
+      "連続銃撃の対象はHPを維持。爆弾マーカーは味方から十分離して置く。チェーンソーは正面から避ける。"
+    ],
+    "242:D051MagnaRoader": [
+      "後輪が赤く光ったら強攻撃。増援を倒して大砲でボスを止める。"
+    ],
+    "242:D052SubjectNumberXXIV": [
+      "塔が出現したら1人ずつ入り、その他の範囲を避ける。"
+    ],
+    "242:D053Inferno": [
+      "タンクの解除可能な継続ダメージにエスナ。増援との線が付いたら捕まらないよう距離を取る。"
+    ],
+    "247:D061MagitekScorpion": [
+      "追尾する床攻撃を味方から離れた場所へ誘導。"
+    ],
+    "247:D062AulusMalAsina": [
+      "幽体離脱後はレーザーを避けつつ自分の身体へ戻る。"
+    ],
+    "247:D063ZenosYaeGalvus": [
+      "不動三段の前方から離れる。風は中央へ、雷は離れる、妖は重ならない。",
+      "剣が出たら煙や予兆を確認して安全な場所へ。"
+    ],
+    "4:D011Chopper": [
+      "範囲攻撃は予兆の外へ。"
+    ],
+    "4:D012CaptainMadison": [
+      "増援を処理しながらマディソンを攻撃。"
+    ],
+    "4:D012CaptainMadisonSecond": [
+      "再戦では犬などの増援を先に片付ける。"
+    ],
+    "4:D013DennTheOrcatoothed": [
+      "水面から泡が出る仕掛けは余裕があれば調べて増援を止める。"
+    ],
+    "6:D061ManorClaviger": [
+      "ボス中心のダークミストは離れて回避。タンク以外は正面を避ける。"
+    ],
+    "6:D062ManorSteward": [
+      "2体の敵を見て範囲攻撃を避ける。"
+    ],
+    "6:D063LadyAmandine": [
+      "増援が出たら優先して倒す。"
+    ],
+    "7:D041Firemane": [
+      "増援の火球がいる場合は爆発前に処理。"
+    ],
+    "7:D042ThunderclapGuivre": [
+      "床の円攻撃を避け、電撃の大範囲予兆から安全地帯へ。"
+    ],
+    "7:D043Tangata": [
+      "連続で広がる同心円を避ける。危険な増援を優先処理。"
+    ],
+    "9:D081Teratotaur": [
+      "死の宣告が付いたら光っている床を踏んで解除。エスナでは消せない。蜂の増援は優先。"
+    ],
+    "9:D082TempleGuardian": [
+      "ソウルストーンを壊して本体への攻撃を通す。"
+    ],
+    "9:D083Adjudicator": [
+      "増援のミスリルバージが作るビーム範囲を避ける。囲いの中に入って破壊する場合がある。"
+    ],
+    "10:D151KeeperOfHalidom": [
+      "吸い寄せ後のボス中心円から素早く離れる。"
+    ],
+    "10:D152GiantBavarois": [
+      "色の異なるスライム増援を処理。ボス正面を避ける。"
+    ],
+    "10:D153TonberryKing": [
+      "小トンベリを倒すとボスの恨みが蓄積。まとめて倒しすぎず、タンクは恨みの強攻撃前に防御。"
+    ],
+    "11:D101ChudoYudo": [
+      "ボスが移動したら背後の安全地帯へ追いかける。正面の強攻撃を味方に重ねない。"
+    ],
+    "11:D102Koshchei": [
+      "動き出す竜巻の方向を見て避ける。"
+    ],
+    "11:D103Isgebind": [
+      "飛行中の横断突進は予兆を見て横へ。着地時の全体攻撃は回復。"
+    ],
+    "13:D111AllSeeingEye": [
+      "7.4改修後はクリスタルへの移動が不要。直線ビームと円予兆を回避。"
+    ],
+    "13:D112Taulurd": [
+      "表示される範囲を避ける。"
+    ],
+    "13:D113Batraal": [
+      "線で結ばれた結晶が出たら破壊を優先し、ボスの直線から外れる。"
+    ],
+    "5:D121Locksmith": [
+      "ゴールドラングの蓄積が3以上ならモルボルの実を食べて解除。全体攻撃に回復。"
+    ],
+    "5:D122Coincounter": [
+      "広い回転攻撃は離れ、直線・前方攻撃から横へ。"
+    ],
+    "5:D123MisersMistress": [
+      "デバフの蓄積が3以上なら実を食べる。臭い息の正面から離れ、発芽する増援を処理。"
+    ],
+    "12:D092GiantTunnelWorm": [
+      "泥の継続デバフはエスナで解除可能。地面からの砂柱とボス出現範囲を避ける。"
+    ],
+    "20:D223GobmachineG6": [
+      "爆弾が大量に落ちたら攻撃で外側へ弾き、爆発前に安全地帯を作る。"
+    ],
+    "23:D231Sasquatch": [
+      "胸を叩き続ける連続全体攻撃は強くなるため、バナナを落として食べさせ中断する。"
+    ],
+    "26:D282SabotenderEmperatriz": [
+      "長い10万本の針を止めるには、ボス付近で増援の爆発を起こす。護衛の増援を処理。"
+    ],
+    "29:D311Anchag": [
+      "線が付き連続攻撃される時は石像を間に挟んで遮る。突進マーカーは味方を巻き込まない。"
+    ],
+    "30:D301FrumiousKoheelJa": [
+      "地面に立った槍を優先して破壊。正面扇形の外へ。"
+    ],
+    "30:D302SlithyZoloolJa": [
+      "旗の近くの効果と変身に注意。状態変化を確認し、範囲を避ける。"
+    ],
+    "33:D071Nunyenunc": [
+      "ボスが消えたら霧の中で影を探して倒し、羽根の増援は爆発前に破壊。"
+    ],
+    "33:D072CanuVanu": [
+      "魔法陣に入ったトーテムは外へ運び出す。"
+    ],
+    "33:D073Waukkeon": [
+      "増援を優先。タービンは吹き飛ばしなので落下しない位置へ。"
+    ],
+    "35:D081PhantomRay": [
+      "連続する範囲攻撃を予兆に合わせて回避。"
+    ],
+    "35:D082Minotaur": [
+      "大技の詠唱が始まったら外周の培養器を調べ、出現した敵を倒して阻止。"
+    ],
+    "35:D083TheCurator": [
+      "爆弾デバフを付けられた味方はエスナで解除。地雷から離れ、増援を処理。"
+    ],
+    "834:D073YokHuyAttestant": [
+      "古い石像が向いた方向の直線攻撃を避ける。像ごとに射程が違うので横へ。祭壇の周囲に円が出たら離れる。"
+    ],
+    "896:D112GalateaMagna": [
+      "ワクシングは外→内、ウェイニングは内→外。2連続範囲の順序に注意。",
+      "塔を各1人で踏み、視線は顔を背ける。エスナ可能な死の宣告は解除。"
+    ],
+    "31:D053EverlivingBibliotaph": [
+      "赤マーカーが付いたらパーティから離れて範囲を処理。",
+      "妖異召喚：床の円に立った光柱の数だけ、同時にプレイヤーが乗る。",
+      "外周へのドーナツ攻撃は中央寄り、ボス中心円は外側へ。"
+    ],
+    "8:D120Hellbender": [
+      "泡に拘束された味方を救出するため、クィアバブルを攻撃して壊す。"
+    ],
+    "1:SyntheticCoeurl1": [
+      "アシッドミストで毒が付く。エスナでなくHP回復を優先。"
+    ],
+    "1:SyntheticCoeurl2": [
+      "毒を付与する増援が出現。まとめて処理しながらHPを維持。"
+    ],
+    "1:D053Graffias": [
+      "毒尾を狙えるようになったら破壊。毒沼の拡大を防ぐ。",
+      "コチュー繭は爆発するので円予兆の外へ。"
+    ],
+    "2:D021VoidSoulcounter": [
+      "ボス正面の扇形を避ける。撃破したら祭壇の邪教の宝珠を調べる。"
+    ],
+    "2:D022GalvanthTheDominator": [
+      "線でつながれている増援がボスを無敵にする。増援を先に倒す。"
+    ],
+    "659:D052ForgivenApathy": [
+      "大きな敵の周囲に複数の範囲攻撃。壁が崩れるまで周囲の増援もすべて倒す。"
+    ],
+    "659:D054ForgivenRevelry": [
+      "巨大な敵と周囲の敵を倒して進む。広い扇形の予兆を横へ回避。"
+    ],
+    "35:D080VioletControlUnit": [
+      "制御装置が操作可能になったら調べて先へ進む。"
+    ],
+    "35:D080FlawlessNaga": [
+      "長い詠唱で中断可能なものは止める。キマイラの雷電は近く、氷結は離れる。"
+    ],
+    "27:D260NorthernBateleur": [
+      "風の危険範囲から外れる。"
+    ],
+    "536:D120RiverHikagiri": [
+      "水流の吹き飛ばしに備えて壁の裏へ退避する。"
+    ],
+    "611:D0150ScholaMarkIIColossus": [
+      "自爆詠唱は阻止。盾に守られる位置があれば利用する。"
+    ]
+  },
+  "routes": {
+    "31": [
+      {
+        "before": 2,
+        "text": "64ページの直線攻撃を味方と重ねない。特殊なデバフ「悲嘆」は対象への励ます・なぐさめるエモートで解除可能。"
+      }
+    ],
+    "38": [
+      {
+        "before": 2,
+        "text": "培養システムを攻撃すると追加の敵が出現。タンクは増援を拾い、範囲攻撃でまとめて処理。"
+      },
+      {
+        "before": 3,
+        "text": "クローン・サーマタージの石化攻撃に注意。詠唱中断できるものは止める。"
+      }
+    ],
+    "37": [
+      {
+        "before": 1,
+        "text": "竜毒草を先に破壊すると花粉の増殖を抑えられる。毒の床に入らない。"
+      }
+    ],
+    "141": [
+      {
+        "before": 1,
+        "text": "ビフェリケラスを先に倒すと麻痺を受けにくい。"
+      }
+    ],
+    "182": [
+      {
+        "before": 1,
+        "text": "道中の落石に当たらない。敵を落石範囲に誘導できれば弱体化する。"
+      }
+    ],
+    "219": [
+      {
+        "before": 1,
+        "text": "スカイアーマーの線が付いたプレイヤーはタンクが集めた敵の近くへ寄せる。"
+      }
+    ],
+    "238": [
+      {
+        "before": 3,
+        "text": "レイスの吸引系の長い詠唱は中断可能なら止める。"
+      }
+    ],
+    "240": [
+      {
+        "before": 3,
+        "text": "奥から巨大な岩が転がって来る通路。岩の進路から外れる。"
+      }
+    ],
+    "241": [
+      {
+        "before": 3,
+        "text": "ドマ・アームドウェポンの大きなランチャー範囲、追加で出現する敵に注意。"
+      }
+    ],
+    "4": [
+      {
+        "before": 1,
+        "text": "道中のメモが示した色の珊瑚を調べ、正しい仕掛けを開く。"
+      },
+      {
+        "before": 3,
+        "text": "敵から鍵を回収し、鍵付きの扉を開いて進む。"
+      }
+    ],
+    "6": [
+      {
+        "before": 1,
+        "text": "小さな鍵を拾ってメインの扉を開く。不要な小部屋に寄らなくても進める。"
+      }
+    ],
+    "9": [
+      {
+        "before": 1,
+        "text": "蜂のファイナルスピアは危険。早めに倒す。"
+      },
+      {
+        "before": 2,
+        "text": "アヴォアドポアは7.2以降、マス上で倒せば扉が開く。"
+      },
+      {
+        "before": 3,
+        "text": "真理の天秤は石像がなくても触れて出現する敵を倒せば進める。"
+      }
+    ],
+    "25": [
+      {
+        "before": 2,
+        "text": "ドラゴンブラッド詠唱中の敵を優先。大砲を操作して外の竜を撃ち、増援を処理して進む。"
+      }
+    ],
+    "41": [
+      {
+        "before": 2,
+        "text": "蜂が増える区間では速やかに壁を破壊。敵の増援と範囲に注意。"
+      }
+    ],
+    "221": [
+      {
+        "before": 3,
+        "text": "長い詠唱のあるスライムを優先して処理し、床の蒸気から離れる。"
+      }
+    ],
+    "285": [
+      {
+        "before": 1,
+        "text": "キマイラの氷結は離れ、雷電は近づく。中断可能な詠唱は止める。"
+      }
+    ],
+    "2": [
+      {
+        "before": 2,
+        "text": "祭壇の宝珠を調べて封印を解く。"
+      },
+      {
+        "before": 3,
+        "text": "封印結界は付近の邪教の念珠を回収して開ける。"
+      },
+      {
+        "before": 4,
+        "text": "最後の祭壇には宝珠が2つあるので両方を調べる。"
+      }
+    ],
+    "834": [
+      {
+        "before": 3,
+        "text": "ヨカフイの大型敵は側面の像を線でつなぎ直線攻撃を放つ。像の正面を避ける。"
+      }
+    ],
+    "659": [
+      {
+        "before": 2,
+        "text": "大きな罪喰いを倒しても、周辺の敵を全滅させるまで障壁は開かない。"
+      },
+      {
+        "before": 3,
+        "text": "巨大な敵の広い範囲攻撃に注意。味方のHPと退避先を確認。"
+      }
+    ]
+  },
+  "sources": {
+    "31": [
+      "https://www.nyacchi.com/gubal-library/",
+      "https://www.thonky.com/final-fantasy-xiv/duties/the-great-gubal-library",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "38": [
+      "https://www.thonky.com/final-fantasy-xiv/duties/aetherochemical-research-facility",
+      "https://poppoco.com/ff14-6-3-the-aetherochemical-research-facility-5628/",
+      "https://nowff14.blogspot.com/2020/05/Research-Facility.html",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "36": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "37": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "39": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "34": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "141": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "171": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "182": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "219": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "238": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "235": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "240": [
+      "https://tamaki-game.com/ff14-leveling-roulette",
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "241": [
+      "https://tamaki-game.com/ff14-leveling-roulette",
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "242": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "247": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "4": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3864158/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "6": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3864158/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "7": [
+      "https://jp.finalfantasyxiv.com/lodestone/playguide/db/duty/98319325b98/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "9": [
+      "https://nowff14.blogspot.com/2020/01/qarn.html",
+      "https://jp.finalfantasyxiv.com/lodestone/playguide/db/duty/b7a48152df9/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "10": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "11": [
+      "https://ff14beginnersite.com/dungeons-stone-vigil/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "13": [
+      "https://umadori-ff14.com/archives/62856761.html",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "5": [
+      "https://umadori-ff14.com/archives/62856761.html",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "12": [
+      "https://tamaki-game.com/ff14-leveling-roulette",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "20": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "23": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "26": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "29": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "30": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "33": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "35": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "834": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules",
+      "https://www.icy-veins.com/ffxiv/tender-valley-full-dungeon-guide"
+    ],
+    "896": [
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "25": [
+      "https://nowff14.blogspot.com/2020/03/StoneVigil-Hard.html",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "41": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "221": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3869424/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "285": [
+      "https://jp.finalfantasyxiv.com/lodestone/character/4053609/blog/3873831/",
+      "https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/main/BossMod/Modules"
+    ],
+    "1": [
+      "https://ru-eka.com/archives/864",
+      "https://tamaki-game.com/ff14-totorak"
+    ],
+    "2": [
+      "https://ff14beginnersite.com/dungeons-tamtara/",
+      "https://jp.finalfantasyxiv.com/lodestone/playguide/db/duty/29e71c3b0a0/"
+    ],
+    "659": [
+      "https://www.thonky.com/final-fantasy-xiv/duties/mt-gulg",
+      "https://gamerescape.com/2019/07/13/ffxiv-shadowbringers-guide-mt-gulg/"
+    ]
+  },
+  "reviewedDuties": [
+    1,
+    2,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    12,
+    13,
+    20,
+    23,
+    26,
+    29,
+    30,
+    31,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    141,
+    171,
+    182,
+    219,
+    235,
+    238,
+    240,
+    241,
+    242,
+    247,
+    659,
+    834,
+    896
+  ],
+  "synthetic": [
+    {
+      "cfc": 1,
+      "nameId": 442,
+      "module": "SyntheticCoeurl1",
+      "kind": "boss",
+      "dungeon": true,
+      "sort": 10,
+      "variant": 1,
+      "notes": [
+        "アシッドミストで毒が付く。エスナでなくHP回復を優先。"
+      ],
+      "cards": [],
+      "source": "researched"
+    },
+    {
+      "cfc": 1,
+      "nameId": 442,
+      "module": "SyntheticCoeurl2",
+      "kind": "boss",
+      "dungeon": true,
+      "sort": 20,
+      "variant": 2,
+      "notes": [
+        "毒を付与する増援が出現。まとめて処理しながらHPを維持。"
+      ],
+      "cards": [],
+      "source": "researched"
+    }
+  ]
+}

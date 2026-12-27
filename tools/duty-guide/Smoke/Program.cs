@@ -1,0 +1,20 @@
+using BossMod;
+int n=0;
+void Check(bool ok){n++;if(!ok)throw new Exception($"Check {n} failed");}
+var p=new DutyGuideProgress();
+p.Enter(31,3);Check(p.Next==0&&p.Visible==0&&!p.Ended);
+p.Observe(0);Check(p.Active==0&&p.Completed==-1);
+p.Defeated(0,false);Check(p.Active==0&&p.Completed==-1);
+p.Wipe();Check(p.Active==-1&&p.Next==0);
+p.Observe(0);p.Defeated(0,true);Check(p.Completed==0&&p.Next==1&&p.Active==-1);
+p.Observe(0);Check(p.Active==-1);
+p.Observe(1);p.Wipe();Check(p.Next==1&&p.Completed==0);
+p.Observe(2);Check(p.Active==2&&p.Completed==1);
+p.Defeated(1,true);Check(p.Active==2&&!p.Ended);
+p.Defeated(2,true);Check(p.Ended&&p.Next==-1&&p.Visible==-1);
+p.Enter(31,3);Check(p.Next==0&&p.Completed==-1&&!p.Ended);
+p.Observe(-1);p.Observe(3);Check(p.Active==-1);
+p.Observe(1);Check(p.Completed==0&&p.Active==1);
+p.Finish();Check(p.Ended&&p.Completed==2&&p.Next==-1);
+p.Enter(0,0);Check(p.Next==-1);
+Console.WriteLine($"PASS {n}/{n} progression checks");
