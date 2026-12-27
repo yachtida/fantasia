@@ -1,5 +1,5 @@
 name: Fantasia Release
-# Pinned licensed DotRecast payload and opt-in post-exit patch helper.
+# Pinned payload and native navigation UI.
 on:
   push:
     branches: [main]

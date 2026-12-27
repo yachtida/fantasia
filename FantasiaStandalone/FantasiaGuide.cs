@@ -645,7 +645,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
             string name=c.Name.ToString();
             if(name.Length==0||!name.Contains(filter,StringComparison.OrdinalIgnoreCase))continue;
             var quest=UnlockQuest(c);
-            string objective=quest is Quest q?"解放："+q.Name:"関連クエストなし / 必要IL "+c.ItemLevelRequired;
+            string objective=quest is Quest q?"解放："+q.Name.ToString():"関連クエストなし / 必要IL "+c.ItemLevelRequired;
             List<string> prerequisiteNames=[];
             if(quest is Quest prev)foreach(var prerequisite in prev.PreviousQuest)if(prerequisite.RowId!=0&&!Complete(prerequisite.RowId))prerequisiteNames.Add(QuestName(prerequisite.RowId));
             string prereq=string.Join(" / ",prerequisiteNames);
