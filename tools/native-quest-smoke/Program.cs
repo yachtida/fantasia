@@ -18,7 +18,7 @@ C(NativeQuestModel.PageLabel(23,23)=="3 / 3");
 C(NativeQuestModel.PageLabel(0,0)=="0 / 0");
 NativeNavItem Item(uint id,string title="")=>new(NativeNavKind.Quest,id,0,null,true,title,"","","",[]);
 var oldList=Enumerable.Range(1,23).Select(i=>Item((uint)i)).ToList();
-var newList=NativeQuestModel.StableCards(oldList,oldList.Reverse().Select(x=>x with {Title="new"}).Append(Item(12)).Append(Item(24)));
+var newList=NativeQuestModel.StableCards(oldList,oldList.AsEnumerable().Reverse().Select(x=>x with {Title="new"}).Append(Item(12)).Append(Item(24)));
 C(newList.Select(x=>x.Id).SequenceEqual(Enumerable.Range(1,24).Select(x=>(uint)x)));
 C(newList.All(x=>x.Id==24||x.Title=="new"));
 C(newList.Skip(10).Take(10).Select(x=>x.Id).SequenceEqual(Enumerable.Range(11,10).Select(x=>(uint)x)));

@@ -109,7 +109,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
     private static readonly Vector4 Gold=new(1f,.86f,.61f,1f),White=new(.98f,.96f,.90f,1f),Muted=new(.84f,.82f,.76f,1f);
     private TextNode AddText(float x,float y,float width,float height,uint font,Vector4 color,bool multiline=false)
     {
-        var node=new TextNode{Position=ContentStartPosition+new Vector2(x,y),Size=new(width,height),FontSize=font,TextColor=color,LineSpacing=2};
+        var node=new TextNode{Position=ContentStartPosition+new Vector2(x,y),Size=new(width,height),FontSize=font,TextColor=color,LineSpacing=font+2};
         if(multiline)node.AddTextFlags(TextFlags.MultiLine,TextFlags.WordWrap);
         else node.AddTextFlags(TextFlags.Ellipsis);
         node.AttachNode(this);return node;
