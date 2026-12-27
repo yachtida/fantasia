@@ -1,5 +1,5 @@
 name: Fantasia Release
-# Bound smart teleport comparison time, cancel only owned search.
+# Bound smart teleport comparison time; verify cancellation token in IPC mock.
 on:
   push:
     branches: [main]
