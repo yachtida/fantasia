@@ -26,6 +26,7 @@ public sealed class FantasiaOptions
     public int Volume = 45;
     public bool Gear = true;
     public bool Navigation = true;
+    public bool AutoFly = true;
     public bool Greetings;
     public string Start = "よろしくお願いします！";
     public string End = "お疲れ様でした！";
@@ -69,7 +70,7 @@ internal sealed class FantasiaSuite : IDisposable
         catch { _config = new(); }
         if (_config.Bindings.Length != 4) _config.Bindings = new FantasiaOptions().Bindings;
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
-        _currentMove = new();
+        _currentMove = new(){PreferFlight=_config.AutoFly};
         _questionable = new(_currentMove);
         _guide = new(_currentMove,_questionable);
         _dutyGuide = new(_config,manager);
@@ -80,7 +81,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, _) => Open()) { HelpMessage = "Fantasia 設定" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -216,7 +217,7 @@ internal sealed class FantasiaSuite : IDisposable
                 if (ImGui.BeginTabItem("探索"))
                 {
                     if (ImGui.Checkbox("探索ナビ", ref _config.Navigation)) Save();
-                    if (_config.Navigation) _guide.DrawNavigation();
+                    if (_config.Navigation) { if(ImGui.Checkbox("飛行可能なら飛行を優先",ref _config.AutoFly)){_currentMove.PreferFlight=_config.AutoFly;Save();} _guide.DrawNavigation(); }
                     ImGui.EndTabItem();
                 }
                 if (ImGui.BeginTabItem("挨拶"))

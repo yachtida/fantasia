@@ -1,4 +1,7 @@
 using BossMod;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Dalamud.Game.ClientState.Conditions;
 var api=Service.PluginInterface;
 var nav=new FantasiaCurrentMove();
@@ -23,4 +26,34 @@ nav.Start(10,dest);api.Next.SetResult([dest]);nav.Update();Check(api.Moves==2&&n
 Service.Condition[ConditionFlag.InCombat]=true;nav.Update();Check(api.Stops==2&&!nav.Busy);Service.Condition[ConditionFlag.InCombat]=false;
 nav.Start(10,dest);var zoned=api.Next;Service.ClientState.TerritoryType=11;nav.Update();zoned.SetResult([dest]);nav.Update();Check(api.Moves==2&&!nav.Busy);
 nav.Dispose();Check(api.Stops==2);
+Service.ClientState.TerritoryType=10;
+unsafe
+{
+    var player=PlayerState.Instance();
+    player->CanFly=true;player->NumOwnedMounts=1;
+    Service.Condition[ConditionFlag.Mounted]=true;
+    nav.Start(10,dest);Check(api.LastFindFly);
+    api.Next.SetResult([dest]);nav.Update();Check(api.LastMoveFly&&nav.Busy);
+    nav.Cancel();
+    Service.Condition[ConditionFlag.Mounted]=false;
+    nav.Start(10,dest);Check(nav.Busy);nav.Update();Check(ActionManager.MountRequests==1);
+    nav.Update();Check(ActionManager.MountRequests==1);
+    Service.Condition[ConditionFlag.Mounted]=true;nav.Update();Check(api.LastFindFly);
+    api.Next.SetResult([dest]);nav.Update();Check(api.LastMoveFly);
+    nav.Cancel();Service.Condition[ConditionFlag.Mounted]=false;
+    ActionManager.MountAvailable=false;nav.Start(10,dest);nav.Update();Check(!api.LastFindFly);
+    nav.Cancel();ActionManager.MountAvailable=true;
+    nav.PreferFlight=false;nav.Start(10,dest);Check(!api.LastFindFly);nav.Cancel();
+    nav.PreferFlight=true;Service.Condition[ConditionFlag.Mounted]=true;
+    nav.Start(10,dest);api.Next.SetResult([]);nav.Update();Check(nav.Busy&&!api.LastFindFly);
+    nav.Cancel();
+    Service.Condition[ConditionFlag.InFlight]=true;nav.Start(10,dest);Check(api.LastFindFly);
+    api.Next.SetResult([]);nav.Update();Check(!nav.Busy);
+    Service.Condition[ConditionFlag.InFlight]=false;
+    player->CanFly=false;nav.Start(10,dest);Check(!api.LastFindFly);nav.Cancel();
+    var map=AgentMap.Instance();map->FlagMarkerCount=1;map->CurrentMapId=50;
+    AgentMap.Markers[0]=new(){TerritoryId=11,MapId=50};api.Flag=dest;
+    nav.StartFlag();Check(!nav.Busy);
+    AgentMap.Markers[0]=new(){TerritoryId=10,MapId=50};nav.StartFlag();Check(nav.Busy&&!api.LastFindFly);nav.Cancel();
+}
 Console.WriteLine($"PASS {n}/{n} vnavmesh integration checks (mock IPC)");

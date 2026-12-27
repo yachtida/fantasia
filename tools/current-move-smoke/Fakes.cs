@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace Dalamud.Game.ClientState.Conditions
 {
-    public enum ConditionFlag { InCombat, BoundByDuty, BetweenAreas, WatchingCutscene, WatchingCutscene78, OccupiedInCutSceneEvent }
+    public enum ConditionFlag { InCombat, BoundByDuty, BetweenAreas, WatchingCutscene, WatchingCutscene78, OccupiedInCutSceneEvent, Mounted, InFlight, Diving }
 }
 namespace Dalamud.Plugin.Ipc
 {
@@ -29,7 +29,8 @@ namespace BossMod
     internal class FakeLogger { public void Debug(Exception _,string __){} }
     internal class FakePI
     {
-        public bool Ready=true, Running, OtherPending;
+        public bool Ready=true, Running, OtherPending, LastFindFly, LastMoveFly;
+        public Vector3? Flag;
         public int Moves, Stops, Requests;
         public TaskCompletionSource<List<Vector3>> Next=new();
         private sealed class Gate<R>(Func<R> f,Action? action=null) : ICallGateSubscriber<R>
@@ -37,9 +38,45 @@ namespace BossMod
         private sealed class Move<A,B,R>(Action<A,B> a):ICallGateSubscriber<A,B,R>{public void InvokeAction(A x,B y)=>a(x,y);}
         private sealed class Find<A,B,C,D,R>(Func<A,B,C,D,R> f):ICallGateSubscriber<A,B,C,D,R>{public R InvokeFunc(A a,B b,C c,D d)=>f(a,b,c,d);}
         public ICallGateSubscriber<R> GetIpcSubscriber<R>(string n)=>new Gate<R>(
-            ()=> (R)(object)(n.Contains("IsReady") ? Ready : n.Contains("IsRunning") ? Running : OtherPending),
+            ()=> n.Contains("FlagToPoint") ? (R)(object?)Flag! : (R)(object)(n.Contains("IsReady") ? Ready : n.Contains("IsRunning") ? Running : OtherPending),
             ()=>{Stops++;Running=false;});
-        public ICallGateSubscriber<A,B,R> GetIpcSubscriber<A,B,R>(string n)=>new Move<A,B,R>((a,b)=>{Moves++;Running=true;});
-        public ICallGateSubscriber<A,B,C,D,R> GetIpcSubscriber<A,B,C,D,R>(string n)=>new Find<A,B,C,D,R>((a,b,c,d)=>{Requests++;Next=new();return (R)(object)Next.Task;});
+        public ICallGateSubscriber<A,B,R> GetIpcSubscriber<A,B,R>(string n)=>new Move<A,B,R>((a,b)=>{Moves++;LastMoveFly=(bool)(object)b!;Running=true;});
+        public ICallGateSubscriber<A,B,C,D,R> GetIpcSubscriber<A,B,C,D,R>(string n)=>new Find<A,B,C,D,R>((a,b,c,d)=>{Requests++;LastFindFly=(bool)(object)c!;Next=new();return (R)(object)Next.Task;});
+    }
+}
+
+namespace FFXIVClientStructs.FFXIV.Client.Game.UI
+{
+    public unsafe struct PlayerState
+    {
+        public bool CanFly;
+        public ushort NumOwnedMounts;
+        private static PlayerState* _instance=(PlayerState*)System.Runtime.InteropServices.NativeMemory.AllocZeroed((nuint)sizeof(PlayerState));
+        public static PlayerState* Instance()=>_instance;
+    }
+}
+namespace FFXIVClientStructs.FFXIV.Client.Game
+{
+    public enum ActionType { GeneralAction }
+    public unsafe struct ActionManager
+    {
+        private static ActionManager* _instance=(ActionManager*)System.Runtime.InteropServices.NativeMemory.AllocZeroed((nuint)sizeof(ActionManager));
+        public static ActionManager* Instance()=>_instance;
+        public static int MountRequests;
+        public static bool MountAvailable=true;
+        public uint GetActionStatus(ActionType t,uint id)=>MountAvailable?0u:1u;
+        public bool UseAction(ActionType t,uint id){MountRequests++;return MountAvailable&&id==9;}
+    }
+}
+namespace FFXIVClientStructs.FFXIV.Client.UI.Agent
+{
+    public struct FlagMarker {public uint TerritoryId,MapId;}
+    public unsafe struct AgentMap
+    {
+        public uint FlagMarkerCount,CurrentMapId;
+        public static FlagMarker[] Markers=new FlagMarker[1];
+        public FlagMarker[] FlagMapMarkers=>Markers;
+        private static AgentMap* _instance=(AgentMap*)System.Runtime.InteropServices.NativeMemory.AllocZeroed((nuint)sizeof(AgentMap));
+        public static AgentMap* Instance()=>_instance;
     }
 }

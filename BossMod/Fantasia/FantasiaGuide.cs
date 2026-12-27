@@ -204,6 +204,9 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
     public unsafe void DrawNavigation()
     {
         if(!Service.PlayerState.IsLoaded){ImGui.TextDisabled("ログイン後に利用できます。");return;}
+        if(!questionable.Running&&ImGui.SmallButton("地図の旗へ移動"))currentMove.StartFlag();
+        if(currentMove.Busy){ImGui.SameLine();if(ImGui.SmallButton("移動中止##flag"))currentMove.Cancel();}
+        ImGui.TextWrapped(currentMove.Status);
         if(ImGui.BeginTabBar("GuideTabs"))
         {
             if(ImGui.BeginTabItem("風脈")){DrawCurrents();ImGui.EndTabItem();}
