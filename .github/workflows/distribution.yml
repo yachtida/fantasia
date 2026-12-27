@@ -10,7 +10,7 @@ on:
       version:
         description: 'Assembly version (four numbers)'
         required: true
-        default: '0.12.31.0'
+        default: '0.12.32.0'
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.12.31.0' }}
+      VERSION: ${{ inputs.version || '0.12.32.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -98,7 +98,7 @@ jobs:
             echo "This version already exists; increment the version instead of replacing it."
             exit 1
           fi
-          gh release create "$tag" dist/latest.zip dist/pluginmaster.json --target "$GITHUB_SHA" --title "Fantasia $VERSION" --notes "Dalamud API 15. Build and automated tests passed; in-game verification pending." --latest
+          gh release create "$tag" dist/latest.zip dist/pluginmaster.json dist/icon.png --target "$GITHUB_SHA" --title "Fantasia $VERSION" --notes "Dalamud API 15. Build and automated tests passed; in-game verification pending." --latest
 
 
 # Retry MTR integration build after syntax correction.

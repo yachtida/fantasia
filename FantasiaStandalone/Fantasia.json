@@ -20,7 +20,7 @@
   "CanUnloadAsync": false,
   "LoadPriority": 0,
   "IsTestingExclusive": false,
-  "IconUrl": "",
+  "IconUrl": "https://raw.githubusercontent.com/yachtida/fantasia/main/images/icon.png",
   "Punchline": "日本語攻略・装備・探索・挨拶。単体で動く軽量ガイド。",
   "AcceptsFeedback": false,
   "ImageUrls": []

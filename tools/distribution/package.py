@@ -33,6 +33,14 @@ def main():
     repo_url = f"https://github.com/{args.repo}"
     manifest["RepoUrl"] = repo_url
     args.output.mkdir(parents=True, exist_ok=True)
+    icon = (root / "images" / "icon.png").read_bytes()
+    if icon[:8] != b'\x89PNG\r\n\x1a\n' or len(icon) < 24:
+        p.error("invalid plugin icon PNG")
+    width, height = int.from_bytes(icon[16:20], 'big'), int.from_bytes(icon[20:24], 'big')
+    if width != height or not 64 <= width <= 512:
+        p.error("plugin icon must be square and 64–512 pixels")
+    (args.output / "icon.png").write_bytes(icon)
+    manifest["IconUrl"] = f"{repo_url}/releases/download/v{args.version}/icon.png"
     archive = args.output / "latest.zip"
     with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=6) as z:
         for name in PLUGIN_FILES:
@@ -51,7 +59,9 @@ def main():
     with ZipFile(archive) as z:
         assert z.testzip() is None
         assert set(z.namelist()) == set(PLUGIN_FILES) | set(LICENSE_FILES) | {"README-Fantasia.md"}
-        assert json.loads(z.read("Fantasia.json"))["AssemblyVersion"] == index["AssemblyVersion"]
+        archive_manifest = json.loads(z.read("Fantasia.json"))
+        assert archive_manifest["AssemblyVersion"] == index["AssemblyVersion"]
+        assert archive_manifest["IconUrl"] == index["IconUrl"] and index["IconUrl"].endswith("/icon.png")
     print(f"Packaged {args.version}: {archive.stat().st_size} bytes")
 
 if __name__ == "__main__":
