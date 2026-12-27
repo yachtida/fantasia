@@ -44,6 +44,19 @@ internal static class NativeFinderLayout
         }
         return result;
     }
+    // Anchor beside the base game window, not inside its content pane.
+    public static (float X,float Y) TabPosition(float x,float y,float width,float height,float tabWidth,float tabHeight,float screenWidth,float screenHeight)
+    {
+        const float gap=4;
+        float maxX=Math.Max(0,screenWidth-tabWidth),maxY=Math.Max(0,screenHeight-tabHeight);
+        float right=x+width+gap,left=x-tabWidth-gap,above=y-tabHeight-gap,below=y+height+gap;
+        if(right<=maxX)return (Math.Clamp(right,0,maxX),Math.Clamp(y,0,maxY));
+        if(left>=0)return (Math.Clamp(left,0,maxX),Math.Clamp(y,0,maxY));
+        if(above>=0)return (Math.Clamp(x+width-tabWidth,0,maxX),Math.Clamp(above,0,maxY));
+        if(below<=maxY)return (Math.Clamp(x+width-tabWidth,0,maxX),Math.Clamp(below,0,maxY));
+        // Fullscreen CF: reserve the smallest possible footprint at its top edge.
+        return (Math.Clamp(x+width-tabWidth-36,0,maxX),Math.Clamp(y,0,maxY));
+    }
     public static int ClampScroll(int pixels,int max)=>Math.Clamp(pixels,0,Math.Max(0,max));
     // PadData reports up as positive; scroll position increases downwards.
     public static float StickScroll(int axis,long elapsedMs)

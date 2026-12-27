@@ -12,6 +12,9 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
 {
     private readonly NativeFinderSession _session=new();
     private FinderMemoAddon? _addon;
+    private FinderMemoTab? _tab;
+    private bool _manualFromFinder,_tabClosing,_tabFailed;
+    private long _nextTabOpen;
     private NativeFinderContext? _manual;
     private bool _toggle,_disposed,_failed,_closing,_explicitOpen;
     private long _nextOpen;
@@ -24,7 +27,7 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
         if(!IsOpen||_closing)return false;
         _addon!.PageAcross(delta);return true;
     }
-    public void Update()
+    public unsafe void Update()
     {
         if(_disposed)return;
         SuppressOverlay=false;
@@ -33,9 +36,17 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
         {
             if(!guide.NativeFinderSafe)
             {
-                _session.Reset();_manual=null;_toggle=false;_explicitOpen=false;Close();return;
+                _session.Reset();_manual=null;_manualFromFinder=false;_toggle=false;_explicitOpen=false;CloseTab();Close();return;
             }
+            var finder=(AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address;
+            bool cfVisible=finder!=null&&finder->IsVisible;
+            UpdateTab(cfVisible?finder:null);
             var automatic=enabled()?guide.CurrentNativeFinder():null;
+            if(_manualFromFinder)
+            {
+                if(!cfVisible){_manual=null;_manualFromFinder=false;_explicitOpen=false;}
+                else if(_manual!=null)_manual=guide.SelectedFinder()??new NativeFinderContext(0,NativeFinderPhase.Manual);
+            }
             bool open=IsOpen;
             if(_closing)
             {
@@ -46,14 +57,14 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
             if(_toggle)
             {
                 _toggle=false;
-                if(open){_session.Dismiss();_manual=null;_explicitOpen=false;SuppressOverlay=automatic!=null;Close();return;}
+                if(open){_session.Dismiss();_manual=null;_manualFromFinder=false;_explicitOpen=false;SuppressOverlay=automatic!=null;Close();return;}
                 _session.Reopen();_explicitOpen=true;
-                if(automatic==null)_manual=guide.ManualNativeFinder();
+                if(automatic==null){_manual=cfVisible?guide.SelectedFinder()??new NativeFinderContext(0,NativeFinderPhase.Manual):guide.ManualNativeFinder();_manualFromFinder=cfVisible;}
             }
             // If a manually opened window is closed by the game's X/B/Esc,
             // do not reopen it until explicitly requested.
-            if(_manual!=null&&!open&&!_explicitOpen)_manual=null;
-            if(automatic!=null)_manual=null;
+            if(_manual!=null&&!open&&!_explicitOpen){_manual=null;_manualFromFinder=false;}
+            if(automatic!=null){_manual=null;_manualFromFinder=false;}
             var context=automatic??_manual;
             if(context==null){Close();return;}
             if(automatic!=null&&_session.Dismissed){SuppressOverlay=true;Close();return;}
@@ -84,10 +95,43 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
         }
         catch(Exception e)
         {
-            _failed=true;SuppressOverlay=false;Close();
+            _failed=true;SuppressOverlay=false;CloseTab();Close();
             Status="ネイティブ攻略メモを開始できませんでした。通常表示に戻しました。";
             Service.Logger.Error(e,"Fantasia native finder window");
         }
+    }
+    private unsafe void UpdateTab(AtkUnitBase* finder)
+    {
+        if(!enabled()||finder==null||_tabFailed){CloseTab();return;}
+        try
+        {
+            if(!runtime.Prepare())return;
+            _tab??=new FinderMemoTab(Toggle,()=>IsOpen)
+            {
+                InternalName="FantasiaFinderTab",Title="Fantasia",Subtitle="",Size=new(142,44),
+                RememberClosePosition=false,DisableClamping=false,RespectCloseAll=true,
+                DisableScaleContextOption=true,EnableContextMenu=false,OpenWindowSoundEffectId=0
+            };
+            if(_tabClosing)
+            {
+                if(_tab.IsOpen)return;
+                _tabClosing=false;
+            }
+            if(!_tab.IsOpen&&Environment.TickCount64>=_nextTabOpen)
+            {
+                _nextTabOpen=Environment.TickCount64+300;
+                _tab.Open();
+            }
+            _tab.Anchor(finder);
+        }
+        catch(Exception e)
+        {
+            _tabFailed=true;CloseTab();Service.Logger.Error(e,"Fantasia CF memo tab");
+        }
+    }
+    private void CloseTab()
+    {
+        if(_tab?.IsOpen==true&&!_tabClosing){_tabClosing=true;_tab.Close();}
     }
     private void Close()
     {
@@ -97,8 +141,51 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
     public async ValueTask DisposeAsync()
     {
         StopRequests();
+        if(_tab!=null)try{await _tab.DisposeAsync();}catch(Exception e){Service.Logger.Error(e,"Fantasia native finder tab dispose");}
         if(_addon!=null)try{await _addon.DisposeAsync();}catch(Exception e){Service.Logger.Error(e,"Fantasia native finder dispose");}
 
+    }
+}
+
+// Small independently owned native button; never attaches nodes to ContentsFinder.
+internal sealed unsafe class FinderMemoTab(Action toggle,Func<bool> memoOpen):FantasiaNativeWindow
+{
+    private TextButtonNode? _button;
+    private bool _focused;
+    protected override void OnSetup(AtkUnitBase* addon,Span<AtkValue> values)
+    {
+        addon->DisableFocusOnShow=true;
+        addon->DisableShowHideSoundEffects=true;
+        if(WindowNode is KamiToolKit.Nodes.WindowNode window)
+        {
+            window.HeaderContainerNode.IsVisible=false;
+            window.HeaderCollisionNode.IsVisible=false;
+        }
+        _button=new TextButtonNode{Position=new(8,8),Size=new(126,28),String="攻略メモ",FontSize=14,NavIndex=1,OnClick=toggle};
+        _button.AttachNode(this);
+        Anchor((AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address);
+    }
+    public void Anchor(AtkUnitBase* finder)
+    {
+        if(finder==null||!finder->IsVisible||InternalAddon==null)return;
+        var screen=AtkStage.Instance()->ScreenSize;
+        var pos=NativeFinderLayout.TabPosition(finder->X,finder->Y,finder->GetScaledWidth(true),finder->GetScaledHeight(true),
+            InternalAddon->GetScaledWidth(true),InternalAddon->GetScaledHeight(true),screen.Width,screen.Height);
+        if(InternalAddon->X!=(short)pos.X||InternalAddon->Y!=(short)pos.Y)SetWindowPosition(new(pos.X,pos.Y));
+    }
+    protected override void OnUpdate(AtkUnitBase* addon)
+    {
+        if(_button==null)return;
+        string label=memoOpen()?"メモを閉じる":"攻略メモ";
+        if(_button.String.ToString()!=label)_button.String=label;
+        var manager=RaptureAtkUnitManager.Instance();
+        bool focused=IsOpen&&manager!=null&&manager->FocusedAddon==addon;
+        if(focused&&!_focused)FocusComponent(addon,_button);
+        _focused=focused;
+    }
+    protected override void OnFinalize(AtkUnitBase* addon)
+    {
+        _button=null;_focused=false;base.OnFinalize(addon);
     }
 }
 

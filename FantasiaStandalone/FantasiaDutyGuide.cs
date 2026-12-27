@@ -189,7 +189,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     }
     internal NativeFinderContext ManualNativeFinder()
         =>CurrentNativeFinder()??SelectedFinder()??new(_cfc!=0?_cfc:_lastFinderDuty,NativeFinderPhase.Manual);
-    private unsafe NativeFinderContext? SelectedFinder()
+    internal unsafe NativeFinderContext? SelectedFinder()
     {
         var addon=(AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address;
         if(addon==null||!addon->IsVisible)return null;
