@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
-  <ItemGroup><Compile Include="../../FantasiaStandalone/FantasiaQuestGuideLogic.cs" Link="FantasiaQuestGuideLogic.cs"/><Using Include="System.Numerics"/></ItemGroup>
+  <ItemGroup><Compile Include="../../FantasiaStandalone/FantasiaQuestGuideLogic.cs" Link="FantasiaQuestGuideLogic.cs"/><Compile Include="../../FantasiaStandalone/FantasiaQuestCoordinates.cs" Link="FantasiaQuestCoordinates.cs"/><Using Include="System.Numerics"/></ItemGroup>
 </Project>

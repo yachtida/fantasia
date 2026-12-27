@@ -76,6 +76,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private bool _waitingMount, _mountAttempted, _fly;
     private const uint MountRoulette = 9, DismountAction = 23;
     private long _dismountUntil;
+    private bool _realmDismount;
     public bool AutoDismount {get;set;}
     public bool PreferFlight {get;set;}=true;
     public bool AutoMount {get;set;}=true;
@@ -481,6 +482,11 @@ internal sealed class FantasiaCurrentMove : IDisposable
         {Status="移動終了。目的地を確認してください。";return;}
         Status="目的地に到着しました。必要な操作は手動で行ってください。";
         Arrived?.Invoke();
+        if(AutoDismount&&Mounted&&Service.ObjectTable.LocalPlayer is {} player)
+        {
+            _realmDismount=true;_destination=player.Position;_territory=_realmTerritory;_player=_realmPlayer;
+            _dismountUntil=Environment.TickCount64+8000;UpdateDismount();
+        }
     }
 
     // Ignore a cancelled path computation even if vnavmesh eventually completes it.
@@ -503,7 +509,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             _=route.ContinueWith(t=>{_=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);
         }
         bool wasTeleport=WaitingTeleport;
-        _dismountUntil=0;
+        _dismountUntil=0;_realmDismount=false;
         _questTarget=null;
         ForgetPlan();
         _teleport=null;
@@ -541,7 +547,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         { _dismountUntil=0;Status="降機可能な状態にならなかったため、手動で降りてください。";return; }
         try
         {
-            if(_running.InvokeFunc()||_otherPending.InvokeFunc())
+            if(_realmDismount?(_realm?.Busy??true):(_running.InvokeFunc()||_otherPending.InvokeFunc()))
             { _dismountUntil=0;Status="別の移動中のため降機を中止しました。";return; }
             if(InFlight){Status="到着しました。着地を待っています…";return;}
             var manager=ActionManager.Instance();

@@ -27,12 +27,17 @@ internal static class FantasiaQuestGuideLogic
     public static QuestGuidePoint ResolveNpc(QuestGuidePoint point,IEnumerable<QuestNpcCandidate> candidates)
     {
         if(point.NpcBaseId==0||!point.Valid)return point;
-        float best=32*32;QuestGuidePoint result=point;
+        float best=float.PositiveInfinity;QuestGuidePoint result=point;
         foreach(var npc in candidates)
         {
             if(npc.BaseId!=point.NpcBaseId||!float.IsFinite(npc.Position.X)||!float.IsFinite(npc.Position.Y)||!float.IsFinite(npc.Position.Z))continue;
             var d=Vector2.DistanceSquared(new(point.Position.X,point.Position.Z),new(npc.Position.X,npc.Position.Z));
-            if(d<best){best=d;result=point with {Position=npc.Position,PreciseElevation=true};}
+            if(d>=32f*32f)continue;
+            // If exact height is known, prefer the same floor for duplicate base IDs.
+            float dy=npc.Position.Y-point.Position.Y;
+            if(point.PreciseElevation&&MathF.Abs(dy)>32f)continue;
+            float score=point.PreciseElevation?d+dy*dy:d;
+            if(score<best){best=score;result=point with {Position=npc.Position,PreciseElevation=true};}
         }
         return result;
     }

@@ -19,6 +19,7 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly string _path;
     private readonly FantasiaOptions _config;
     private readonly FantasiaGuide _guide;
+    private readonly FantasiaQuestCoordinates _coordinates;
     private readonly FantasiaCurrentMove _currentMove;
     private readonly FantasiaNavPatch _navPatch;
     private readonly FantasiaNativeQuests _nativeQuests;
@@ -65,7 +66,8 @@ internal sealed class FantasiaSuite : IDisposable
         _currentMove = new(new FantasiaGameTeleport(), realm:new FantasiaRealmMove()){PreferRealm=_config.PreferRealm,PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoDismount=_config.AutoDismount,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
         _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
-        _guide = new(_currentMove,_questionable,_config,Save);
+        _coordinates = new(pi.ConfigDirectory.FullName);
+        _guide = new(_currentMove,_questionable,_config,Save,_coordinates);
         _nativeQuests=new(pi,_guide,()=>_config.Navigation,()=>{_config.NavigationWindowOpen=true;Save();});
         _hud = new(pi, _config);
         _dutyGuide = new(_config,_hud);
@@ -228,13 +230,18 @@ internal sealed class FantasiaSuite : IDisposable
                     if (_config.Navigation)
                     {
                         ImGui.TextWrapped("移動エンジン："+_currentMove.EngineLabel);
+                        ImGui.TextWrapped(_coordinates.Status);
+                        ImGui.BeginDisabled(_coordinates.Downloading);
+                        if(ImGui.SmallButton(_coordinates.Ready?"Questionable座標データを再取得":"Questionable座標データを取得（GitHub）"))_coordinates.Download();
+                        ImGui.EndDisabled();
+                        ImGui.TextDisabled("外部のAGPL-3.0ソースを本人端末に取得。ゲームのクエスト段階と照合して使用。");
                         ImGui.BeginDisabled(_currentMove.Busy);
                         var changed=ImGui.Checkbox("MappingTheRealm 2.0を優先（未導入時はvnavmesh）",ref _config.PreferRealm);
                         ImGui.EndDisabled();
                         changed|=ImGui.Checkbox("マウント可能なら自動騎乗",ref _config.AutoMount);
                         changed|=ImGui.Checkbox("戦闘状態になってもフィールド移動を継続",ref _config.ContinueInCombat);
                         changed|=ImGui.Checkbox("旗へ移動するとき時短テレポート（ギル消費あり）",ref _config.AutoTeleport);
-                        changed|=ImGui.SliderInt("1回のテレポ上限ギル",ref _config.TeleportMaxGil,0,99999);
+                        changed|=ImGui.SliderInt(_currentMove.UsingRealm?"移動1回の上限ギル":"1回のテレポ上限ギル",ref _config.TeleportMaxGil,0,99999);
                         ImGui.TextWrapped(_currentMove.UsingRealm?"MTRが複数エリア・移動手段を比較します。上限は1回の移動全体のギル予算として扱います。":"vnavmesh：解放済み・同一目的地地図・上限内のテレポを比較します。");
                         changed|=ImGui.Checkbox("飛行可能なら飛行を優先",ref _config.AutoFly);
                         changed|=ImGui.Checkbox("到着時にマウントから降りる",ref _config.AutoDismount);
@@ -382,6 +389,7 @@ internal sealed class FantasiaSuite : IDisposable
         _questionable.Dispose();
         _currentMove.Arrived -= PlayArrival;
         _currentMove.Dispose();
+        _coordinates.Dispose();
         if (OperatingSystem.IsWindows()) PlaySoundW(null,0,0);
         Current = null;
     }

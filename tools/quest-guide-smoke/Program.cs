@@ -51,3 +51,21 @@ Check(FantasiaQuestGuideLogic.PickDestination([second,first,third],1,2,new(5,0,0
 Check(FantasiaQuestGuideLogic.PickDestination([second,third],9,10,new(55,66,77))==third);
 Check(FantasiaQuestGuideLogic.PickDestination([third,first],99,99,default)==third);
 Console.WriteLine($"PASS {n}/{n} quest macro and exact NPC navigation checks");
+
+var approx=new QuestGuidePoint(398,50,new(-122f,50f,-615f),1013635,false);
+string stepJson="""{"QuestSequence":[{"Sequence":4,"TerritoryId":398,"Steps":[{"DataId":1013635,"Position":[-122.45,0.72,-615.81],"InteractionType":"SinglePlayerDuty"}]}]}""";
+var exact=FantasiaQuestCoordinates.RefineJson(stepJson,4,approx);
+Check(exact.PreciseElevation&&exact.NpcBaseId==1013635&&Math.Abs(exact.Position.Y-.72f)<.01f);
+Check(FantasiaQuestCoordinates.RefineJson(stepJson,3,approx)==approx);
+Check(FantasiaQuestCoordinates.RefineJson(stepJson,4,approx with{Territory=7})==(approx with{Territory=7}));
+Check(FantasiaQuestCoordinates.RefineJson(stepJson,4,approx with{NpcBaseId=1010000})==(approx with{NpcBaseId=1010000}));
+Check(FantasiaQuestCoordinates.RefineJson(stepJson,4,approx with{Position=new(50,50,50)})==(approx with{Position=new(50,50,50)}));
+Check(FantasiaQuestCoordinates.RefineJson(stepJson.Replace("SinglePlayerDuty","Combat"),4,approx)==approx);
+string two="""{"QuestSequence":[{"Sequence":4,"TerritoryId":398,"Steps":[{"DataId":1013635,"Position":[-122,0.72,-615],"InteractionType":"Interact"},{"DataId":1013635,"Position":[-121,10,-615],"InteractionType":"Interact"}]}]}""";
+Check(FantasiaQuestCoordinates.RefineJson(two,4,approx)==approx);
+Check(FantasiaQuestCoordinates.RefineJson("not json",4,approx)==approx);
+Console.WriteLine($"PASS {n}/{n} objective selection, exact NPC, and external data matching checks");
+
+var stacked=FantasiaQuestGuideLogic.ResolveNpc(npcPoint,[new(1012284,new(5,29,7)),new(1012284,new(6,2,7))]);
+Check(stacked.Position.Y==2);
+Console.WriteLine($"PASS {n}/{n} NPC floor selection checks");
