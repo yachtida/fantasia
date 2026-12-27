@@ -154,17 +154,18 @@ internal sealed partial class FantasiaGuide
         int count=0;
         foreach(var group in free.GroupBy(x=>NormalizeSlot(x.Item.EquipSlotCategory.RowId)).OrderBy(g=>g.Key))
         {
+            if(group.Key==2&&!OffhandAllowed(current))continue;
             current.TryGetValue(group.Key,out var old);
             int existing=old.RowId==0?0:(int)old.LevelItem.RowId;
-            var have=group.Where(x=>x.Rank<=1&&FantasiaGearLogic.Better((int)x.Item.LevelItem.RowId,existing))
+            var have=group.Where(x=>x.Rank<=1&&Improves(x.Item,old))
                 .OrderByDescending(x=>x.Item.LevelItem.RowId).ThenBy(x=>x.Rank).FirstOrDefault();
             int best=have==null?existing:(int)have.Item.LevelItem.RowId;
-            var quest=group.Where(x=>x.Rank is 2 or 3&&FantasiaGearLogic.Better((int)x.Item.LevelItem.RowId,best))
+            var quest=group.Where(x=>x.Rank is 2 or 3&&Improves(x.Item,old,best))
                 .OrderByDescending(x=>x.Item.LevelItem.RowId).ThenBy(x=>x.Rank).ThenBy(x=>x.Choice).FirstOrDefault();
-            if(have!=null){DrawFreeOffer(have,existing,count++);owned[group.Key]=best;}
+            if(have!=null){DrawFreeOffer(have,old,count++);owned[group.Key]=best;}
             if(quest!=null)
             {
-                DrawFreeOffer(quest,existing,count++);
+                DrawFreeOffer(quest,old,count++);
                 // Selection rewards and merely reachable quests are alternatives, not guaranteed inventory.
                 if(quest.Rank==2&&!quest.Choice)owned[group.Key]=Math.Max(best,(int)quest.Item.LevelItem.RowId);
             }
@@ -175,10 +176,10 @@ internal sealed partial class FantasiaGuide
             if(ImGui.CollapsingHeader("未解放の無料報酬"))
                 foreach(var group in free.Where(x=>x.Locked).GroupBy(x=>NormalizeSlot(x.Item.EquipSlotCategory.RowId)).OrderBy(g=>g.Key))
                 {
+                    if(group.Key==2&&!OffhandAllowed(current))continue;
                     current.TryGetValue(group.Key,out var old);
-                    int il=old.RowId==0?0:(int)old.LevelItem.RowId;
-                    var next=group.Where(x=>FantasiaGearLogic.Better((int)x.Item.LevelItem.RowId,il,owned.GetValueOrDefault(group.Key))).OrderByDescending(x=>x.Item.LevelItem.RowId).FirstOrDefault();
-                    if(next!=null)DrawFreeOffer(next,il,count++);
+                     var next=group.Where(x=>Improves(x.Item,old,owned.GetValueOrDefault(group.Key))).OrderByDescending(x=>x.Item.LevelItem.RowId).FirstOrDefault();
+                    if(next!=null)DrawFreeOffer(next,old,count++);
                 }
         }
         if(_ownedUnresolvedCoffers.Count>0&&ImGui.CollapsingHeader("所持しているその他の装備チェスト（中身未確認）"))
@@ -188,11 +189,17 @@ internal sealed partial class FantasiaGuide
         return owned;
     }
 
-    private static void DrawFreeOffer(FreeGear row,int before,int idx)
+    private static void DrawFreeOffer(FreeGear row,Item old,int idx)
     {
         ImGui.PushID("free"+idx);
+        int before=old.RowId==0?0:(int)old.LevelItem.RowId;
         ImGui.TextColored(row.Locked?new Vector4(.9f,.65f,.35f,1):new Vector4(.45f,.85f,.62f,1),
             $"{FantasiaGearLogic.SlotName(NormalizeSlot(row.Item.EquipSlotCategory.RowId))}：{row.Item.Name}  IL {before} → {row.Item.LevelItem.RowId}");
+        var stat=Service.PlayerState.ClassJob.Value.PrimaryStat;
+        string statName=stat switch{1=>"STR",2=>"DEX",4=>"INT",5=>"MND",_=>"主能力"};
+        int current=old.RowId==0?0:Primary(old,stat);
+        int next=Primary(row.Item,stat);
+        if(next!=0||current!=0)ImGui.TextDisabled($"{statName} {current} → {next}");
         ImGui.TextWrapped($"{row.Source} / 詩学交換不要"+(row.Choice?"（選択報酬・1種類選択）":""));
         if(row.CofferId!=0)ImGui.TextWrapped("チェスト: "+(Sheet<Item>()?.GetRowOrDefault(row.CofferId)?.Name.ToString()??row.CofferId.ToString()));
         if(row.QuestId!=0&&Sheet<Quest>()?.GetRowOrDefault(row.QuestId) is Quest q)

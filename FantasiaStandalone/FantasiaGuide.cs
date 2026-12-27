@@ -37,7 +37,10 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
     private static bool CanEquip(Item item, PropertyInfo? job)
     {
         if(job==null || !item.ClassJobCategory.IsValid || item.EquipSlotCategory.RowId==0 || item.IsPvP)return false;
-        return job.GetValue(item.ClassJobCategory.Value) is true;
+        if(job.GetValue(item.ClassJobCategory.Value) is not true)return false;
+        var cls=Service.PlayerState.ClassJob.Value;
+        return FantasiaGearLogic.SuitableStats(cls.Role,(int)cls.PrimaryStat,item.LevelEquip,NormalizeSlot(item.EquipSlotCategory.RowId),
+            Primary(item,1),Primary(item,2),Primary(item,3),Primary(item,4),Primary(item,5));
     }
     private unsafe void LoadGear()
     {
@@ -116,6 +119,19 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         for(int i=0;i<item.BaseParam.Count;i++)if(item.BaseParam[i].RowId==param)value+=item.BaseParamValue[i];
         return value;
     }
+    private static bool OffhandAllowed(Dictionary<int,Item> equipped)
+        => equipped.TryGetValue(1,out var main)&&FantasiaGearLogic.OffhandCompatible(main.EquipSlotCategory.RowId);
+    private static bool Improves(Item candidate,Item before,int alternative=0)
+    {
+        if(!FantasiaGearLogic.Better((int)candidate.LevelItem.RowId,before.RowId==0?0:(int)before.LevelItem.RowId,alternative))return false;
+        if(before.RowId==0)return true;
+        var cls=Service.PlayerState.ClassJob.Value;
+        uint stat=cls.PrimaryStat;
+        if(cls.Role==0||stat is not (1 or 2 or 4 or 5))return true;
+        int a=stat is 4 or 5?candidate.DamageMag:candidate.DamagePhys;
+        int b=stat is 4 or 5?before.DamageMag:before.DamagePhys;
+        return FantasiaGearLogic.PreservesRolePower(NormalizeSlot(candidate.EquipSlotCategory.RowId),Primary(candidate,stat),Primary(before,stat),a,b);
+    }
     public unsafe void DrawGear()
     {
         if(!Service.PlayerState.IsLoaded){ImGui.TextDisabled("ログイン後に利用できます。");return;}
@@ -139,7 +155,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         }
         ImGui.Text($"詩学 {inv->GetInventoryItemCount(28)}  /  交換候補 {_offers.Count}");
         ImGui.Checkbox("未解放候補も表示",ref _showLocked);
-        ImGui.TextWrapped("所持品・無料報酬を優先して表示します。所持品以下の詩学装備は省略。選択報酬や未受注のクエストは別の選択肢として表示します。");
+        ImGui.TextWrapped("現在のジョブの主能力・武器との組み合わせを確認した上で、無料報酬と詩学交換を比較します。選択報酬・未受注クエストは別の選択肢です。");
         if(ImGui.BeginChild("GearList",new Vector2(0,0),false))
         {
             var free=DrawFreeGear(ReadFreeGear(inv,equippedIds),current);
@@ -148,10 +164,10 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
             foreach(var a in _offers)
             {
                 int slot=NormalizeSlot(a.Item.EquipSlotCategory.RowId);
-                if(slot==0||seen.Contains(slot)||!Available(a)||(a.Item.IsUnique&&equippedIds.Contains(a.Item.RowId)))continue;
+                if(slot==0||(slot==2&&!OffhandAllowed(current))||seen.Contains(slot)||!Available(a)||(a.Item.IsUnique&&equippedIds.Contains(a.Item.RowId)))continue;
                 current.TryGetValue(slot,out var before);
+                if(!Improves(a.Item,before,free.GetValueOrDefault(slot)))continue;
                 seen.Add(slot);
-                if(!FantasiaGearLogic.Better((int)a.Item.LevelItem.RowId,before.RowId==0?0:(int)before.LevelItem.RowId,free.GetValueOrDefault(slot)))continue;
                 DrawOffer(a,before,stat,idx++);
             }
             if(_showLocked)
@@ -161,9 +177,10 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
                 foreach(var a in _offers)
                 {
                     int slot=NormalizeSlot(a.Item.EquipSlotCategory.RowId);
-                    if(slot==0||Available(a)||(a.Item.IsUnique&&equippedIds.Contains(a.Item.RowId))||!lockedSlots.Add(slot))continue;
+                    if(slot==0||(slot==2&&!OffhandAllowed(current))||Available(a)||(a.Item.IsUnique&&equippedIds.Contains(a.Item.RowId))||lockedSlots.Contains(slot))continue;
                     current.TryGetValue(slot,out var before);
-                    if(!FantasiaGearLogic.Better((int)a.Item.LevelItem.RowId,before.RowId==0?0:(int)before.LevelItem.RowId,free.GetValueOrDefault(slot)))continue;
+                    if(!Improves(a.Item,before,free.GetValueOrDefault(slot)))continue;
+                    lockedSlots.Add(slot);
                     DrawOffer(a,before,stat,idx++);
                 }
             }
@@ -180,7 +197,9 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         if(old.RowId!=0)
         {
             var delta=Primary(a.Item,stat)-Primary(old,stat);
-            ImGui.TextDisabled($"{old.Name} → 基本主能力 {delta:+#;-#;0} / 魔法基本性能 {old.DamageMag} → {a.Item.DamageMag}");
+            string statName=stat switch{1=>"STR",2=>"DEX",4=>"INT",5=>"MND",_=>"主能力"};
+            int oldDmg=stat is 4 or 5?old.DamageMag:old.DamagePhys;int newDmg=stat is 4 or 5?a.Item.DamageMag:a.Item.DamagePhys;
+            ImGui.TextDisabled($"{old.Name} → {statName} {delta:+#;-#;0}"+(NormalizeSlot(a.Item.EquipSlotCategory.RowId)==1?$" / 武器基本性能 {oldDmg} → {newDmg}":""));
         }
         ImGui.TextWrapped($"交換: {(_npcByShop.TryGetValue(a.ShopId,out var npc)&&npc!=""?npc:a.Shop)}");
         if(!Complete(a.Quest))ImGui.TextWrapped("解放: "+QuestName(a.Quest));

@@ -24,4 +24,23 @@ Check(FantasiaGearLogic.ResolveAttire("Orison Garb Coffer (IL 210)",items).Lengt
 Check(FantasiaGearLogic.ResolveAttire("Orison Attire Coffer (IL 210)",items.Select(x=>x with {Name="Antiquated "+x.Name})).Length==5);
 Check(FantasiaGearLogic.CofferIl("Example Weapon Coffer (IL 270)")==270);
 Check(FantasiaGearLogic.CofferIl("Example Coffer")==null);
+// Heavensward accessories may be wearable by all jobs; suitability uses the actual main stat.
+C(!FantasiaGearLogic.SuitableStats(4,5,60,11,35,0,28,0,0)); // Fending bracelet on WHM
+C(!FantasiaGearLogic.SuitableStats(4,5,54,11,0,0,20,25,0)); // Casting bracelet on WHM
+C(FantasiaGearLogic.SuitableStats(4,5,60,11,0,0,28,0,35)); // Healing bracelet on WHM
+C(FantasiaGearLogic.SuitableStats(4,5,25,4,0,0,6,7,7)); // Shared INT/MND robe
+C(!FantasiaGearLogic.SuitableStats(4,5,60,10,0,0,35,0,0)); // Vitality-only accessory
+C(FantasiaGearLogic.SuitableStats(1,1,60,11,0,0,35,0,0)); // Legacy tank vitality
+C(!FantasiaGearLogic.SuitableStats(1,1,60,11,0,0,35,0,30));
+C(FantasiaGearLogic.SuitableStats(4,5,10,4,0,0,0,0,0));
+C(FantasiaGearLogic.SuitableStats(3,4,80,1,0,0,0,0,0)); // Limited-job statless weapon
+C(FantasiaGearLogic.SuitableStats(0,0,90,11,0,0,0,0,0)); // DoH/DoL
+C(FantasiaGearLogic.OffhandCompatible(1));
+C(!FantasiaGearLogic.OffhandCompatible(13));
+C(!FantasiaGearLogic.OffhandCompatible(14));
+C(!FantasiaGearLogic.OffhandCompatible(0));
+C(!FantasiaGearLogic.PreservesRolePower(11,0,35,0,0));
+C(FantasiaGearLogic.PreservesRolePower(11,40,35,0,0));
+C(!FantasiaGearLogic.PreservesRolePower(1,55,50,42,45));
+C(FantasiaGearLogic.PreservesRolePower(1,49,50,46,45));
 Console.WriteLine($"PASS {n}/{n} free gear recommendation checks");
