@@ -10,7 +10,7 @@
     <LangVersion>preview</LangVersion>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDependencyFile>false</GenerateDependencyFile>
-    <Version>0.12.4.0</Version>
+    <Version>0.12.5.0</Version>
     <DalamudLibPath>$(DALAMUD_HOME)/</DalamudLibPath>
     <DalamudLibPath Condition="'$(DALAMUD_HOME)'==''">$(appdata)/XIVLauncher/addon/Hooks/dev/</DalamudLibPath>
   </PropertyGroup>
@@ -26,6 +26,8 @@
     <Reference Include="InteropGenerator.Runtime"><HintPath>$(DalamudLibPath)InteropGenerator.Runtime.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Lumina"><HintPath>$(DalamudLibPath)Lumina.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Lumina.Excel"><HintPath>$(DalamudLibPath)Lumina.Excel.dll</HintPath><Private>false</Private></Reference>
+    <EmbeddedResource Include="$(NavPatchPayload)" LogicalName="Fantasia.NavPatch.Detour.dll" Condition="'$(NavPatchPayload)'!=''"/>
+    <EmbeddedResource Include="$(NavPatchHelper)" LogicalName="Fantasia.NavPatch.Helper.exe" Condition="'$(NavPatchHelper)'!=''"/>
     <EmbeddedResource Include="GuideData/catalog-ja.json.gz" LogicalName="Fantasia.GuideData.catalog-ja.json.gz"/>
   </ItemGroup>
 </Project>

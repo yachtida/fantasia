@@ -20,6 +20,7 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly FantasiaOptions _config;
     private readonly FantasiaGuide _guide;
     private readonly FantasiaCurrentMove _currentMove;
+    private readonly FantasiaNavPatch _navPatch;
     private readonly FantasiaQuestionable _questionable;
     private readonly FantasiaDutyGuide _dutyGuide;
     private bool _open;
@@ -40,6 +41,7 @@ internal sealed class FantasiaSuite : IDisposable
     internal FantasiaSuite(IDalamudPluginInterface pi)
     {
         _pi = pi;
+        _navPatch=new(pi);
         _path = Path.Combine(pi.ConfigDirectory.FullName, "fantasia-options.json");
         try { _config = FantasiaConfigStore.Load(_path); }
         catch(Exception e)
@@ -59,7 +61,7 @@ internal sealed class FantasiaSuite : IDisposable
         }
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
-        _currentMove = new(new FantasiaGameTeleport()){PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
+        _currentMove = new(new FantasiaGameTeleport()){PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoDismount=_config.AutoDismount,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
         _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
         _guide = new(_currentMove,_questionable,_config,Save);
@@ -71,7 +73,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストへ移動 /fantasia stop 移動中止" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -211,11 +213,13 @@ internal sealed class FantasiaSuite : IDisposable
                         changed|=ImGui.SliderInt("1回のテレポ上限ギル",ref _config.TeleportMaxGil,0,99999);
                         ImGui.TextWrapped("テレポは解放済みで同じ目的地地図・上限内のものだけ。同一エリアでは実際の経路を比較します。/fantasia moveflag tp で一回だけ許可。nearest で最寄りへ明示テレポ。");
                         changed|=ImGui.Checkbox("飛行可能なら飛行を優先",ref _config.AutoFly);
+                        changed|=ImGui.Checkbox("到着時にマウントから降りる",ref _config.AutoDismount);
                         changed|=ImGui.Checkbox("到着時に通知音",ref _config.ArrivalSound);
                         changed|=ImGui.SliderInt("到着通知音の音量",ref _config.ArrivalVolume,0,100);
                         if(ImGui.SmallButton("到着音テスト"))PlayCue("移動到着",_config.ArrivalVolume);
-                        if(changed){_currentMove.AutoMount=_config.AutoMount;_currentMove.ContinueInCombat=_config.ContinueInCombat;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
+                        if(changed){_currentMove.AutoMount=_config.AutoMount;_currentMove.AutoDismount=_config.AutoDismount;_currentMove.ContinueInCombat=_config.ContinueInCombat;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
                         _guide.DrawNavigation();
+                        _navPatch.Draw();
                     }
                     ImGui.EndTabItem();
                 }

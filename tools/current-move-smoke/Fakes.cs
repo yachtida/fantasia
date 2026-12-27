@@ -64,10 +64,10 @@ namespace FFXIVClientStructs.FFXIV.Client.Game
     {
         private static ActionManager* _instance=(ActionManager*)System.Runtime.InteropServices.NativeMemory.AllocZeroed((nuint)sizeof(ActionManager));
         public static ActionManager* Instance()=>_instance;
-        public static int MountRequests;
+        public static int MountRequests,DismountRequests;
         public static bool MountAvailable=true;
         public uint GetActionStatus(ActionType t,uint id)=>MountAvailable?0u:1u;
-        public bool UseAction(ActionType t,uint id){MountRequests++;return MountAvailable&&id==9;}
+        public bool UseAction(ActionType t,uint id){if(id==23){DismountRequests++;return MountAvailable;}MountRequests++;return MountAvailable&&id==9;}
     }
 }
 namespace FFXIVClientStructs.FFXIV.Client.UI.Agent

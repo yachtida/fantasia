@@ -6,6 +6,30 @@ Quest and map-marker data is read from the installed game's client data through 
 
 vnavmesh and Questionable are optional IPC integrations; their source or binaries are not distributed in this plugin.
 
+## DotRecast (optional ground pathfinding patch)
+
+Fantasia 0.12.5 includes an altered DotRecast.Detour.dll as an optional embedded payload; it is NOT loaded by Fantasia. The user may explicitly opt in to replacing the compatible, separately installed vnavmesh dependency after game exit. Modified source: https://github.com/yachtida/DotRecast/tree/ee11bce0ae55636e2cdc64acbf8fd1a62c677a9d. The indexed heap and debug logging guard are modifications; vnavmesh itself is not redistributed.
+
+Copyright (c) 2015 Mikko Mononen memon@inside.org, Piotr Piastucki, choi ikpil ikpil@naver.com
+
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+claim that you wrote the original software. If you use this software
+in a product, an acknowledgment in the product documentation would be
+appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+
+
 ## Historical notices (versions before 0.12.0)
 # Third-party notices
 

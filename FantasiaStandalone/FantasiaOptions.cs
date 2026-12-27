@@ -31,6 +31,7 @@ public sealed class FantasiaOptions
     public uint SelectedQuestId;
     public bool AutoFly = true;
     public bool AutoMount = true;
+    public bool AutoDismount;
     public bool ContinueInCombat = true;
     public bool AutoTeleport;
     public int TeleportMaxGil=2000;

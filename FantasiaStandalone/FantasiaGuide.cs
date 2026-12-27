@@ -353,7 +353,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
 
     internal unsafe void MoveSelectedQuest()
     {
-        if(options.SelectedQuestId==0){_questMoveStatus="進行中クエストのマクロ移動対象を設定してください。";return;}
+        if(options.SelectedQuestId==0){_questMoveStatus="";currentMove.StartFlag();return;}
         var mgr=QuestManager.Instance();
         if(mgr==null||!Service.PlayerState.IsLoaded)return;
         uint id=options.SelectedQuestId;
@@ -553,7 +553,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
 
     private unsafe void DrawQuests()
     {
-        ImGui.TextWrapped(options.SelectedQuestId!=0?$"マクロ対象：{QuestName(options.SelectedQuestId)}  /fantasia questflag":"クエストを選んで /fantasia questflag をホットバーから使用できます。");
+        ImGui.TextWrapped(options.SelectedQuestId!=0?$"マクロ対象：{QuestName(options.SelectedQuestId)}  /fantasia questflag":"/fantasia questflag はマクロ対象未設定時に地図の旗へ移動します。");
         var mgr=QuestManager.Instance();if(mgr==null)return;
         foreach(var work in mgr->NormalQuests)
         {

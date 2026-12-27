@@ -206,6 +206,33 @@ unsafe
     slow.StartFlag();ownToken=api.LastPlanToken;Service.ObjectTable.LocalPlayer.Position=new(20,0,0);
     slow.Update();Check(!slow.Busy&&ownToken.IsCancellationRequested&&slowTp.Calls==1);
 }
+// Arrival dismount: only once on proven arrival; never in the air, combat, or cancellation.
+Service.ClientState.TerritoryType=10;Service.ObjectTable.LocalPlayer!.Position=default;
+Service.Condition[ConditionFlag.Mounted]=true;
+var dismount=new FantasiaCurrentMove(){AutoMount=false,PreferFlight=false,AutoDismount=true};
+int drops=ActionManager.DismountRequests;
+dismount.Start(10,dest);api.Next.SetResult([dest]);dismount.Update();
+Service.ObjectTable.LocalPlayer.Position=dest;dismount.Update();
+Check(!dismount.Busy&&ActionManager.DismountRequests==drops+1);
+dismount.Update();Check(ActionManager.DismountRequests==drops+1);
+Service.ObjectTable.LocalPlayer.Position=default;
+dismount.Start(10,dest);api.Next.SetResult([dest]);dismount.Update();dismount.Cancel();
+Check(ActionManager.DismountRequests==drops+1);
+dismount.Start(10,dest);api.Next.SetResult([dest]);dismount.Update();
+Service.Condition[ConditionFlag.InCombat]=true;Service.ObjectTable.LocalPlayer.Position=dest;dismount.Update();
+Check(!dismount.Busy&&ActionManager.DismountRequests==drops+1);
+Service.Condition[ConditionFlag.InCombat]=false;
+unsafe{PlayerState.Instance()->CanFly=true;}
+dismount.PreferFlight=true;Service.ObjectTable.LocalPlayer.Position=default;Service.Condition[ConditionFlag.InFlight]=true;
+dismount.Start(10,dest);api.Next.SetResult([dest]);dismount.Update();
+Service.ObjectTable.LocalPlayer.Position=dest;dismount.Update();
+Check(dismount.Busy&&ActionManager.DismountRequests==drops+1);
+Service.Condition[ConditionFlag.InFlight]=false;dismount.Update();
+Check(!dismount.Busy&&ActionManager.DismountRequests==drops+2);
+dismount.AutoDismount=false;Service.ObjectTable.LocalPlayer.Position=default;
+dismount.Start(10,dest);api.Next.SetResult([dest]);dismount.Update();Service.ObjectTable.LocalPlayer.Position=dest;dismount.Update();
+Check(!dismount.Busy&&ActionManager.DismountRequests==drops+2);
+dismount.Dispose();Service.Condition[ConditionFlag.Mounted]=false;
 Console.WriteLine($"PASS {n}/{n} vnavmesh and teleport integration checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService
 {

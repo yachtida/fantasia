@@ -54,7 +54,9 @@ internal sealed class FantasiaCurrentMove : IDisposable
     {_teleportService=teleportService;_planClock=planClock??(()=>Environment.TickCount64);}
     private Task<List<Vector3>>? _pending;
     private bool _waitingMount, _mountAttempted, _fly;
-    private const uint MountRoulette = 9;
+    private const uint MountRoulette = 9, DismountAction = 23;
+    private long _dismountUntil;
+    public bool AutoDismount {get;set;}
     public bool PreferFlight {get;set;}=true;
     public bool AutoMount {get;set;}=true;
     public bool ContinueInCombat {get;set;}=true;
@@ -65,7 +67,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private ulong _player;
     private Vector3 _start, _destination;
     public string Status { get; private set; } = "風脈を選ぶとvnavmeshで移動します。交感は手動です。";
-    public bool Busy => PlanningTeleport || WaitingTeleport || _waitingMount || _pending != null || _ownsPath;
+    public bool Busy => _dismountUntil!=0 || PlanningTeleport || WaitingTeleport || _waitingMount || _pending != null || _ownsPath;
 
     private static bool CanMove(bool continueCombat=false) => Service.PlayerState.IsLoaded && Service.ObjectTable.LocalPlayer != null &&
         !Service.ClientState.IsPvP && !Service.Condition[ConditionFlag.Unconscious] && (continueCombat || !Service.Condition[ConditionFlag.InCombat]) &&
@@ -372,7 +374,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             _territory = territory;
             _player = Service.PlayerState.ContentId;
             _started = Environment.TickCount64;
-            if (Vector3.Distance(_start, target) <= 3f) { Status = "目的地の近くです。必要な操作は手動で行ってください。"; return; }
+            if (Vector3.Distance(_start, target) <= 3f) { if(AutoDismount&&Mounted)FinishArrival(); else Status = "目的地の近くです。必要な操作は手動で行ってください。"; return; }
             if(InFlight)
             {
                 if(!CanFlyHere()){Status="現在の飛行状態を確認できません。着地後に試してください。";return;}
@@ -401,6 +403,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     public bool Cancel(string reason = "移動を中止しました。")
     {
         bool wasTeleport=WaitingTeleport;
+        _dismountUntil=0;
         _questTarget=null;
         ForgetPlan();
         _teleport=null;
@@ -418,11 +421,42 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
     private void FinishArrival()
     {
-        if(Cancel("目的地の近くに到着しました。必要な操作は手動で行ってください。"))Arrived?.Invoke();
+        if(!Cancel("目的地の近くに到着しました。必要な操作は手動で行ってください。"))return;
+        Arrived?.Invoke();
+        if(AutoDismount&&Mounted)
+        {
+            _dismountUntil=Environment.TickCount64+8000;
+            UpdateDismount();
+        }
+    }
+
+    private unsafe void UpdateDismount()
+    {
+        if(_dismountUntil==0)return;
+        if(!AutoDismount||!SameContext()||Service.Condition[ConditionFlag.InCombat]||
+            Vector3.Distance(Service.ObjectTable.LocalPlayer!.Position,_destination)>5f)
+        { _dismountUntil=0;Status="到着しました。降機は手動で行ってください。";return; }
+        if(!Mounted){_dismountUntil=0;Status="目的地に到着しました。";return;}
+        if(Environment.TickCount64>=_dismountUntil)
+        { _dismountUntil=0;Status="降機可能な状態にならなかったため、手動で降りてください。";return; }
+        try
+        {
+            if(_running.InvokeFunc()||_otherPending.InvokeFunc())
+            { _dismountUntil=0;Status="別の移動中のため降機を中止しました。";return; }
+            if(InFlight){Status="到着しました。着地を待っています…";return;}
+            var manager=ActionManager.Instance();
+            if(manager==null||manager->GetActionStatus(ActionType.GeneralAction,DismountAction)!=0)
+            {Status="到着しました。降機可能になるのを待っています…";return;}
+            // Issue at most once; never toggle a mount back on.
+            _dismountUntil=0;
+            Status=manager->UseAction(ActionType.GeneralAction,DismountAction)?"目的地に到着しました。降機しました。":"降機できませんでした。手動で降りてください。";
+        }
+        catch(Exception e){_dismountUntil=0;Status="降機できませんでした。手動で降りてください。";Service.Logger.Debug(e,"Fantasia arrival dismount");}
     }
 
     public void Update()
     {
+        if(_dismountUntil!=0){UpdateDismount();return;}
         if (!Busy) return;
         if(PlanningTeleport)
         {

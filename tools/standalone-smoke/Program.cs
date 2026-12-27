@@ -13,5 +13,7 @@ foreach(var name in refs)
 var types=md.TypeDefinitions.Select(h=>md.GetTypeDefinition(h)).ToArray();
 if(types.Any(t=>md.GetString(t.Namespace).StartsWith("BossMod",StringComparison.Ordinal)||md.GetString(t.Name).Contains("FantasiaController")))throw new Exception("Legacy BMR or controller type compiled");
 if(!types.Any(t=>md.GetString(t.Namespace)=="Fantasia"&&md.GetString(t.Name)=="Plugin"))throw new Exception("No independent entrypoint");
+var resources=md.ManifestResources.Select(h=>md.GetString(md.GetManifestResource(h).Name)).ToArray();
+if(!resources.Contains("Fantasia.NavPatch.Detour.dll")||!resources.Contains("Fantasia.NavPatch.Helper.exe"))throw new Exception("Missing pinned high-speed payload or helper");
 if(stream.Length>2_000_000)throw new Exception("Unexpected assembly size");
 Console.WriteLine($"PASS standalone Fantasia {assembly.Version}: {stream.Length:n0} bytes, references: {string.Join(", ",refs)}");
