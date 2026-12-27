@@ -294,6 +294,8 @@ internal sealed class FantasiaSuite : IDisposable
                         ImGui.Separator();
                         if(ImGui.Checkbox("新規受注クエストを自動追跡（questflag）",ref _config.AutoTrackNewQuest))Save();
                         ImGui.TextDisabled("受注時に追跡対象を更新。手動設定・解除も可能です。");
+                        if(ImGui.Checkbox("風脈：未訪問・到達未確認エリアも表示",ref _config.ShowUnvisitedWindAreas))Save();
+                        ImGui.TextDisabled("既定は現在地・発見済み地図・解放済みエーテライト・風脈取得済みのエリアのみ。");
                         if(ImGui.Button(_config.NavigationWindowOpen?"探索ナビを閉じる":"探索ナビを別ウィンドウで開く"))ToggleNavigationWindow();
                         ImGui.TextWrapped("風脈・進行中クエスト・自動進行・未解放IDは独立ウィンドウで操作できます。 /fantasia nav でも開閉できます。");
                         if(ImGui.Button(_nativeQuests.IsOpen?"ネイティブ探索ナビを閉じる":"ネイティブ探索ナビを開く（実験的）"))_nativeQuests.Toggle();

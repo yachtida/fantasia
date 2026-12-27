@@ -1,4 +1,6 @@
 using Dalamud.Bindings.ImGui;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using Map=Lumina.Excel.Sheets.Map;
 using Lumina.Excel.Sheets;
 using Quest=Lumina.Excel.Sheets.Quest;
 using Level=Lumina.Excel.Sheets.Level;
@@ -8,7 +10,7 @@ namespace Fantasia;
 
 internal sealed partial class FantasiaGuide
 {
-    private sealed record WindArea(uint Territory,uint Expansion,string Name,uint[] Ids);
+    private sealed record WindArea(uint Territory,uint Map,uint Expansion,string Name,uint[] Ids);
     private sealed record WindView(WindArea Area,int Done,IReadOnlyList<NativeNavItem> Items);
     private readonly List<WindArea> _windAreas=[];
     private readonly Dictionary<uint,Level> _currentLocations=[];
@@ -17,7 +19,7 @@ internal sealed partial class FantasiaGuide
     private long _windRefreshAt;
     private uint _windViewTerritory;
     private ulong _windPlayer;
-    private string _windSearch="";
+    private bool _windShowUnvisited;
     private void EnsureWindCatalog()
     {
         if(_windCatalogLoaded)return;
@@ -35,7 +37,7 @@ internal sealed partial class FantasiaGuide
             var ids=group.AetherCurrents.Select(c=>c.RowId).Where(id=>id>=0x2B0000).Distinct().Where(id=>!territoryOf.ContainsKey(id)).ToArray();
             if(ids.Length==0)continue;
             var title=zone.PlaceName.IsValid?zone.PlaceName.Value.Name.ToString():$"エリア {zone.RowId}";
-            _windAreas.Add(new(zone.RowId,zone.ExVersion.RowId,title,ids));
+            _windAreas.Add(new(zone.RowId,zone.Map.RowId,zone.ExVersion.RowId,title,ids));
             foreach(uint id in ids)territoryOf[id]=zone.RowId;
         }
         var objectToCurrent=new Dictionary<uint,uint>();
@@ -53,10 +55,25 @@ internal sealed partial class FantasiaGuide
         }
         _windCatalogLoaded=true;
     }
+    internal uint CurrentWindAreaTerritory=>CurrentWindTerritory(Service.ClientState.TerritoryType);
     private static uint CurrentWindTerritory(uint territory)
     {
         var zone=Sheet<TerritoryType>()?.GetRowOrDefault(territory);
         return zone is {} z&&z.AetherCurrentCompFlgSet.IsValid?z.AetherCurrentCompFlgSet.Value.Territory.RowId:0;
+    }
+    private static unsafe bool DiscoveredWindMap(uint mapId)
+    {
+        if(mapId==0||Sheet<Map>()?.GetRowOrDefault(mapId) is not {} map||map.DiscoveryIndex<0||map.DiscoveryFlag==0)return false;
+        try
+        {
+        var discovery=MapDiscoveryManager.Instance();if(discovery==null)return false;
+        // Read the player's actual fog-of-war discovery state. A single revealed
+        // section proves they've entered this map, even without an aetheryte.
+        int count=map.DiscoveryArrayByte?16:32;
+        for(byte region=1;region<count;region++)
+            if((map.DiscoveryFlag&(1u<<region))!=0&&discovery->IsRegionDiscovered((ushort)map.DiscoveryIndex,region,map.DiscoveryArrayByte))return true;
+        }catch(Exception){} // On API mismatch, retain the other confirmed access signals.
+        return false;
     }
     private unsafe IReadOnlyList<WindView> WindViews()
     {
@@ -66,20 +83,26 @@ internal sealed partial class FantasiaGuide
         uint territory=Service.ClientState.TerritoryType,canonical=CurrentWindTerritory(territory);
         ulong playerId=Service.PlayerState.ContentId;
         long now=Environment.TickCount64;
-        if(now<_windRefreshAt&&_windViewTerritory==territory&&_windPlayer==playerId)return _windViews;
+        if(now<_windRefreshAt&&_windViewTerritory==territory&&_windPlayer==playerId&&_windShowUnvisited==options.ShowUnvisitedWindAreas)return _windViews;
         var state=GamePlayer.Instance();if(state==null)return [];
-        _windRefreshAt=now+750;_windViewTerritory=territory;_windPlayer=playerId;
+        _windRefreshAt=now+750;_windViewTerritory=territory;_windPlayer=playerId;_windShowUnvisited=options.ShowUnvisitedWindAreas;
         var active=NativeQuestCards().ToDictionary(x=>x.Id);
         var player=Service.ObjectTable.LocalPlayer;
         var result=new List<WindView>();
+        var unlockedTerritories=new HashSet<uint>();
+        foreach(var entry in Service.AetheryteList)if(entry.SubIndex==0&&entry.Ward==0&&entry.Plot==0&&!entry.IsSharedHouse&&!entry.IsApartment)unlockedTerritories.Add(entry.TerritoryId);
         foreach(var area in NativeQuestModel.OrderWindAreas(_windAreas,canonical,a=>a.Territory,a=>a.Expansion))
         {
             int done=0,number=0;
+            foreach(uint id in area.Ids)if(state->IsAetherCurrentUnlocked(id))done++;
+            bool unlocked=unlockedTerritories.Contains(area.Territory);
+            bool discovered=area.Territory!=canonical&&!unlocked&&done==0&&!options.ShowUnvisitedWindAreas&&DiscoveredWindMap(area.Map);
+            if(!NativeQuestModel.WindAreaVisible(area.Territory,canonical,done,unlocked,discovered,options.ShowUnvisitedWindAreas))continue;
             List<(float Distance,NativeNavItem Item)> fields=[];
             List<NativeNavItem> quests=[];
             foreach(uint id in area.Ids)
             {
-                if(state->IsAetherCurrentUnlocked(id)){done++;continue;}
+                if(state->IsAetherCurrentUnlocked(id))continue;
                 if(Sheet<AetherCurrent>()?.GetRowOrDefault(id) is not {} c)
                 {
                     fields.Add((float.MaxValue,new(NativeNavKind.FieldCurrent,id,area.Territory,null,false,
@@ -109,7 +132,7 @@ internal sealed partial class FantasiaGuide
                         item=new(NativeNavKind.CurrentQuest,id,area.Territory,questCard,false,questCard.Name,questCard.Objective,questCard.Next,questCard.Place,
                             completed?[]:NativeQuestModel.QuestButtons(false,false,questCard.HasTarget,questionable.Connected));
                     }
-                    quests.Add(item with{Title=area.Territory==canonical?item.Title:$"{area.Name}：{item.Title}",Objective=$"{area.Name}の風脈：{item.Objective}"});
+                    quests.Add(item with{Objective=$"{area.Name}の風脈：{item.Objective}"});
                 }
                 else
                 {
@@ -119,7 +142,7 @@ internal sealed partial class FantasiaGuide
                     bool local=known&&area.Territory==canonical&&player!=null&&loc!.Value.Territory.RowId==territory;
                     float distance=local?Vector3.Distance(player!.Position,new(loc!.Value.X,loc.Value.Y,loc.Value.Z)):float.MaxValue;
                     string direction=local?"方角 "+DirectionFrom(player!.Position,new(loc!.Value.X,loc.Value.Y,loc.Value.Z))+"（直線距離）":"";
-                    string title=(area.Territory==canonical?"フィールド風脈":area.Name+"：風脈")+" "+number+(local?$"  {distance:0}y":"");
+                    string title="フィールド風脈 "+number+(local?$"  {distance:0}y":"");
                     fields.Add((distance,new(NativeNavKind.FieldCurrent,id,area.Territory,null,false,title,
                         direction.Length>0?direction:$"{area.Name}のフィールド風脈","交感は手動で行ってください。",
                         known?Location(loc!.Value):"座標データなし（風脈のコンパスで確認）",
@@ -130,15 +153,16 @@ internal sealed partial class FantasiaGuide
         }
         _windViews=result;return _windViews;
     }
-    private NativeNavPage NativeWindPage(string filter)
+    private NativeNavPage NativeWindPage(IReadOnlySet<uint> expanded)
     {
         var views=WindViews();
         uint current=CurrentWindTerritory(Service.ClientState.TerritoryType);
         var local=views.FirstOrDefault(v=>v.Area.Territory==current);
         int missing=views.Sum(v=>v.Items.Count);
-        var all=views.SelectMany(v=>v.Items.Where(item=>NativeQuestModel.WindMatches(filter,v.Area.Name,item))).ToList();
-        string header=local==null?$"未取得風脈 {missing}件":$"全未取得{missing}件｜現在地 {local.Done}/{local.Area.Ids.Length}";
-        if(!string.IsNullOrWhiteSpace(filter))header+=$"（検索 {all.Count}件）";
+        var all=views.SelectMany(v=>NativeQuestModel.WindFolderRows(v.Area.Territory,v.Area.Name,v.Done,v.Area.Ids.Length,
+            v.Area.Territory==current,expanded.Contains(v.Area.Territory),v.Items)).ToList();
+        string header=$"未取得風脈 {missing}件";
+        if(local!=null)header+=$"｜現在地 {local.Done}/{local.Area.Ids.Length}";
         return new(header,all);
     }
     private void DrawCurrents()
@@ -146,13 +170,11 @@ internal sealed partial class FantasiaGuide
         var views=WindViews();
         uint current=CurrentWindTerritory(Service.ClientState.TerritoryType);
         ImGui.Text($"全エリアの未取得風脈：{views.Sum(v=>v.Items.Count)}件");
-        ImGui.InputText("エリア・クエスト検索",ref _windSearch,100);
         foreach(var view in views)
         {
             bool local=view.Area.Territory==current;
             if(!local&&view.Items.Count==0)continue;
-            var items=view.Items.Where(i=>NativeQuestModel.WindMatches(_windSearch,view.Area.Name,i)).ToList();
-            if(items.Count==0&&!local)continue;
+            var items=view.Items;
             ImGui.PushID((int)view.Area.Territory);
             string label=$"{(local?"★ 現在地　":"")}{view.Area.Name}  {view.Done}/{view.Area.Ids.Length}";
             if(ImGui.CollapsingHeader(label,local?ImGuiTreeNodeFlags.DefaultOpen:0))

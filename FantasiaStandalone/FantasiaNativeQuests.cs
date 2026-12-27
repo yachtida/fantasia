@@ -83,8 +83,9 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     private TextButtonNode? _prev,_next,_stop,_refreshDuties;
     private TextInputNode? _search;
     private NativeNavTab _tab=NativeNavTab.Quests;
-    private string _filter="",_windFilter="";
-    private uint _windTerritory;
+    private string _filter="";
+    private uint _windTerritory=uint.MaxValue;
+    private readonly HashSet<uint> _windExpanded=[];
     private int _page,_selectedIndex,_pendingFocus;
     private long _refresh,_lastPageChange;
     private readonly NativeBumperCapture _bumpers=bumpers;
@@ -94,7 +95,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     private static readonly uint[] TabIcons=[71021,60033,104,61801,60452];
     protected override void OnSetup(AtkUnitBase* addon,Span<AtkValue> values)
     {
-        _cards.Clear();_rows.Clear();_tabs.Clear();_actions.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;_lastPageChange=0;_pendingFocus=0;_bumperRequested=false;
+        _cards.Clear();_rows.Clear();_tabs.Clear();_actions.Clear();_windExpanded.Clear();_windTerritory=uint.MaxValue;_selected=null;_page=0;_selectedIndex=0;_refresh=0;_lastPageChange=0;_pendingFocus=0;_bumperRequested=false;
         float tabWidth=(ContentSize.X-68)/TabNames.Length;
         AddText(0,5,32,22,12,Muted).String="LB";
         AddText(ContentSize.X-30,5,30,22,12,Muted).String="RB";
@@ -111,9 +112,9 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
         AddBar(0,29,ContentSize.X,1,new(.66f,.54f,.32f,.6f));
         _status=AddText(0,35,ContentSize.X-110,22,12,Muted);
         _search=new TextInputNode{Position=ContentStartPosition+new Vector2(0,34),Size=new(280,26),MaxCharacters=100,ShowLimitText=false,PlaceholderString="ID名で検索",AutoSelectAll=false,NavIndex=8,
-            OnInputReceived=text=>{if(_tab==NativeNavTab.Currents)_windFilter=text.ToString();else _filter=text.ToString();_cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;}};
+            OnInputReceived=text=>{_filter=text.ToString();_cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;}};
         _search.AttachNode(this);
-        _search.SetValueSilent(_tab==NativeNavTab.Currents?_windFilter:_filter);
+        _search.SetValueSilent(_filter);
         _refreshDuties=AddButton(286,34,100,"更新",()=>Safe(guide.NativeRefreshDuties),6);
         _stop=AddButton(ContentSize.X-104,34,104,"移動中止",()=>Safe(guide.NativeStop),7);
         _header=AddText(0,62,ListWidth,22,13,Gold);
@@ -159,7 +160,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     {
         if(!enabled()||tab==_tab)return;
         _search?.ClearFocus();_pendingFocus=0;_tab=tab;
-        _search?.SetValueSilent(tab==NativeNavTab.Currents?_windFilter:_filter);
+        _search?.SetValueSilent(_filter);
         _cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;
         if(tab==NativeNavTab.Duties)Safe(guide.NativeRefreshDuties);
         Refresh();
@@ -181,8 +182,14 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
         if(!enabled()||index<0||index>=_cards.Count)return;
         _selectedIndex=index;
         RenderPage(true);
+        if(_selected is {Kind:NativeNavKind.WindFolder} folder){ToggleWindFolder(folder.Territory);return;}
         // Confirm enters the detail actions; it never executes the action on the same press.
         if(_selected is {} card){int action=NativeQuestModel.PreferredAction(card.Buttons);if(action>=0)_pendingFocus=40+action;}
+    }
+    private void ToggleWindFolder(uint territory)
+    {
+        if(!_windExpanded.Add(territory))_windExpanded.Remove(territory);
+        _pendingFocus=0;Refresh();
     }
     private void Safe(Action action)
     {
@@ -194,6 +201,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     private void Invoke(int slot)
     {
         if(_selected is not {} card||slot>=card.Buttons.Count||!card.Buttons[slot].Enabled)return;
+        if(card.Kind==NativeNavKind.WindFolder&&card.Buttons[slot].Action==NativeNavAction.ToggleFolder){ToggleWindFolder(card.Territory);return;}
         Safe(()=>guide.NativeNavCommand(card,card.Buttons[slot].Action));
     }
     protected override void OnHide(AtkUnitBase* addon){_bumpers.Stop(addon);_bumperRequested=false;base.OnHide(addon);}
@@ -249,27 +257,34 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     private void Refresh()
     {
         _refresh=Environment.TickCount64+750;
-        if(_tab==NativeNavTab.Currents&&_windTerritory!=Service.ClientState.TerritoryType)
-        {_windTerritory=Service.ClientState.TerritoryType;_cards.Clear();_selected=null;_page=0;_selectedIndex=0;}
-        var data=guide.NativePage(_tab,_tab==NativeNavTab.Currents?_windFilter:_filter);
+        bool currents=_tab==NativeNavTab.Currents;
+        if(currents&&_windTerritory!=Service.ClientState.TerritoryType)
+        {
+            _windTerritory=Service.ClientState.TerritoryType;_windExpanded.Clear();
+            uint local=guide.CurrentWindAreaTerritory;if(local!=0)_windExpanded.Add(local);
+            _cards.Clear();_selected=null;_page=0;_selectedIndex=0;
+        }
+        var data=guide.NativePage(_tab,_filter,_windExpanded);
         var previous=_selected;
-        _cards=NativeQuestModel.StableCards(_cards,data.Items);
+        // An expanded folder's children must stay immediately after their parent.
+        // Other tabs retain stable cards; wind content keeps hierarchy order.
+        _cards=currents?data.Items.ToList():NativeQuestModel.StableCards(_cards,data.Items);
         _page=NativeQuestModel.ClampPage(_page,_cards.Count);
         if(previous!=null)
         {
             int old=_cards.FindIndex(x=>NativeQuestModel.SameItem(x,previous));
-            if(old>=0&&old/NativeQuestModel.PageSize==_page)_selectedIndex=old;
+            if(old>=0&&(currents||old/NativeQuestModel.PageSize==_page)){if(currents)_page=old/NativeQuestModel.PageSize;_selectedIndex=old;}
         }
         if(_header!=null)Set(_header,NativeQuestModel.Compact(_tab==NativeNavTab.Quests?$"{data.Header}  {_cards.Count}件":data.Header,30));
-        bool duties=_tab==NativeNavTab.Duties,currents=_tab==NativeNavTab.Currents;
-        if(_search!=null){_search.IsVisible=duties||currents;_search.PlaceholderString=currents?"エリア・クエスト検索":"ID名で検索";}
+        bool duties=_tab==NativeNavTab.Duties;
+        if(_search!=null)_search.IsVisible=duties;
         if(_refreshDuties!=null)_refreshDuties.IsVisible=duties;
         if(_stop!=null){_stop.IsVisible=guide.NativeMoveBusy;_stop.IsEnabled=guide.NativeMoveBusy;}
         if(_status!=null)
         {
             _status.IsVisible=!duties;
-            _status.Position=ContentStartPosition+new Vector2(currents?286:0,35);
-            _status.Size=new(ContentSize.X-(currents?396:110),22);
+            _status.Position=ContentStartPosition+new Vector2(0,35);
+            _status.Size=new(ContentSize.X-110,22);
             string status=guide.NativeQuestStatus;
             if(status.StartsWith("風脈を選ぶ")&&_tab!=NativeNavTab.Currents)status="上下：項目選択　決定：右側へ　左：一覧へ";
             if(_bumpers.Failed)status="LB/RB専有を開始できません。タブを直接選んでください。";
@@ -305,6 +320,10 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
             row.Button.TextColor=selected?Gold:White;
             var title=NativeQuestModel.Compact(card.Title,37);
             if(force||row.Button.String.ToString()!=title)row.Button.String=title;
+            bool child=_tab==NativeNavTab.Currents&&card.Kind!=NativeNavKind.WindFolder;
+            row.Icon.Position=new(child?20:5,3);
+            row.Button.LabelNode.Position=new(child?42:27,2);
+            row.Button.LabelNode.Size=new(ListWidth-(child?45:30),RowHeight-3);
             uint icon=guide.NativeIcon(card);
             if(row.Icon.IconId!=icon)row.Icon.IconId=icon;
         }

@@ -546,6 +546,8 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
     internal uint NativeIcon(NativeNavItem item)
     {
         if(item.Kind is NativeNavKind.Bookmark or NativeNavKind.BookmarkRegister)return 60452;
+        if(item.Kind==NativeNavKind.WindFolder)return 60033;
+        if(item.Kind==NativeNavKind.CurrentQuest)return 71021; // stable quest icon, not unused map-announcement texture
         if(item.Kind==NativeNavKind.FieldCurrent)return 60033;
         if(item.Kind==NativeNavKind.Provider)return 104;
         if(item.Kind==NativeNavKind.Duty)
@@ -623,11 +625,11 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
     private NativeNavItem ActiveNavItem(NativeQuestCard card,NativeNavKind kind,uint source,uint territory)
         =>new(kind,source,territory,card,true,(card.Tracked?"★ ":"")+card.Name,card.Objective,card.Next,card.Place,
             NativeQuestModel.QuestButtons(true,card.Tracked,card.HasTarget,questionable.Connected));
-    internal unsafe NativeNavPage NativePage(NativeNavTab tab,string filter)
+    internal unsafe NativeNavPage NativePage(NativeNavTab tab,string filter,IReadOnlySet<uint>? windExpanded=null)
     {
         if(!Service.PlayerState.IsLoaded)return new("ログイン後に利用できます。",[]);
         if(tab==NativeNavTab.Quests)return new("進行中クエスト",NativeQuestCards().Select(card=>ActiveNavItem(card,NativeNavKind.Quest,card.Id,0)).ToList());
-        if(tab==NativeNavTab.Currents)return NativeWindPage(filter);
+        if(tab==NativeNavTab.Currents)return NativeWindPage(windExpanded??new HashSet<uint>{CurrentWindAreaTerritory});
         if(tab==NativeNavTab.Bookmarks)return NativeBookmarkPage();
         if(tab==NativeNavTab.Automation)
         {

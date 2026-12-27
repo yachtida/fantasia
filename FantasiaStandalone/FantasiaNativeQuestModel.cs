@@ -3,8 +3,8 @@ namespace Fantasia;
 internal sealed record NativeQuestCard(uint Id,byte Sequence,string Name,string Objective,string Next,string Place,bool HasTarget,bool Tracked);
 internal enum NativeQuestAction { Track,Mark,Move,Start }
 internal enum NativeNavTab { Quests,Currents,Automation,Duties,Bookmarks }
-internal enum NativeNavKind { Quest,FieldCurrent,CurrentQuest,Provider,Duty,Bookmark,BookmarkRegister }
-internal enum NativeNavAction { Track,Mark,Move,Start,OpenProvider,ProviderConfig,ProviderJournal,ProviderStop,Map,Register }
+internal enum NativeNavKind { Quest,FieldCurrent,CurrentQuest,Provider,Duty,Bookmark,BookmarkRegister,WindFolder }
+internal enum NativeNavAction { Track,Mark,Move,Start,OpenProvider,ProviderConfig,ProviderJournal,ProviderStop,Map,Register,ToggleFolder }
 internal sealed record NativeNavButton(NativeNavAction Action,string Label,bool Enabled=true);
 internal sealed record NativeNavItem(NativeNavKind Kind,uint Id,uint Territory,NativeQuestCard? Quest,bool Accepted,string Title,string Objective,string Next,string Place,IReadOnlyList<NativeNavButton> Buttons);
 internal sealed record NativeNavPage(string Header,IReadOnlyList<NativeNavItem> Items);
@@ -58,10 +58,16 @@ internal static class NativeQuestModel
     }
     public static IEnumerable<T> OrderWindAreas<T>(IEnumerable<T> areas,uint current,Func<T,uint> territory,Func<T,uint> expansion)
         =>areas.OrderByDescending(a=>territory(a)==current).ThenBy(expansion).ThenBy(territory);
-    public static bool WindMatches(string? filter,string area,NativeNavItem item)
+    public static bool WindAreaVisible(uint area,uint current,int obtained,bool unlockedCrystal,bool discovered,bool showUnvisited)
+        =>area==current||obtained>0||unlockedCrystal||discovered||showUnvisited;
+    public static IReadOnlyList<NativeNavItem> WindFolderRows(uint area,string name,int done,int total,bool current,bool expanded,IReadOnlyList<NativeNavItem> missing)
     {
-        var query=(filter??"").Trim();
-        return query.Length==0||new[]{area,item.Title,item.Quest?.Name??"",item.Objective,item.Place}.Any(x=>x.Contains(query,StringComparison.OrdinalIgnoreCase));
+        if(missing.Count==0&&!current)return [];
+        var folder=new NativeNavItem(NativeNavKind.WindFolder,area,area,null,false,
+            $"{(expanded?"▼":"▶")} {name}  {(missing.Count==0?"完了":$"残り{missing.Count}")}",
+            $"取得済み {done}/{total}・残り{missing.Count}件"+(current?"（現在地）":""),
+            expanded?"決定で閉じる":"決定で開く",name,[new(NativeNavAction.ToggleFolder,expanded?"閉じる":"開く")]);
+        return expanded?new[]{folder}.Concat(missing).ToArray():[folder];
     }
     public static string Compact(string? text,int max)
     {
