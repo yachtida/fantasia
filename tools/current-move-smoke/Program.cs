@@ -263,6 +263,26 @@ realm.Available=false;Check(!world.UsingRealm&&!world.TryStartQuest(11,cave,true
 world.PreferRealm=false;realm.Available=true;Check(!world.UsingRealm);
 world.Dispose();
 
+var areaRealm=new FakeRealm(){Floor=new(44,12,55)};
+var areaNav=new FantasiaCurrentMove(realm:areaRealm);
+Service.ClientState.TerritoryType=10;
+AgentMap.Markers[0]=new(){TerritoryId=10,MapId=50,XFloat=44,YFloat=55};
+unsafe{var areaMap=AgentMap.Instance();areaMap->CurrentMapId=50;areaMap->FlagMarkerCount=1;}
+areaNav.StartFlag(areaRadius:42f);
+Check(areaNav.RealmActive&&!areaRealm.Precise&&areaRealm.Target==new Vector3(44,12,55)&&areaRealm.Policy?.AreaRadius==42f);
+areaNav.Cancel();
+areaNav.StartFlag();Check(areaRealm.Precise&&areaRealm.Policy?.AreaRadius==3f);areaNav.Cancel();
+AgentMap.Markers[0]=new(){TerritoryId=11,MapId=51,XFloat=24,YFloat=52};
+int fallbackCalls=0;FantasiaFlag fallbackFlag=default;
+areaNav.RealmFailureFallback=flag=>{fallbackCalls++;fallbackFlag=flag;return "入口候補";};
+areaNav.StartFlag(areaRadius:60f);Check(areaRealm.Territory==11&&!areaRealm.Precise&&areaRealm.Policy?.AreaRadius==60f);
+areaRealm.Next.SetException(new InvalidOperationException("no route"));areaNav.Update();
+Check(fallbackCalls==1&&fallbackFlag.Map==51&&areaNav.Status.Contains("入口候補"));
+areaNav.TryStartQuest(11,new(12,5,9),true,0,51);areaRealm.Next.SetResult();areaNav.Update();
+Check(fallbackCalls==2); // route completed in the wrong territory
+areaNav.StartFlag(areaRadius:60f);areaNav.Cancel();areaNav.Update();Check(fallbackCalls==2);
+areaNav.Dispose();
+
 
  // Explicit cooldown-gated sprint during an owned MTR walking route.
 var footRealm=new FakeRealm(){ActualMoving=true};long stepClock=10000;
@@ -311,7 +331,8 @@ sealed class FakeRealm:IFantasiaRealm
     public RealmMovePolicy? Policy;
     public int Stopped,Starts;
     public FakeRealm()=>Next.SetResult();
-    public Vector3? FlagFloor()=>null;
+    public Vector3? Floor;
+    public Vector3? FlagFloor()=>Floor;
     public Task Start(uint territory,Vector3 point,bool precise,uint npc,RealmMovePolicy policy)
     {
         Territory=territory;Target=point;Precise=precise;Npc=npc;Policy=policy;Starts++;

@@ -7,7 +7,7 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 namespace Fantasia;
 
 // Independently defined IPC request data; no engine binaries or external quest data are bundled.
-internal sealed record RealmMovePolicy(bool Mount,bool Flight,bool Dismount,bool Paid,int MaxGil,bool Sprint);
+internal sealed record RealmMovePolicy(bool Mount,bool Flight,bool Dismount,bool Paid,int MaxGil,bool Sprint,float AreaRadius=3f);
 internal interface IFantasiaRealm
 {
     bool Available { get; }
@@ -39,6 +39,8 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private readonly IFantasiaRealm? _realm;
     private Task? _realmTask;
     private uint _realmTerritory;
+    private FantasiaFlag? _realmFailureFlag,_realmInitialFlag;
+    internal Func<FantasiaFlag,string?>? RealmFailureFallback;
     private ulong _realmPlayer;
     public bool PreferRealm {get;set;}=true;
     public bool UsingRealm => PreferRealm && _realm?.Available==true;
@@ -148,14 +150,14 @@ internal sealed class FantasiaCurrentMove : IDisposable
         var map=AgentMap.Instance();
         return map!=null&&flag.Territory==Service.ClientState.TerritoryType&&flag.Map==map->CurrentMapId;
     }
-    public unsafe void StartFlag(bool forceTeleport=false,Func<FantasiaFlag,Vector3?>? questTarget=null)
+    public unsafe void StartFlag(bool forceTeleport=false,Func<FantasiaFlag,Vector3?>? questTarget=null,float areaRadius=0)
     {
         if(!CanMove()){Status="今の状態では移動できません。";return;}
         if(WaitingTeleport||PlanningTeleport){Status="テレポ・経路の判定中です。連続実行しません。";return;}
         var maybeFlag=GetFlag();
         if(maybeFlag is not {} flag){Status="地図に旗を立ててください。";return;}
         bool same=IsCurrentMap(flag);
-        if(UsingRealm){StartRealmFlag(flag,forceTeleport,questTarget);return;}
+        if(UsingRealm){StartRealmFlag(flag,forceTeleport,questTarget,areaRadius:areaRadius);return;}
         _questTarget=questTarget;
         TeleportDecision="";
         try
@@ -422,30 +424,33 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
 
     // The quest entry point does not write or read a map flag.
-    public bool TryStartQuest(uint territory,Vector3 point,bool precise,uint npc)
+    public bool TryStartQuest(uint territory,Vector3 point,bool precise,uint npc,uint map=0)
     {
         if(!UsingRealm)return false;
-        StartRealm(territory,point,precise,npc,false);
+        StartRealm(territory,point,precise,npc,false,failureFlag:map==0?null:new(territory,map,point.X,point.Z));
         return true; // A failed MTR request must not silently start a second backend.
     }
 
-    private void StartRealmFlag(FantasiaFlag flag,bool force,Func<FantasiaFlag,Vector3?>? exact,bool allowPaid=true)
+    private void StartRealmFlag(FantasiaFlag flag,bool force,Func<FantasiaFlag,Vector3?>? exact,bool allowPaid=true,float areaRadius=0)
     {
         try
         {
             var target=exact?.Invoke(flag);
             if(target is {} known&&Finite(known))
-                {StartRealm(flag.Territory,known,true,0,force,allowPaid);return;}
+                {StartRealm(flag.Territory,known,true,0,force,allowPaid,failureFlag:flag);return;}
             // A manual map flag only has X/Z. Let the engine choose a reachable
             // floor; do not invent a fixed elevation for a cross-zone flag.
-            var resolved=IsCurrentMap(flag)?_realm!.FlagFloor():null;
+            bool isArea=float.IsFinite(areaRadius)&&areaRadius>0;
+            Vector3? resolved=null;
+            try{if(IsCurrentMap(flag))resolved=_realm!.FlagFloor();}
+            catch(Exception e){Service.Logger.Debug(e,"Fantasia MTR flag floor unavailable");}
             var point=resolved??new Vector3(flag.X,0,flag.Z);
-            StartRealm(flag.Territory,point,resolved.HasValue,0,force,allowPaid);
+            StartRealm(flag.Territory,point,!isArea&&resolved.HasValue,0,force,allowPaid,isArea?areaRadius:3f,flag);
         }
         catch(Exception e){Status="MTRの旗座標を取得できません。";Service.Logger.Debug(e,"Fantasia MTR flag");}
     }
 
-    private void StartRealm(uint territory,Vector3 point,bool precise,uint npc,bool force,bool allowPaid=true)
+    private void StartRealm(uint territory,Vector3 point,bool precise,uint npc,bool force,bool allowPaid=true,float areaRadius=3f,FantasiaFlag? failureFlag=null)
     {
         if(!CanMove()||territory==0||!Finite(point)){Status="今の場所・状態では移動できません。";return;}
         if(Busy){Status="別の移動処理中です。先に停止してください。";return;}
@@ -456,14 +461,16 @@ internal sealed class FantasiaCurrentMove : IDisposable
             bool legacyBusy=false;
             try {legacyBusy=_running.InvokeFunc()||_otherPending.InvokeFunc();}catch { }
             if(legacyBusy){Status="別の移動中です。先に停止してください。";return;}
-            var policy=new RealmMovePolicy(AutoMount||Mounted,PreferFlight,AutoDismount,allowPaid&&(AutoTeleport||force),Math.Clamp(TeleportMaxGil,0,99999),AutoSprint);
+            var policy=new RealmMovePolicy(AutoMount||Mounted,PreferFlight,AutoDismount,allowPaid&&(AutoTeleport||force),Math.Clamp(TeleportMaxGil,0,99999),AutoSprint,float.IsFinite(areaRadius)&&areaRadius>0?areaRadius:3f);
             _realmPlayer=Service.PlayerState.ContentId;
             _realmTerritory=territory;
+            _realmFailureFlag=failureFlag;
+            _realmInitialFlag=GetFlag();
             _realmTask=_realm.Start(territory,point,precise,npc,policy);
             TeleportDecision="MTRの統合経路を使用（別エリア、徒歩、騎乗、飛行、許可されたテレポ）。";
             Status=npc!=0?"MTRでNPCへ移動中…":"MTRで目的地へ移動中…";
         }
-        catch(Exception e){_realmTask=null;Status="MTRで移動を開始できません。MTR 2.0の有効化・状態を確認してください。";Service.Logger.Debug(e,"Fantasia MTR start");}
+        catch(Exception e){_realmTask=null;Status="MTRで移動を開始できません。MTR 2.0の有効化・状態を確認してください。";ApplyRealmFallback();_realmFailureFlag=null;Service.Logger.Debug(e,"Fantasia MTR start");}
     }
 
     private void UpdateRealm()
@@ -482,10 +489,13 @@ internal sealed class FantasiaCurrentMove : IDisposable
             var error=route.Exception?.GetBaseException();
             if(error!=null)Service.Logger.Debug(error,"Fantasia MTR route");
             Status=route.IsCanceled?"MTRの移動を中止しました。":"MTRで到達できませんでした。MTR側の経路詳細を確認してください。";
+            if(!route.IsCanceled)ApplyRealmFallback();
+            _realmFailureFlag=null;
             return;
         }
         if(!Service.PlayerState.IsLoaded||Service.PlayerState.ContentId!=_realmPlayer||Service.ClientState.TerritoryType!=_realmTerritory)
-        {Status="移動終了。目的地を確認してください。";return;}
+        {Status="移動終了。目的地を確認してください。";ApplyRealmFallback();_realmFailureFlag=null;return;}
+        _realmFailureFlag=null;
         Status="目的地に到着しました。必要な操作は手動で行ってください。";
         Arrived?.Invoke();
         if(AutoDismount&&Mounted&&Service.ObjectTable.LocalPlayer is {} player)
@@ -493,6 +503,16 @@ internal sealed class FantasiaCurrentMove : IDisposable
             _realmDismount=true;_destination=player.Position;_territory=_realmTerritory;_player=_realmPlayer;
             _dismountUntil=Environment.TickCount64+8000;UpdateDismount();
         }
+    }
+
+    private void ApplyRealmFallback()
+    {
+        if(_realmFailureFlag is not {} flag||!Service.PlayerState.IsLoaded||Service.PlayerState.ContentId!=_realmPlayer||
+            flag.Territory==Service.ClientState.TerritoryType||!CanMove())return;
+        var current=GetFlag();
+        if(current.HasValue!=_realmInitialFlag.HasValue||current.HasValue&&!FantasiaTeleportPlanner.Matches(current.Value,_realmInitialFlag!.Value))return;
+        try{if(RealmFailureFallback?.Invoke(flag) is {} advice)Status+=" "+advice;}
+        catch(Exception e){Service.Logger.Debug(e,"Fantasia MTR destination fallback");}
     }
 
     // Ignore a cancelled path computation even if vnavmesh eventually completes it.
@@ -507,6 +527,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     public bool Cancel(string reason = "移動を中止しました。")
     {
         ClearSprint();
+        _realmFailureFlag=null;
         if(_realmTask is {} route)
         {
             // MTR Stop is scoped to the IPC caller.

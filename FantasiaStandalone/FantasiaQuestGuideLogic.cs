@@ -1,7 +1,8 @@
 namespace Fantasia;
 
-internal readonly record struct QuestGuidePoint(uint Territory, uint Map, Vector3 Position, uint NpcBaseId=0, bool PreciseElevation=true)
+internal readonly record struct QuestGuidePoint(uint Territory, uint Map, Vector3 Position, uint NpcBaseId=0, bool PreciseElevation=true,float Radius=0)
 {
+    public bool IsArea=>!PreciseElevation&&float.IsFinite(Radius)&&Radius>0;
     public bool Valid => Territory != 0 && Map != 0 && float.IsFinite(Position.X) &&
         float.IsFinite(Position.Y) && float.IsFinite(Position.Z);
 }
@@ -9,6 +10,7 @@ internal readonly record struct QuestGuidePoint(uint Territory, uint Map, Vector
 internal readonly record struct QuestGuideCandidate(uint Sequence, bool Checked, QuestGuidePoint Point);
 
 internal readonly record struct QuestNpcCandidate(uint BaseId,Vector3 Position);
+internal readonly record struct QuestGatewayCandidate(QuestGuidePoint Point,bool CurrentMap,float Distance,uint Gil);
 
 internal static class FantasiaQuestGuideLogic
 {
@@ -57,6 +59,15 @@ internal static class FantasiaQuestGuideLogic
             {chosen=point;bestScope=scope;bestDistance=distance;}
         }
         return chosen;
+    }
+
+    // Rank only verified map-to-map transition markers; prefer the current map,
+    // otherwise a map with an unlocked crystal and a shorter approach.
+    public static QuestGatewayCandidate? PickGateway(IEnumerable<QuestGatewayCandidate> options)
+    {
+        var candidates=options.Where(x=>x.Point.Valid&&float.IsFinite(x.Distance)&&x.Distance>=0)
+            .OrderByDescending(x=>x.CurrentMap).ThenBy(x=>x.Distance).ThenBy(x=>x.Gil).ToArray();
+        return candidates.Length==0?null:candidates[0];
     }
 
     public static bool MatchesFlag(QuestGuidePoint point,uint territory,uint map,float x,float z) =>

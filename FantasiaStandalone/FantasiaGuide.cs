@@ -333,8 +333,12 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         var angle=Math.Atan2(goal.X-start.X,-(goal.Z-start.Z))*180/Math.PI;
         return directions[((int)Math.Round(angle/45)+8)%8];
     }
-    private static QuestGuidePoint Point(Level loc) =>
-        new(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z),loc.Type==8?loc.Object.RowId:0);
+    private static QuestGuidePoint Point(Level loc)
+    {
+        // A static area is not an NPC, aether crystal, gathering point or EObj.
+        float radius=loc.Type is not (8 or 9 or 12 or 14 or 45)&&float.IsFinite(loc.Radius)&&loc.Radius>0?loc.Radius:0;
+        return new(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z),loc.Type==8?loc.Object.RowId:0,radius<=0,radius);
+    }
 
     private static unsafe bool FlagQuestPoint(QuestGuidePoint point,bool showMap)
     {
@@ -367,7 +371,17 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         {_questMoveStatus="現在の移動を停止できません。";return;}
         var refined=coordinates.Refine(questId,sequence,point);
         var resolved=ResolveNpc(refined);
-        if(currentMove.TryStartQuest(resolved.Territory,resolved.Position,resolved.PreciseElevation,resolved.NpcBaseId))
+        // An unresolved range marker is not an exact location. Preserve its
+        // intentionally approximate center on the map, and send MTR the real radius.
+        // A verified Questionable/live NPC point still bypasses the flag entirely.
+        if(resolved.IsArea)
+        {
+            bool marked=FantasiaQuestGuideLogic.MarkAndMove(resolved,()=>FlagQuestPoint(resolved,false),
+                ()=>currentMove.StartFlag(areaRadius:resolved.Radius));
+            _questMoveStatus=marked?"":"範囲の旗を確認できなかったため移動を開始しませんでした。";
+            return;
+        }
+        if(currentMove.TryStartQuest(resolved.Territory,resolved.Position,resolved.PreciseElevation,resolved.NpcBaseId,resolved.Map))
         {_questMoveStatus="";return;}
         // Legacy local navigation can also preserve XYZ without mutating a flag.
         if(resolved.PreciseElevation&&resolved.Territory==Service.ClientState.TerritoryType&&!currentMove.AutoTeleport)
@@ -417,7 +431,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         double factor=map.Value.SizeFactor/100.0;
         var x=41/factor*((point.Position.X+map.Value.OffsetX)*factor+1024)/2048+1;
         var y=41/factor*((point.Position.Z+map.Value.OffsetY)*factor+1024)/2048+1;
-        return $"{(map.Value.PlaceName.IsValid?map.Value.PlaceName.Value.Name.ToString():"")} X:{x:0.0} Y:{y:0.0}";
+        return $"{(map.Value.PlaceName.IsValid?map.Value.PlaceName.Value.Name.ToString():"")} X:{x:0.0} Y:{y:0.0}"+(point.IsArea?$"（範囲 半径{point.Radius:0.#}y）":"");
     }
 
     // Use the actual tracked Todo list when the game has loaded this quest and sequence.
@@ -449,13 +463,21 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
                 {
                     if(loc.LevelId!=0 && Sheet<Level>()?.GetRowOrDefault(loc.LevelId) is Level level)
                     {
-                        candidates.Add(new(seq,false,Point(level)));
+                        var point=Point(level);
+                        // Level rows keep the correct map/terrain. The live red
+                        // circle's radius is authoritative when present.
+                        if(level.Type!=8&&float.IsFinite(loc.Radius)&&loc.Radius>0)
+                            point=point with{Radius=loc.Radius,PreciseElevation=false,NpcBaseId=0};
+                        candidates.Add(new(seq,false,point));
                     }
                     else if(loc.Icon!=0||loc.Radius>0)
                     {
                         // Game-supplied positions without an EXD Level row are still usable if their
                         // territory/map are known. Do not treat zero-filled placeholder entries as targets.
-                        candidates.Add(new(seq,false,new(obj.TerritoryTypeId,obj.MapId,new(loc.X,loc.Y,loc.Z),PreciseElevation:false)));
+                        uint territory=obj.TerritoryTypeId,mapId=obj.MapId;
+                        if(mapId!=0&&territory==0&&Sheet<Map>()?.GetRowOrDefault(mapId) is {} map)territory=map.TerritoryType.RowId;
+                        if(mapId==0&&territory!=0&&Sheet<TerritoryType>()?.GetRowOrDefault(territory) is {} zone)mapId=zone.Map.RowId;
+                        candidates.Add(new(seq,false,new(territory,mapId,new(loc.X,loc.Y,loc.Z),PreciseElevation:false,Radius:float.IsFinite(loc.Radius)&&loc.Radius>0?loc.Radius:0)));
                     }
                 }
             }

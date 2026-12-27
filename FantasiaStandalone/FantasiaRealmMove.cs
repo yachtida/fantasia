@@ -57,7 +57,7 @@ internal sealed class FantasiaRealmMove : IFantasiaRealm
             MinimumGilReserve=Reserve(balance,policy.MaxGil,policy.Paid)};
         if(npc!=0&&precise)return npcRoute.InvokeFunc(territory,point,npc,0f,options);
         if(precise)return pointRoute.InvokeFunc(territory,point,options);
-        return areaRoute.InvokeFunc(territory,point,3f,false,options);
+        return areaRoute.InvokeFunc(territory,point,policy.AreaRadius,false,options);
     }
     public void Stop()=>stop.InvokeAction();
 }

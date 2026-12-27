@@ -70,6 +70,7 @@ internal sealed class FantasiaSuite : IDisposable
         _questionable = new(_currentMove);
         _coordinates = new(pi.ConfigDirectory.FullName);
         _guide = new(_currentMove,_questionable,_config,Save,_coordinates);
+        _currentMove.RealmFailureFallback=_guide.MarkRealmFallback;
         _nativeRuntime=new(pi);
         _nativeQuests=new(_nativeRuntime,_guide,()=>_config.Navigation,()=>_config.NativeExclusiveBumpers,()=>{_config.NavigationWindowOpen=true;Save();});
         _hud = new(pi, _config);

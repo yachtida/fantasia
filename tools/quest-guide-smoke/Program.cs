@@ -69,3 +69,16 @@ Console.WriteLine($"PASS {n}/{n} objective selection, exact NPC, and external da
 var stacked=FantasiaQuestGuideLogic.ResolveNpc(npcPoint,[new(1012284,new(5,29,7)),new(1012284,new(6,2,7))]);
 Check(stacked.Position.Y==2);
 Console.WriteLine($"PASS {n}/{n} NPC floor selection checks");
+
+var redCircle=new QuestGuidePoint(398,50,new(-122f,0,-615f),0,false,42f);
+Check(redCircle.IsArea&&redCircle.Radius==42f);
+Check(!new QuestGuidePoint(398,50,default,0,false,float.NaN).IsArea);
+Check(!FantasiaQuestCoordinates.RefineJson(stepJson,4,redCircle).IsArea);
+Check(FantasiaQuestCoordinates.RefineJson(stepJson,3,redCircle).IsArea);
+var localGate=new QuestGatewayCandidate(new(1,2,new(5,0,3),0,false),true,30,0);
+var crystalGate=new QuestGatewayCandidate(new(9,10,new(2,0,2),0,false),false,10,200);
+var farGate=crystalGate with{Distance=90};
+Check(FantasiaQuestGuideLogic.PickGateway([localGate,crystalGate])==localGate);
+Check(FantasiaQuestGuideLogic.PickGateway([farGate,crystalGate])==crystalGate);
+Check(FantasiaQuestGuideLogic.PickGateway([crystalGate with{Distance=float.NaN}])==null);
+Console.WriteLine($"PASS {n}/{n} area radius, verified NPC and gateway selection checks");
