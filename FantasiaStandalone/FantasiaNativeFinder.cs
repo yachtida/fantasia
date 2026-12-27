@@ -109,7 +109,7 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
             _tab??=new FinderMemoTab(Toggle,()=>IsOpen)
             {
                 InternalName="FantasiaFinderTab",Title="Fantasia",Subtitle="",Size=new(142,44),
-                RememberClosePosition=false,DisableClamping=false,RespectCloseAll=true,
+                RememberClosePosition=false,DisableClamping=false,RespectCloseAll=false,
                 DisableScaleContextOption=true,EnableContextMenu=false,OpenWindowSoundEffectId=0
             };
             if(_tabClosing)
@@ -151,19 +151,32 @@ internal sealed class FantasiaNativeFinder(FantasiaNativeRuntime runtime,Fantasi
 internal sealed unsafe class FinderMemoTab(Action toggle,Func<bool> memoOpen):FantasiaNativeWindow
 {
     private TextButtonNode? _button;
-    private bool _focused;
     protected override void OnSetup(AtkUnitBase* addon,Span<AtkValue> values)
     {
-        addon->DisableFocusOnShow=true;
+        MakePassive(addon);
         addon->DisableShowHideSoundEffects=true;
         if(WindowNode is KamiToolKit.Nodes.WindowNode window)
         {
             window.HeaderContainerNode.IsVisible=false;
             window.HeaderCollisionNode.IsVisible=false;
         }
-        _button=new TextButtonNode{Position=new(8,8),Size=new(126,28),String="攻略メモ",FontSize=14,NavIndex=1,OnClick=toggle};
+        _button=new TextButtonNode{Position=new(8,8),Size=new(126,28),String="攻略メモ",FontSize=14,NavIndex=0,OnClick=toggle};
         _button.AttachNode(this);
         Anchor((AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address);
+    }
+    // This companion is a visible mouse/touch button, not a second gamepad
+    // navigation destination. Same controller-nav flag as the toolkit overlay,
+    // without click-through so the button remains clickable.
+    private static void MakePassive(AtkUnitBase* addon)
+    {
+        addon->DisableFocusOnShow=true;
+        addon->DisableFocusability=true;
+        addon->Flags1A2|=0x2;
+    }
+    protected override void OnShow(AtkUnitBase* addon)
+    {
+        MakePassive(addon);
+        base.OnShow(addon);
     }
     public void Anchor(AtkUnitBase* finder)
     {
@@ -178,14 +191,10 @@ internal sealed unsafe class FinderMemoTab(Action toggle,Func<bool> memoOpen):Fa
         if(_button==null)return;
         string label=memoOpen()?"メモを閉じる":"攻略メモ";
         if(_button.String.ToString()!=label)_button.String=label;
-        var manager=RaptureAtkUnitManager.Instance();
-        bool focused=IsOpen&&manager!=null&&manager->FocusedAddon==addon;
-        if(focused&&!_focused)FocusComponent(addon,_button);
-        _focused=focused;
     }
     protected override void OnFinalize(AtkUnitBase* addon)
     {
-        _button=null;_focused=false;base.OnFinalize(addon);
+        _button=null;base.OnFinalize(addon);
     }
 }
 
