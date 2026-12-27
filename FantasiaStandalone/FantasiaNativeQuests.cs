@@ -100,7 +100,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
     private TextInputNode? _search;
     private NativeNavTab _tab=NativeNavTab.Quests;
     private string _filter="";
-    private int _page,_selectedIndex;
+    private int _page,_selectedIndex,_pendingFocus;
     private long _refresh,_lastPageChange;
     private NativeShoulderInput _shoulders;
     private const float ListWidth=254,RightX=270,RowY=82,RowHeight=25;
@@ -126,7 +126,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
     }
     protected override void OnSetup(AtkUnitBase* addon,Span<AtkValue> values)
     {
-        _cards.Clear();_rows.Clear();_tabs.Clear();_actions.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;_lastPageChange=0;_shoulders=default;
+        _cards.Clear();_rows.Clear();_tabs.Clear();_actions.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;_lastPageChange=0;_pendingFocus=0;_shoulders=default;
         float tabWidth=(ContentSize.X-68)/4;
         AddText(0,5,32,22,12,Muted).String="LB";
         AddText(ContentSize.X-30,5,30,22,12,Muted).String="RB";
@@ -136,7 +136,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
             var node=new TabBarRadioButtonNode{Position=ContentStartPosition+new Vector2(32+i*(tabWidth+1),0),Size=new(tabWidth,26),String=TabNames[i],OnClick=()=>ChangeTab(tab),NavIndex=1+i,FontSize=13};
             node.AttachNode(this);
             // Add icon within the native tab and reserve the label's space.
-            var icon=new IconImageNode{Position=new(7,3),Size=new(20,20),IconId=TabIcons[i]};icon.AttachNode(node);
+            var icon=new IconImageNode{Position=new(8,4),Size=new(18,18),FitTexture=true,IconId=TabIcons[i]};icon.AttachNode(node);
             node.LabelNode.Position=new(29,2);node.LabelNode.Size=new(tabWidth-33,22);
             _tabs.Add(node);
         }
@@ -156,9 +156,9 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
             int index=i;
             var node=new ListButtonNode{Position=ContentStartPosition+new Vector2(0,RowY+i*RowHeight),Size=new(ListWidth,RowHeight),String="",FontSize=13,NavIndex=10+i,OnClick=()=>SelectRow(index)};
             node.AttachNode(this);
-            var icon=new IconImageNode{Position=new(5,2),Size=new(20,20),IconId=71021};
+            var icon=new IconImageNode{Position=new(5,3),Size=new(NativeQuestModel.RowIconSize,NativeQuestModel.RowIconSize),FitTexture=true,IconId=71021};
             icon.AttachNode(node);
-            node.LabelNode.Position=new(30,2);node.LabelNode.Size=new(ListWidth-33,RowHeight-3);
+            node.LabelNode.Position=new(27,2);node.LabelNode.Size=new(ListWidth-30,RowHeight-3);
             _rows.Add(new(node,icon));
         }
         float footer=RowY+NativeQuestModel.PageSize*RowHeight+7;
@@ -167,7 +167,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
         _pageLabel.AlignmentType=AlignmentType.Center;
         _next=AddButton(ListWidth-65,footer,65,"次へ",()=>ChangePage(1),31);
 
-        _detailIcon=new IconImageNode{Position=ContentStartPosition+new Vector2(RightX+9,71),Size=new(32,32),IconId=71021};
+        _detailIcon=new IconImageNode{Position=ContentStartPosition+new Vector2(RightX+9,71),Size=new(28,28),FitTexture=true,IconId=71021};
         _detailIcon.AttachNode(this);
         _detailTitle=AddText(RightX+48,68,rightWidth-58,40,16,Gold,true);
         AddBar(RightX+9,108,rightWidth-18,1,new(.65f,.54f,.33f,.45f));
@@ -189,7 +189,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
     private void ChangeTab(NativeNavTab tab)
     {
         if(!enabled()||tab==_tab)return;
-        _search?.ClearFocus();_tab=tab;_cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;
+        _search?.ClearFocus();_pendingFocus=0;_tab=tab;_cards.Clear();_selected=null;_page=0;_selectedIndex=0;_refresh=0;
         if(tab==NativeNavTab.Duties)Safe(guide.NativeRefreshDuties);
         Refresh();
     }
@@ -199,7 +199,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
         if(!enabled()||now-_lastPageChange<180)return;
         int next=NativeQuestModel.ClampPage(_page+delta,_cards.Count);
         if(next==_page)return;
-        _lastPageChange=now;_page=next;_selectedIndex=_page*NativeQuestModel.PageSize;_selected=null;
+        _lastPageChange=now;_pendingFocus=0;_page=next;_selectedIndex=_page*NativeQuestModel.PageSize;_selected=null;
         // Update the number, buttons, rows and detail from one cached snapshot now,
         // rather than depending on the next periodic quest refresh.
         RenderPage(true);
@@ -210,6 +210,8 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
         if(!enabled()||index<0||index>=_cards.Count)return;
         _selectedIndex=index;
         RenderPage(true);
+        // Confirm enters the detail actions; it never executes the action on the same press.
+        if(_selected is {} card){int action=NativeQuestModel.PreferredAction(card.Buttons);if(action>=0)_pendingFocus=40+action;}
     }
     private void Safe(Action action)
     {
@@ -240,11 +242,48 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
             {
                 var dest=NativeQuestModel.StepTab(_tab,step);
                 ChangeTab(dest);
-                // Focus a component of our own addon only, not another game window.
-                if(_tabs.Count>=(int)dest+1)addon->SetComponentFocusNode(_tabs[(int)dest].ComponentBase);
+                _pendingFocus=1+(int)dest;
             }
         }
         if(Environment.TickCount64>=_refresh)Refresh();
+        if(!focused){_pendingFocus=0;return;}
+        if(_pendingFocus!=0)
+        {
+            int nav=_pendingFocus;_pendingFocus=0;
+            ComponentNode? target=null;
+            if(nav>=40&&nav-40<_actions.Count&&_actions[nav-40].IsVisible&&_actions[nav-40].IsEnabled)target=_actions[nav-40];
+            else if(nav>=1&&nav<=_tabs.Count)target=_tabs[nav-1];
+            if(target!=null)FocusComponent(addon,target);
+            return;
+        }
+        // Following the actual native focus (not mouse position) keeps the detail in sync
+        // as the controller traverses the list. No extra click or global input capture.
+        for(int i=0;i<_rows.Count;i++)
+        {
+            var row=_rows[i].Button;
+            if(!row.IsVisible)continue;
+            var component=row.ComponentBase;
+            if(component==null)continue;
+            var owner=(AtkResNode*)component->OwnerNode;
+            var collision=(AtkResNode*)row.CollisionNode.Node;
+            var cursor=mgr->CursorFocusNode;
+            if(!MatchesFocus(owner,collision,addon->FocusNode)&&!MatchesFocus(owner,collision,addon->ComponentFocusNode)&&!MatchesFocus(owner,collision,cursor))continue;
+            int index=_page*NativeQuestModel.PageSize+i;
+            if(index<_cards.Count&&index!=_selectedIndex){_selectedIndex=index;RenderPage(true);}
+            break;
+        }
+    }
+    private static bool MatchesFocus(AtkResNode* owner,AtkResNode* collision,AtkResNode* focus)
+        =>focus!=null&&(focus==owner||focus==collision);
+    private static void FocusComponent(AtkUnitBase* addon,ComponentNode target)
+    {
+        // Only called during this addon's own frame while it owns focus.
+        var component=target.ComponentBase;
+        if(component==null||component->OwnerNode==null||!target.IsVisible)return;
+        // Request both component and visible controller-cursor focus through the native UI API.
+        addon->SetComponentFocusNode(component);
+        var collision=(AtkResNode*)target.CollisionNode.Node;
+        if(collision!=null)addon->SetFocusNode(collision,true);
     }
     private void Refresh()
     {
@@ -267,7 +306,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
         {
             _status.IsVisible=!duties;
             string status=guide.NativeQuestStatus;
-            if(status.StartsWith("風脈を選ぶ")&&_tab!=NativeNavTab.Currents)status="選択した項目の詳細を右側に表示します。";
+            if(status.StartsWith("風脈を選ぶ")&&_tab!=NativeNavTab.Currents)status="上下：項目選択　決定：右側へ　左：一覧へ";
             Set(_status,NativeQuestModel.Compact(status,48));
         }
         for(int i=0;i<_tabs.Count;i++)
@@ -320,8 +359,9 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
         if(_objective!=null){_objective.IsVisible=visible;Set(_objective,NativeQuestModel.Compact(card?.Objective,120),force);}
         if(_nextLabel!=null)_nextLabel.IsVisible=visible&&!string.IsNullOrWhiteSpace(card?.Next);
         if(_nextText!=null){_nextText.IsVisible=visible&&!string.IsNullOrWhiteSpace(card?.Next);Set(_nextText,NativeQuestModel.Compact(card?.Next,85),force);}
-        if(_placeLabel!=null)_placeLabel.IsVisible=visible&&!string.IsNullOrWhiteSpace(card?.Place);
-        if(_place!=null){_place.IsVisible=visible&&!string.IsNullOrWhiteSpace(card?.Place);Set(_place,NativeQuestModel.Compact(card?.Place,70),force);}
+        bool hasNext=!string.IsNullOrWhiteSpace(card?.Next);
+        if(_placeLabel!=null){_placeLabel.IsVisible=visible&&!string.IsNullOrWhiteSpace(card?.Place);_placeLabel.Position=ContentStartPosition+new Vector2(RightX+9,hasNext?258:192);}
+        if(_place!=null){_place.IsVisible=visible&&!string.IsNullOrWhiteSpace(card?.Place);_place.Position=ContentStartPosition+new Vector2(RightX+9,hasNext?277:211);Set(_place,NativeQuestModel.Compact(card?.Place,70),force);}
         for(int i=0;i<_actions.Count;i++)
         {
             var button=_actions[i];bool show=card!=null&&i<card.Buttons.Count;
@@ -351,6 +391,18 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
             node.NavLeft=NativeQuestModel.FocusNeighbor(points,node.NavIndex,-1,0);
             node.NavRight=NativeQuestModel.FocusNeighbor(points,node.NavIndex,1,0);
         }
+        int listRow=_selectedIndex-_page*NativeQuestModel.PageSize;
+        if(_selected is {} selected&&listRow>=0&&listRow<_rows.Count&&_rows[listRow].Button.IsVisible)
+        {
+            int action=NativeQuestModel.PreferredAction(selected.Buttons);
+            if(action>=0&&action<_actions.Count&&_actions[action].IsVisible&&_actions[action].IsEnabled)
+                foreach(var row in _rows)if(row.Button.IsVisible)row.Button.NavRight=_actions[action].NavIndex;
+            // Left from the first enabled action in either detail row returns to
+            // the selected quest, not an unrelated entry aligned with that button.
+            for(int i=0;i<_actions.Count;i++)
+                if(_actions[i].IsVisible&&_actions[i].IsEnabled&&(i%2==0||!_actions[i-1].IsVisible||!_actions[i-1].IsEnabled))
+                    _actions[i].NavLeft=_rows[listRow].Button.NavIndex;
+        }
     }
     private static void Set(TextNode node,string value,bool force=false)
     {if(force||node.String.ToString()!=value)node.String=value;}
@@ -358,7 +410,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled):
     {
         _rows.Clear();_tabs.Clear();_actions.Clear();_cards.Clear();_selected=null;
         _status=_header=_pageLabel=_detailTitle=_objectiveLabel=_objective=_nextLabel=_nextText=_placeLabel=_place=null;
-        _detailIcon=null;_prev=_next=_stop=_refreshDuties=null;_search=null;
+        _detailIcon=null;_prev=_next=_stop=_refreshDuties=null;_search=null;_pendingFocus=0;
         base.OnFinalize(addon);
     }
 }

@@ -11,6 +11,13 @@ internal sealed record NativeNavPage(string Header,IReadOnlyList<NativeNavItem> 
 internal static class NativeQuestModel
 {
     public const int PageSize=10;
+    public const int RowIconSize=18;
+    public static int PreferredAction(IReadOnlyList<NativeNavButton> buttons)
+    {
+        for(int i=0;i<buttons.Count;i++)if(buttons[i].Enabled&&buttons[i].Action==NativeNavAction.Move)return i;
+        for(int i=0;i<buttons.Count;i++)if(buttons[i].Enabled)return i;
+        return -1;
+    }
     public static int PageCount(int count)=>Math.Max(1,(count+PageSize-1)/PageSize);
     public static int ClampPage(int page,int count)=>Math.Clamp(page,0,PageCount(count)-1);
     public static string PageLabel(int page,int count)=>count==0?"0 / 0":$"{ClampPage(page,count)+1} / {PageCount(count)}";
