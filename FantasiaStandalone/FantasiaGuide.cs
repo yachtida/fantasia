@@ -553,6 +553,60 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
         finally {ImGui.PopID();}
     }
 
+    internal string NativeQuestStatus => _questMoveStatus.Length>0?_questMoveStatus:currentMove.Status;
+    internal unsafe List<NativeQuestCard> NativeQuestCards()
+    {
+        List<NativeQuestCard> cards=[];
+        if(!Service.PlayerState.IsLoaded)return cards;
+        var mgr=QuestManager.Instance();if(mgr==null)return cards;
+        foreach(var work in mgr->NormalQuests)
+        {
+            if(work.QuestId==0)continue;
+            uint id=0x10000u|work.QuestId;
+            if(Sheet<Quest>()?.GetRowOrDefault(id) is not Quest q||!mgr->IsQuestAccepted(id))continue;
+            byte seq=QuestManager.GetQuestSequence(id);
+            var native=TrackedQuestPoints(id,seq);
+            var points=native.Found?native.Points:StaticQuestPoints(q,seq);
+            var map=AgentMap.Instance();
+            var point=FantasiaQuestGuideLogic.PickDestination(points,Service.ClientState.TerritoryType,map==null?0:map->CurrentMapId,Service.ObjectTable.LocalPlayer?.Position);
+            var labels=ReadQuestText(q);
+            string objective=native.Objectives.Count>0?string.Join(" / ",native.Objectives):
+                labels.TryGetValue(seq,out var now)&&now.Count>0?string.Join(" / ",now):
+                seq==255?"報告・完了地点":"ジャーナルで目的を確認";
+            List<uint> sequences=[];foreach(var todo in q.TodoParams)if(todo.ToDoCompleteSeq!=0)sequences.Add(todo.ToDoCompleteSeq);
+            var nextSeq=FantasiaQuestGuideLogic.NextSequence(seq,sequences);
+            string next=nextSeq is {} step&&labels.TryGetValue(step,out var future)&&future.Count>0?string.Join(" / ",future):
+                nextSeq==255?"報告・完了":"";
+            string place=point is {} destination?QuestPointText(destination)+(points.Count>1?$"（候補{points.Count}件）":""):"目的地不明";
+            cards.Add(new(id,seq,q.Name.ToString(),objective,next,place,point.HasValue,options.SelectedQuestId==id));
+        }
+        // Keep the macro-tracked quest at the top, preserve game order for the rest.
+        return cards.OrderByDescending(x=>x.Tracked).ToList();
+    }
+    internal unsafe void NativeQuestCommand(NativeQuestCard shown,NativeQuestAction action)
+    {
+        if(!Service.PlayerState.IsLoaded||!options.Navigation)return;
+        var mgr=QuestManager.Instance();if(mgr==null)return;
+        if(!NativeQuestModel.SameStage(shown,shown.Id,QuestManager.GetQuestSequence(shown.Id),mgr->IsQuestAccepted(shown.Id))||
+           Sheet<Quest>()?.GetRowOrDefault(shown.Id) is not Quest q)
+        {_questMoveStatus="クエストが更新されました。再度選択してください。";return;}
+        if(action==NativeQuestAction.Track)
+        {
+            options.SelectedQuestId=options.SelectedQuestId==shown.Id?0:shown.Id;save();
+            _questMoveStatus=options.SelectedQuestId==0?"マクロ対象を解除しました。":"マクロ対象に設定しました。";return;
+        }
+        // Never trust a cached destination from the UI: resolve the actual current stage again.
+        var native=TrackedQuestPoints(shown.Id,shown.Sequence);
+        var points=native.Found?native.Points:StaticQuestPoints(q,shown.Sequence);
+        var map=AgentMap.Instance();
+        if(FantasiaQuestGuideLogic.PickDestination(points,Service.ClientState.TerritoryType,map==null?0:map->CurrentMapId,Service.ObjectTable.LocalPlayer?.Position) is not {} point)
+        {_questMoveStatus="現在の目的地を取得できません。";return;}
+        if(action==NativeQuestAction.Mark)
+            _questMoveStatus=FlagQuestPoint(ResolveNpc(point),true)?"旗を設定しました。":"旗を設定できませんでした。";
+        else if(action==NativeQuestAction.Move)MoveQuestPoint(point);
+    }
+    internal void NativeFlagMove(){if(options.Navigation&&!questionable.Running){_questMoveStatus="";currentMove.StartFlag();}}
+    internal void NativeStop(){_questMoveStatus="";currentMove.Cancel();}
     private unsafe void DrawQuests()
     {
         ImGui.TextWrapped(options.SelectedQuestId!=0?$"マクロ対象：{QuestName(options.SelectedQuestId)}  /fantasia questflag":"/fantasia questflag はマクロ対象未設定時に地図の旗へ移動します。");

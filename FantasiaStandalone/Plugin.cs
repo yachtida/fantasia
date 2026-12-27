@@ -7,27 +7,36 @@ namespace Fantasia;
 // Standalone Fantasia entry point. No BMR types, hooks, resolver setup, graphics,
 // action automation, or background worker. The user's existing configuration path
 // remains the same because the internal plugin and assembly names are unchanged.
-public sealed class Plugin : IDalamudPlugin
+public sealed class Plugin : IAsyncDalamudPlugin
 {
     private readonly IDalamudPluginInterface _pi;
     private FantasiaSuite? _suite;
     public Plugin(IDalamudPluginInterface pi)
     {
         _pi=pi;
+    }
+    public Task LoadAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var pi=_pi;
         pi.Create<Service>();
         Service.LuminaGameData=Service.DataManager.GameData;
         pi.ConfigDirectory.Create();
         _suite=new FantasiaSuite(pi);
         pi.UiBuilder.OpenMainUi+=Open;
         pi.UiBuilder.OpenConfigUi+=Open;
+        return Task.CompletedTask;
     }
     private void Open()=>_suite?.Open();
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _pi.UiBuilder.OpenMainUi-=Open;
         _pi.UiBuilder.OpenConfigUi-=Open;
-        _suite?.Dispose();
-        _suite=null;
+        var suite=_suite;_suite=null;
+        if(suite!=null)
+        {
+            try{suite.Dispose();}finally{await suite.DisposeNativeAsync();}
+        }
     }
 }
 

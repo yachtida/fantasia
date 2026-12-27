@@ -1,6 +1,6 @@
 # Third-party notices
 
-Fantasia 0.12.0+ is a standalone Dalamud plugin. Static encounter metadata and selected read-only encounter rules are derived from the BSD-3-Clause BossMod/Boss Mod Reborn source by Andrew Gilewsky and contributors; see LICENSE and source attribution in BossMod/Modules. The historical BMR source is retained solely as reference for the offline generator. No BMR, RebornMaterial, HIDSharp, KamiToolKit runtime code or libraries are distributed in Fantasia 0.12.0+.
+Fantasia 0.12.0+ is a standalone Dalamud plugin. Static encounter metadata and selected read-only encounter rules are derived from the BSD-3-Clause BossMod/Boss Mod Reborn source by Andrew Gilewsky and contributors; see LICENSE and source attribution in BossMod/Modules. The historical BMR source is retained solely as reference for the offline generator. No BMR, RebornMaterial or HIDSharp runtime code is distributed in Fantasia 0.12.0+. Fantasia 0.12.7 reintroduces KamiToolKit only for its opt-in native quest window.
 
 Quest and map-marker data is read from the installed game's client data through Lumina, and map marker / quest schema checks were compared with the public xivapi/ffxiv-datamining CSV exports. Game data and FFXIV remain the property of their respective owners.
 
@@ -29,6 +29,32 @@ appreciated but is not required.
 misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
+
+## KamiToolKit (optional native quest window)
+
+Pinned MIT-licensed API 15 source revision https://github.com/MidoriKami/KamiToolKit/tree/a1a5e654c1d2f89704f4621c1d1683f1cba059a0 (before the upstream license change). The exact unmodified source is compiled in CI. No existing game addon is edited by Fantasia's new window.
+
+MIT License
+
+Copyright (c) 2024 MidoriKami
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ## Historical notices (versions before 0.12.0)
 # Third-party notices

@@ -10,7 +10,7 @@ on:
       version:
         description: 'Assembly version (four numbers)'
         required: true
-        default: '0.12.6.0'
+        default: '0.12.7.0'
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.12.6.0' }}
+      VERSION: ${{ inputs.version || '0.12.7.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -52,12 +52,26 @@ jobs:
           dotnet run --project tools/nav-patch-smoke/NavPatchSmoke.csproj -- "$payload"
           echo "NAV_PATCH_PAYLOAD=$payload" >> "$GITHUB_ENV"
           echo "NAV_PATCH_HELPER=$helper" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          repository: MidoriKami/KamiToolKit
+          ref: a1a5e654c1d2f89704f4621c1d1683f1cba059a0
+          path: _kami-pinned
+      - name: Build pinned API 15 MIT toolkit
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q '^MIT License' _kami-pinned/LICENSE
+          dotnet build _kami-pinned/KamiToolKit.csproj -c Release -p:EnableWindowsTargeting=true -p:DalamudLibPath="$DALAMUD_HOME/"
+          mapfile -t libs < <(find "$PWD/_kami-pinned/bin/Release" -type f -name KamiToolKit.dll)
+          [[ ${#libs[@]} -eq 1 ]]
+          echo "KAMI_TOOLKIT_PATH=${libs[0]}" >> "$GITHUB_ENV"
       - name: Build and test
         shell: bash
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          dotnet build FantasiaStandalone/Fantasia.csproj -c Release -p:EnableWindowsTargeting=true -p:Version="$VERSION" -p:NavPatchPayload="$NAV_PATCH_PAYLOAD" -p:NavPatchHelper="$NAV_PATCH_HELPER"
+          dotnet build FantasiaStandalone/Fantasia.csproj -c Release -p:EnableWindowsTargeting=true -p:Version="$VERSION" -p:NavPatchPayload="$NAV_PATCH_PAYLOAD" -p:NavPatchHelper="$NAV_PATCH_HELPER" -p:KamiToolKitPath="$KAMI_TOOLKIT_PATH"
           dotnet run --project tools/current-move-smoke/CurrentMoveSmoke.csproj
           dotnet run --project tools/questionable-smoke/QuestionableSmoke.csproj
           dotnet run --project tools/quest-guide-smoke/QuestGuideSmoke.csproj
@@ -68,6 +82,7 @@ jobs:
           dotnet run --project tools/hud-smoke/HudSmoke.csproj
           dotnet run --project tools/fantasia-smoke/FantasiaSmoke.csproj
           dotnet run --project tools/config-smoke/ConfigSmoke.csproj
+          dotnet run --project tools/native-quest-smoke/NativeQuestSmoke.csproj
           dotnet run --project tools/standalone-smoke/StandaloneSmoke.csproj -- FantasiaStandalone/bin/Release/Fantasia.dll "$VERSION"
       - name: Package Dalamud distribution
         run: python tools/distribution/package.py --build-dir FantasiaStandalone/bin/Release --output dist --version "$VERSION" --repo "$GITHUB_REPOSITORY"

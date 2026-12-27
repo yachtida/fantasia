@@ -21,6 +21,7 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly FantasiaGuide _guide;
     private readonly FantasiaCurrentMove _currentMove;
     private readonly FantasiaNavPatch _navPatch;
+    private readonly FantasiaNativeQuests _nativeQuests;
     private readonly FantasiaQuestionable _questionable;
     private readonly FantasiaDutyGuide _dutyGuide;
     private bool _open;
@@ -65,6 +66,7 @@ internal sealed class FantasiaSuite : IDisposable
         _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
         _guide = new(_currentMove,_questionable,_config,Save);
+        _nativeQuests=new(pi,_guide,()=>_config.Navigation,()=>{_config.NavigationWindowOpen=true;Save();});
         _hud = new(pi, _config);
         _dutyGuide = new(_config,_hud);
         Current = this;
@@ -73,7 +75,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia stop 移動中止" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if(args.Trim().Equals("nativequests",StringComparison.OrdinalIgnoreCase)){if(!_config.Navigation){_config.Navigation=true;Save();}_nativeQuests.Toggle();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia nativequests ネイティブクエスト /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -115,6 +117,7 @@ internal sealed class FantasiaSuite : IDisposable
             if(!_config.Navigation&&_currentMove.Busy)_currentMove.Cancel();
             _currentMove.Update();
             _questionable.Update();
+            _nativeQuests.Update();
             if (_pending != null && (!_config.Greetings || !Service.PlayerState.IsLoaded ||
                 Service.PlayerState.ContentId != _pendingPlayer || Service.ClientState.TerritoryType != _pendingTerritory ||
                 Service.DutyState.ContentFinderCondition.RowId != _duty)) _pending = null;
@@ -238,6 +241,8 @@ internal sealed class FantasiaSuite : IDisposable
                         ImGui.Separator();
                         if(ImGui.Button(_config.NavigationWindowOpen?"探索ナビを閉じる":"探索ナビを別ウィンドウで開く"))ToggleNavigationWindow();
                         ImGui.TextWrapped("風脈・進行中クエスト・自動進行・未解放IDは独立ウィンドウで操作できます。 /fantasia nav でも開閉できます。");
+                        if(ImGui.Button(_nativeQuests.IsOpen?"ネイティブクエスト一覧を閉じる":"ネイティブクエスト一覧を開く（実験的）"))_nativeQuests.Toggle();
+                        ImGui.TextWrapped(_nativeQuests.Status+" /fantasia nativequests でも開閉できます。");
                         _navPatch.Draw();
                     }
                     ImGui.EndTabItem();
@@ -357,9 +362,11 @@ internal sealed class FantasiaSuite : IDisposable
         }
         catch (Exception e) { Service.Logger.Debug(e, "Fantasia cue"); }
     }
+    internal ValueTask DisposeNativeAsync()=>_nativeQuests.DisposeAsync();
     public void Dispose()
     {
         _disposed = true; _pending = null;
+        _nativeQuests.StopRequests();
         _pi.UiBuilder.Draw -= Draw;
         Service.Framework.Update -= Update;
         Service.DutyState.DutyStarted -= DutyStarted;
