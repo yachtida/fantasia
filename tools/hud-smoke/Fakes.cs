@@ -3,16 +3,22 @@ using Dalamud.Interface.GameFonts;
 using Dalamud.Interface.ManagedFontAtlas;
 namespace Dalamud.Interface.GameFonts
 {
-    public enum GameFontFamilyAndSize { Axis12, Axis18 }
-    public record GameFontStyle(GameFontFamilyAndSize Family);
+    public enum GameFontFamilyAndSize { Axis12, Axis18, Axis36 }
+    public enum GameFontFamily { Axis }
+    public record GameFontStyle(GameFontFamilyAndSize Family)
+    {
+        public GameFontStyle(GameFontFamily family,float size):this(size>24?GameFontFamilyAndSize.Axis36:GameFontFamilyAndSize.Axis18){Size=size;}
+        public float Size {get;init;}=Family==GameFontFamilyAndSize.Axis12?16:24;
+    }
 }
 namespace Dalamud.Interface.ManagedFontAtlas
 {
-    public interface IFontHandle : IDisposable { IDisposable Push(); }
+    public interface IFontHandle : IDisposable { IDisposable Push(); bool Available {get;} }
     public sealed class FontHandle(GameFontStyle style) : IFontHandle
     {
         public bool Disposed;
-        public IDisposable Push() { Dalamud.Bindings.ImGui.ImGui.Pushed = style.Family; return new Scope(); }
+        public bool Available=>true;
+        public IDisposable Push() { Dalamud.Bindings.ImGui.ImGui.Pushed = style.Family; Dalamud.Bindings.ImGui.ImGui.PushedSize=style.Size; return new Scope(); }
         public void Dispose() => Disposed = true;
         private sealed class Scope : IDisposable { public void Dispose() => Dalamud.Bindings.ImGui.ImGui.Pushed = null; }
     }
@@ -38,6 +44,7 @@ namespace Dalamud.Bindings.ImGui
     {
         public static Viewport View = new();
         public static GameFontFamilyAndSize? Pushed;
+        public static float PushedSize;
         public static Vector2 Position, Size;
         public static ImGuiWindowFlags Flags;
         public static bool Began; public static int Styles;
@@ -51,7 +58,7 @@ namespace Dalamud.Bindings.ImGui
         public static void PopStyleVar(int n)=>Styles-=n;
         public static bool Begin(string id,ImGuiWindowFlags f){Flags=f;Began=true;return true;}
         public static void End()=>Began=false;
-        public static float GetFontSize()=>Pushed==GameFontFamilyAndSize.Axis18?24:16;
+        public static float GetFontSize()=>PushedSize;
         public static Vector2 CalcTextSize(string s)=>new(s.Length*GetFontSize(),GetFontSize());
         public static DrawList GetWindowDrawList()=>new();
         public sealed class DrawList { public void AddText(Vector2 p,uint c,string text)=>Texts.Add((p,c,text,Pushed)); public void AddRectFilled(Vector2 min,Vector2 max,uint c,float radius)=>Rects.Add((min,max,c)); }
@@ -62,6 +69,8 @@ namespace Fantasia
     public sealed class FantasiaOptions
     {
         public bool Icons=true;
+        public int NotificationSize=24,NotificationBackground=0;
+        public uint NotificationWarningColor=0xFF9CC8FF,NotificationRaidwideColor=0xFFD0E4FF,NotificationNormalColor=0xFFF5F5F5;
         public int HintX=50,HintY=22,GuideX=3,GuideY=29,FinderX=62,FinderY=15,FinderBackground=92,GuideBackground=0;
     }
 }

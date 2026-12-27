@@ -21,6 +21,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
     private readonly ICallGateSubscriber<Vector3?> _flagPoint = Service.PluginInterface.GetIpcSubscriber<Vector3?>("vnavmesh.Query.Mesh.FlagToPoint");
     private readonly IFantasiaTeleportService? _teleportService;
+    private Func<FantasiaFlag,Vector3?>? _questTarget;
     private FantasiaCrystal? _teleport;
     private FantasiaFlag _teleportFlag;
     private Vector3 _teleportLast;
@@ -111,13 +112,14 @@ internal sealed class FantasiaCurrentMove : IDisposable
         var map=AgentMap.Instance();
         return map!=null&&flag.Territory==Service.ClientState.TerritoryType&&flag.Map==map->CurrentMapId;
     }
-    public unsafe void StartFlag(bool forceTeleport=false)
+    public unsafe void StartFlag(bool forceTeleport=false,Func<FantasiaFlag,Vector3?>? questTarget=null)
     {
         if(!CanMove()){Status="今の状態では移動できません。";return;}
         if(WaitingTeleport||PlanningTeleport){Status="テレポ・経路の判定中です。連続実行しません。";return;}
         var maybeFlag=GetFlag();
         if(maybeFlag is not {} flag){Status="地図に旗を立ててください。";return;}
         bool same=IsCurrentMap(flag);
+        _questTarget=questTarget;
         TeleportDecision="";
         try
         {
@@ -135,7 +137,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
                         foreach(var c in candidates)if(FantasiaTeleportPlanner.Eligible(flag,c,cap))_planCandidates.Add(c);
                         _planCandidates.Sort((a,b)=>Vector2.DistanceSquared(new(a.Position.X,a.Position.Z),new(flag.X,flag.Z)).CompareTo(Vector2.DistanceSquared(new(b.Position.X,b.Position.Z),new(flag.X,flag.Z))));
                         if(_planCandidates.Count>4)_planCandidates.RemoveRange(4,_planCandidates.Count-4);
-                        if(_planCandidates.Count>0&&_ready.InvokeFunc()&&_flagPoint.InvokeFunc() is {} target&&Finite(target)&&Vector3.Distance(here,target)>3f)
+                        if(_planCandidates.Count>0&&_ready.InvokeFunc()&&TargetPoint(flag) is {} target&&Finite(target)&&Vector3.Distance(here,target)>3f)
                         {
                             _planFlag=flag;_planOrigin=here;_planTarget=target;_planFly=fly;_planExplicit=forceTeleport;
                             _planPlayer=Service.PlayerState.ContentId;_planStarted=Environment.TickCount64;_planIndex=-1;
@@ -156,7 +158,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
                 catch(Exception e){Service.Logger.Debug(e,"Fantasia teleport candidate");TeleportDecision="時短経路の判定に失敗。直接移動のみ。";}
             }
             else TeleportDecision="テレポ設定OFF、飛行中、または別の移動中。";
-            if(!same){Status="別エリアの旗です。テレポ設定・解放済みの最寄り・ギル上限を確認してください。";return;}
+            if(!same){Status="別エリアへテレポできません。目的地の地図を開きました。";OpenFlagMap(flag);return;}
             StartFlagOnCurrentMap(flag);
         }
         catch(Exception e){Status="旗の経路取得に失敗しました。";Service.Logger.Debug(e,"Fantasia smart flag");}
@@ -168,6 +170,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         if(!CanMove()||Busy||InFlight||_teleportService==null)
         {Status="現在の状態ではテレポートできません。";return;}
         if(GetFlag() is not {} flag){Status="地図に旗を立ててください。";return;}
+        _questTarget=null;
         try
         {
             if(_running.InvokeFunc()||_otherPending.InvokeFunc()){Status="別の移動中です。先に停止してください。";return;}
@@ -175,7 +178,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             if(chosen is {} crystal&&BeginTeleport(flag,crystal,Service.ObjectTable.LocalPlayer!.Position))
             {TeleportDecision=$"手動で最寄りの {crystal.Name} を選択。";return;}
             TeleportDecision=chosen.HasValue?_teleportService.LastFailure:"同一地図・料金上限内の解放済みエーテライトなし。";
-            Status="テレポートを開始できません。";
+            Status="テレポートを開始できません。";if(!IsCurrentMap(flag))OpenFlagMap(flag);
         }
         catch(Exception e){Status="テレポート候補の取得に失敗しました。";Service.Logger.Debug(e,"Fantasia nearest teleport");}
     }
@@ -235,11 +238,30 @@ internal sealed class FantasiaCurrentMove : IDisposable
             $"直接 {direct} / 経路取得できたテレポ候補 {measured}件。時短条件に合わず直接移動。";
         StartFlagOnCurrentMap(flag);
     }
+    private static unsafe void OpenFlagMap(FantasiaFlag flag)
+    {
+        var map=AgentMap.Instance();
+        if(map!=null&&flag.Map!=0&&flag.Territory!=0)map->OpenMap(flag.Map,flag.Territory);
+    }
+    private Vector3? TargetPoint(FantasiaFlag flag)
+    {
+        if(_questTarget!=null)
+        {
+            try
+            {
+                if(_questTarget(flag) is {} p&&Finite(p)&&
+                    Vector2.DistanceSquared(new(p.X,p.Z),new(flag.X,flag.Z))<=32f*32f)
+                    return p;
+            }
+            catch(Exception e){Service.Logger.Debug(e,"Fantasia quest precise point");}
+        }
+        return _flagPoint.InvokeFunc();
+    }
     private void StartFlagOnCurrentMap(FantasiaFlag flag)
     {
         if(!IsCurrentMap(flag)){Status="旗のエリアと地図が一致しません。";return;}
         if(!_ready.InvokeFunc()){Status="vnavmeshの地形データ準備中です。";return;}
-        var point=_flagPoint.InvokeFunc();
+        var point=TargetPoint(flag);
         if(point==null||!Finite(point.Value)){Status="旗の地面座標を取得できません。";return;}
         Start(flag.Territory,point.Value);
     }
@@ -318,6 +340,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     public bool Cancel(string reason = "移動を中止しました。")
     {
         bool wasTeleport=WaitingTeleport;
+        _questTarget=null;
         ForgetPlan();
         _teleport=null;
         ForgetPending();

@@ -42,3 +42,12 @@ Check(!FantasiaQuestGuideLogic.MarkAndMove(first,()=>{marks++;return false;},()=
 Check(FantasiaQuestGuideLogic.MarkAndMove(first,()=>{marks++;return true;},()=>moves++)&&marks==2&&moves==1);
 Check(!FantasiaQuestGuideLogic.MarkAndMove(new(0,2,default),()=>{marks++;return true;},()=>moves++)&&marks==2&&moves==1);
 Console.WriteLine($"PASS {n}/{n} quest objectives and one-click navigation checks");
+
+var npcPoint=new QuestGuidePoint(1,2,new(5,2,7),1012284);
+var resolved=FantasiaQuestGuideLogic.ResolveNpc(npcPoint,[new(999,new(5,90,7)),new(1012284,new(9,18,9)),new(1012284,new(100,100,100))]);
+Check(resolved.Position.Y==18&&resolved.NpcBaseId==1012284);
+Check(FantasiaQuestGuideLogic.ResolveNpc(npcPoint,[new(999,new(5,50,7))])==npcPoint);
+Check(FantasiaQuestGuideLogic.PickDestination([second,first,third],1,2,new(5,0,0))==first);
+Check(FantasiaQuestGuideLogic.PickDestination([second,third],9,10,new(55,66,77))==third);
+Check(FantasiaQuestGuideLogic.PickDestination([third,first],99,99,default)==third);
+Console.WriteLine($"PASS {n}/{n} quest macro and exact NPC navigation checks");

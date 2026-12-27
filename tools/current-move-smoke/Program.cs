@@ -173,6 +173,17 @@ Check(FantasiaTeleportPlanner.ChooseMeasured(1000,false,[(cheap,50f)])==cheap);
 Check(FantasiaTeleportPlanner.ChooseMeasured(float.PositiveInfinity,false,[(cheap,50f)])==cheap);
 Check(FantasiaTeleportPlanner.RouteLength(default,new(9,0,0),[new(0,0,10),new(9,0,0)])>20f);
 Check(FantasiaTeleportPlanner.RouteLength(default,new(9,0,0),[new(0,0,1)])==null);
+Service.ClientState.TerritoryType=10;Service.ObjectTable.LocalPlayer!.Position=default;
+var precise=new FantasiaCurrentMove(){AutoMount=false};
+unsafe
+{
+    var map=AgentMap.Instance();map->CurrentMapId=50;map->FlagMarkerCount=1;AgentMap.Markers[0]=new(){TerritoryId=10,MapId=50,XFloat=50,YFloat=0};
+    api.Flag=new(50,100,0);
+    precise.StartFlag(false,_=>new Vector3(50,12,0));Check(precise.Busy&&api.LastFindTarget.Y==12);
+    precise.Cancel();
+    precise.StartFlag(false,_=>new Vector3(999,12,0));Check(precise.Busy&&api.LastFindTarget.Y==100);
+    precise.Cancel();
+}
 Console.WriteLine($"PASS {n}/{n} vnavmesh and teleport integration checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService
 {

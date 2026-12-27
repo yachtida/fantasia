@@ -13,7 +13,7 @@ using GamePlayer = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState;
 
 namespace Fantasia;
 
-internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQuestionable questionable)
+internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQuestionable questionable,FantasiaOptions options,Action save)
 {
     private static ExcelSheet<T>? Sheet<T>() where T:struct,IExcelRow<T> => Service.LuminaGameData.GetExcelSheet<T>(Lumina.Data.Language.Japanese);
     private sealed record Offer(Item Item, uint Cost, string Shop, uint ShopId, uint Quest, uint ListingQuest, uint Content, bool ContentComplete, uint Achievement);
@@ -300,7 +300,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
         return directions[((int)Math.Round(angle/45)+8)%8];
     }
     private static QuestGuidePoint Point(Level loc) =>
-        new(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z));
+        new(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z),loc.Type==8?loc.Object.RowId:0);
 
     private static unsafe bool FlagQuestPoint(QuestGuidePoint point,bool showMap)
     {
@@ -314,24 +314,60 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
         if(showMap)map->OpenMap(point.Map,point.Territory);
         return true;
     }
+    private QuestGuidePoint ResolveNpc(QuestGuidePoint point)
+    {
+        if(point.NpcBaseId==0||Service.ClientState.TerritoryType!=point.Territory)return point;
+        List<QuestNpcCandidate> candidates=[];
+        foreach(var obj in Service.ObjectTable)
+        {
+            if(obj.ObjectKind!=Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc||obj.BaseId!=point.NpcBaseId)continue;
+            candidates.Add(new(obj.BaseId,obj.Position));
+        }
+        return FantasiaQuestGuideLogic.ResolveNpc(point,candidates);
+    }
+    private void MoveQuestPoint(QuestGuidePoint point)
+    {
+        if(questionable.Running||currentMove.WaitingTeleport||currentMove.PlanningTeleport)
+        {_questMoveStatus="別の移動処理中です。";return;}
+        if(currentMove.Busy&&!currentMove.Cancel("移動先を変更しました。"))
+        {_questMoveStatus="現在の移動を停止できません。";return;}
+        var resolved=ResolveNpc(point);
+        bool started=FantasiaQuestGuideLogic.MarkAndMove(resolved,()=>FlagQuestPoint(resolved,false),
+            ()=>currentMove.StartFlag(false,flag=>
+            {
+                if(flag.Territory!=point.Territory||flag.Map!=point.Map)return null;
+                var target=ResolveNpc(point);
+                return target.PreciseElevation?target.Position:null;
+            }));
+        _questMoveStatus=started?"":"新しい旗を確認できなかったため、移動を開始しませんでした。";
+    }
     private void QuestPointButtons(QuestGuidePoint point,bool issuer)
     {
         if(ImGui.SmallButton(issuer?"受注地点をマーク":"目的地をマーク"))
-            _questMoveStatus=FlagQuestPoint(point,true)?"":"旗を設定できませんでした。ゲームの状態を確認してください。";
+            _questMoveStatus=FlagQuestPoint(ResolveNpc(point),true)?"":"旗を設定できませんでした。ゲームの状態を確認してください。";
         ImGui.SameLine();
-        bool blocked=questionable.Running||currentMove.WaitingTeleport||currentMove.PlanningTeleport;
-        ImGui.BeginDisabled(blocked);
-        if(ImGui.SmallButton(issuer?"受注地点へ移動":"目的地へ移動"))
-        {
-            if(currentMove.Busy&&!currentMove.Cancel("移動先を変更しました。"))
-                _questMoveStatus="現在の移動を停止できません。";
-            else
-            {
-                bool started=FantasiaQuestGuideLogic.MarkAndMove(point,()=>FlagQuestPoint(point,false),()=>currentMove.StartFlag());
-                _questMoveStatus=started?"":"新しい旗を確認できなかったため、移動を開始しませんでした。";
-            }
-        }
+        ImGui.BeginDisabled(questionable.Running||currentMove.WaitingTeleport||currentMove.PlanningTeleport);
+        if(ImGui.SmallButton(issuer?"受注地点へ移動":"目的地へ移動"))MoveQuestPoint(point);
         ImGui.EndDisabled();
+    }
+
+    internal unsafe void MoveSelectedQuest()
+    {
+        if(options.SelectedQuestId==0){_questMoveStatus="進行中クエストのマクロ移動対象を設定してください。";return;}
+        var mgr=QuestManager.Instance();
+        if(mgr==null||!Service.PlayerState.IsLoaded)return;
+        uint id=options.SelectedQuestId;
+        if(!mgr->IsQuestAccepted(id)||Sheet<Quest>()?.GetRowOrDefault(id) is not {} q)
+        {
+            options.SelectedQuestId=0;save();_questMoveStatus="設定したクエストは未受注または完了しています。";return;
+        }
+        byte seq=QuestManager.GetQuestSequence(id);
+        var native=TrackedQuestPoints(id,seq);
+        var points=native.Found?native.Points:StaticQuestPoints(q,seq);
+        var map=AgentMap.Instance();
+        if(FantasiaQuestGuideLogic.PickDestination(points,Service.ClientState.TerritoryType,map==null?0:map->CurrentMapId,Service.ObjectTable.LocalPlayer?.Position) is not {} target)
+        {_questMoveStatus="現在のクエスト目的地を取得できません。ジャーナルを確認してください。";return;}
+        MoveQuestPoint(target);
     }
 
     private static string QuestPointText(QuestGuidePoint point)
@@ -379,7 +415,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
                     {
                         // Game-supplied positions without an EXD Level row are still usable if their
                         // territory/map are known. Do not treat zero-filled placeholder entries as targets.
-                        candidates.Add(new(seq,false,new(obj.TerritoryTypeId,obj.MapId,new(loc.X,loc.Y,loc.Z))));
+                        candidates.Add(new(seq,false,new(obj.TerritoryTypeId,obj.MapId,new(loc.X,loc.Y,loc.Z),PreciseElevation:false)));
                     }
                 }
             }
@@ -485,6 +521,12 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
                 return;
             }
             questionable.DrawStartButton(q.RowId);
+            if(options.SelectedQuestId==q.RowId)
+            {
+                ImGui.TextColored(new Vector4(.55f,.9f,.65f,1),"マクロ移動対象に設定中");
+                ImGui.SameLine();if(ImGui.SmallButton("解除")){options.SelectedQuestId=0;save();}
+            }
+            else if(ImGui.SmallButton("マクロ移動対象に設定")){options.SelectedQuestId=q.RowId;save();}
             var seq=QuestManager.GetQuestSequence(q.RowId);
             ImGui.TextColored(new Vector4(.45f,.85f,.62f,1),seq==255?"報告・完了地点":"受注済み：現在の目的地");
             var native=TrackedQuestPoints(q.RowId,seq);
@@ -511,6 +553,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
 
     private unsafe void DrawQuests()
     {
+        ImGui.TextWrapped(options.SelectedQuestId!=0?$"マクロ対象：{QuestName(options.SelectedQuestId)}  /fantasia questflag":"クエストを選んで /fantasia questflag をホットバーから使用できます。");
         var mgr=QuestManager.Instance();if(mgr==null)return;
         foreach(var work in mgr->NormalQuests)
         {

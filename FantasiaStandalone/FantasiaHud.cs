@@ -14,17 +14,34 @@ internal sealed class FantasiaHud : IDisposable
     private readonly IFontHandle _axis;
     private readonly IFontHandle _axisSmall;
     private readonly FantasiaOptions _options;
+    private readonly IDalamudPluginInterface _pi;
+    private readonly Dictionary<int,IFontHandle> _notificationFonts=[];
+    internal static readonly int[] NotificationSizes=[16,20,24,28,32,40,48];
 
     public FantasiaHud(IDalamudPluginInterface pi, FantasiaOptions options)
     {
         _options = options;
+        _pi=pi;
         // AXIS is the actual FFXIV UI typeface, including its Japanese glyphs.
         _axis = pi.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamilyAndSize.Axis18));
         _axisSmall = pi.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamilyAndSize.Axis12));
     }
 
+    private IFontHandle NotificationFont()
+    {
+        int size=_options.NotificationSize;
+        if(size==24||Array.IndexOf(NotificationSizes,size)<0)return _axis;
+        if(!_notificationFonts.TryGetValue(size,out var font))
+        {
+            font=_pi.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis,size));
+            _notificationFonts[size]=font;
+        }
+        return font.Available?font:_axis;
+    }
     public void Combat(IReadOnlyList<FantasiaHudLine> lines)
-        => Draw("###FantasiaCombatHUD", lines, true, _options.HintX, _options.HintY, _axis, 0);
+    {
+        if(lines.Count>0)Draw("###FantasiaCombatHUD",lines,true,_options.HintX,_options.HintY,NotificationFont(),_options.NotificationBackground);
+    }
 
     public void Guide(IReadOnlyList<FantasiaHudLine> lines)
         => Draw("###FantasiaGuideHUD", lines, false, _options.GuideX, _options.GuideY, _axisSmall, _options.GuideBackground);
@@ -64,7 +81,12 @@ internal sealed class FantasiaHud : IDisposable
                 foreach (var line in lines)
                 {
                     if (string.IsNullOrWhiteSpace(line.Text)) continue;
-                    uint color = line.Tone switch
+                    uint color = centered ? (line.Tone switch
+                    {
+                        FantasiaHudTone.Title => _options.NotificationRaidwideColor,
+                        FantasiaHudTone.Warning => _options.NotificationWarningColor,
+                        _ => _options.NotificationNormalColor,
+                    }) | 0xFF000000u : line.Tone switch
                     {
                         FantasiaHudTone.Title => 0xFFD0E4FF,
                         FantasiaHudTone.Warning => 0xFF9CC8FF,
@@ -147,6 +169,8 @@ internal sealed class FantasiaHud : IDisposable
 
     public void Dispose()
     {
+        foreach(var font in _notificationFonts.Values)font.Dispose();
+        _notificationFonts.Clear();
         _axis.Dispose();
         _axisSmall.Dispose();
     }

@@ -1,12 +1,14 @@
 namespace Fantasia;
 
-internal readonly record struct QuestGuidePoint(uint Territory, uint Map, Vector3 Position)
+internal readonly record struct QuestGuidePoint(uint Territory, uint Map, Vector3 Position, uint NpcBaseId=0, bool PreciseElevation=true)
 {
     public bool Valid => Territory != 0 && Map != 0 && float.IsFinite(Position.X) &&
         float.IsFinite(Position.Y) && float.IsFinite(Position.Z);
 }
 
 internal readonly record struct QuestGuideCandidate(uint Sequence, bool Checked, QuestGuidePoint Point);
+
+internal readonly record struct QuestNpcCandidate(uint BaseId,Vector3 Position);
 
 internal static class FantasiaQuestGuideLogic
 {
@@ -19,6 +21,37 @@ internal static class FantasiaQuestGuideLogic
             if (c.Sequence == sequence && !c.Checked && c.Point.Valid && !results.Contains(c.Point))
                 results.Add(c.Point);
         return results;
+    }
+
+    // Match the exact event NPC base ID and a nearby location, never an unrelated NPC.
+    public static QuestGuidePoint ResolveNpc(QuestGuidePoint point,IEnumerable<QuestNpcCandidate> candidates)
+    {
+        if(point.NpcBaseId==0||!point.Valid)return point;
+        float best=32*32;QuestGuidePoint result=point;
+        foreach(var npc in candidates)
+        {
+            if(npc.BaseId!=point.NpcBaseId||!float.IsFinite(npc.Position.X)||!float.IsFinite(npc.Position.Y)||!float.IsFinite(npc.Position.Z))continue;
+            var d=Vector2.DistanceSquared(new(point.Position.X,point.Position.Z),new(npc.Position.X,npc.Position.Z));
+            if(d<best){best=d;result=point with {Position=npc.Position,PreciseElevation=true};}
+        }
+        return result;
+    }
+
+    // The live macro is evaluated on the newest stage at every user press.
+    // Same-map/current-territory objectives take priority, then closest actual point.
+    public static QuestGuidePoint? PickDestination(IReadOnlyList<QuestGuidePoint> points,uint territory,uint map,Vector3? here)
+    {
+        QuestGuidePoint? chosen=null;
+        int bestScope=-1;float bestDistance=float.PositiveInfinity;
+        foreach(var point in points)
+        {
+            if(!point.Valid)continue;
+            int scope=point.Territory!=territory?0:point.Map==map?2:1;
+            float distance=scope>0&&here.HasValue?Vector3.DistanceSquared(here.Value,point.Position):0;
+            if(scope>bestScope||scope==bestScope&&distance<bestDistance)
+            {chosen=point;bestScope=scope;bestDistance=distance;}
+        }
+        return chosen;
     }
 
     public static bool MatchesFlag(QuestGuidePoint point,uint territory,uint map,float x,float z) =>

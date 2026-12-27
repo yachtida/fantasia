@@ -31,6 +31,7 @@ namespace Fantasia
     {
         public bool Ready=true, Running, OtherPending, LastFindFly, LastMoveFly;
         public Vector3? Flag;
+        public Vector3 LastFindTarget;
         public int Moves, Stops, Requests;
         public TaskCompletionSource<List<Vector3>> Next=new();
         private sealed class Gate<R>(Func<R> f,Action? action=null) : ICallGateSubscriber<R>
@@ -41,7 +42,7 @@ namespace Fantasia
             ()=> n.Contains("FlagToPoint") ? (R)(object?)Flag! : (R)(object)(n.Contains("IsReady") ? Ready : n.Contains("IsRunning") ? Running : OtherPending),
             ()=>{Stops++;Running=false;});
         public ICallGateSubscriber<A,B,R> GetIpcSubscriber<A,B,R>(string n)=>new Move<A,B,R>((a,b)=>{Moves++;LastMoveFly=(bool)(object)b!;Running=true;});
-        public ICallGateSubscriber<A,B,C,D,R> GetIpcSubscriber<A,B,C,D,R>(string n)=>new Find<A,B,C,D,R>((a,b,c,d)=>{Requests++;LastFindFly=(bool)(object)c!;Next=new();return (R)(object)Next.Task;});
+        public ICallGateSubscriber<A,B,C,D,R> GetIpcSubscriber<A,B,C,D,R>(string n)=>new Find<A,B,C,D,R>((a,b,c,d)=>{Requests++;LastFindTarget=(Vector3)(object)b!;LastFindFly=(bool)(object)c!;Next=new();return (R)(object)Next.Task;});
     }
 }
 
@@ -78,6 +79,7 @@ namespace FFXIVClientStructs.FFXIV.Client.UI.Agent
         public FlagMarker[] FlagMapMarkers=>Markers;
         private static AgentMap* _instance=(AgentMap*)System.Runtime.InteropServices.NativeMemory.AllocZeroed((nuint)sizeof(AgentMap));
         public static AgentMap* Instance()=>_instance;
+        public void OpenMap(uint map,uint territory){}
     }
 }
 

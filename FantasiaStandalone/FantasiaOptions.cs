@@ -8,6 +8,11 @@ public sealed class FantasiaOptions
     public bool FollowDutyGuide = true;
     public bool FinderGuide = true;
     public bool GuideLock; // legacy preference retained for settings migration
+    public int NotificationSize=24;
+    public uint NotificationWarningColor=0xFF9CC8FF;
+    public uint NotificationRaidwideColor=0xFFD0E4FF;
+    public uint NotificationNormalColor=0xFFF5F5F5;
+    public int NotificationBackground=0;
     public int HintX = 50;
     public int HintY = 22;
     public int GuideX = 3;
@@ -23,6 +28,7 @@ public sealed class FantasiaOptions
     public int Volume = 45;
     public bool Gear = true;
     public bool Navigation = true;
+    public uint SelectedQuestId;
     public bool AutoFly = true;
     public bool AutoMount = true;
     public bool ContinueInCombat = true;

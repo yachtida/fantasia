@@ -25,8 +25,7 @@ internal sealed class FantasiaSuite : IDisposable
     private bool _open;
     private string _settingsWarning="";
     private readonly FantasiaHud _hud;
-    private long _previewUntil;
-    private int _guidePreview; // 1 CF, 2 in-duty
+    private int _guidePreview; // 1 CF, 2 in-duty, 3 notification
     private long _lastHudError;
     private uint _duty;
     private string? _pending;
@@ -63,7 +62,7 @@ internal sealed class FantasiaSuite : IDisposable
         _currentMove = new(new FantasiaGameTeleport()){PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
         _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
-        _guide = new(_currentMove,_questionable);
+        _guide = new(_currentMove,_questionable,_config,Save);
         _hud = new(pi, _config);
         _dutyGuide = new(_config,_hud);
         Current = this;
@@ -72,7 +71,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia stop 移動中止" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase))_currentMove.Cancel(); else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストへ移動 /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -140,7 +139,7 @@ internal sealed class FantasiaSuite : IDisposable
     private void Draw()
     {
         if(!_open)_guidePreview=0;
-        _dutyGuide.Draw(_guidePreview);
+        if(_guidePreview!=3)_dutyGuide.Draw(_guidePreview);
         DrawCombatHud();
         if (!_open) return;
         ImGui.SetNextWindowSize(new Vector2(640, 470), ImGuiCond.FirstUseEver);
@@ -158,6 +157,18 @@ internal sealed class FantasiaSuite : IDisposable
                     dirty |= ImGui.Checkbox("進行連動ガイド（道中・ボス）",ref _config.FollowDutyGuide);
                     dirty |= ImGui.SliderInt("通知の横位置 (%)", ref _config.HintX, 0, 100);
                     dirty |= ImGui.SliderInt("通知の縦位置 (%)", ref _config.HintY, 0, 85);
+                    if(ImGui.BeginCombo("通知の文字サイズ",$"{_config.NotificationSize}px"))
+                    {
+                        foreach(var size in FantasiaHud.NotificationSizes)
+                            if(ImGui.Selectable($"{size}px",_config.NotificationSize==size)){_config.NotificationSize=size;dirty=true;}
+                        ImGui.EndCombo();
+                    }
+                    dirty |= EditColor("危険・回避通知の色",ref _config.NotificationWarningColor);
+                    dirty |= EditColor("全体攻撃通知の色",ref _config.NotificationRaidwideColor);
+                    dirty |= EditColor("通常通知の色",ref _config.NotificationNormalColor);
+                    dirty |= ImGui.SliderInt("通知の背景濃度 (%)",ref _config.NotificationBackground,0,100);
+                    if(ImGui.Button("通知表示を初期化")){_config.NotificationSize=24;_config.NotificationWarningColor=0xFF9CC8FF;_config.NotificationRaidwideColor=0xFFD0E4FF;_config.NotificationNormalColor=0xFFF5F5F5;_config.NotificationBackground=0;dirty=true;}
+                    ImGui.SameLine();if(ImGui.Button(_guidePreview==3?"通知プレビューを閉じる":"通知をプレビュー"))_guidePreview=_guidePreview==3?0:3;
                     ImGui.Separator();
                     dirty |= ImGui.SliderInt("CFメモの横位置 (%)", ref _config.FinderX, 0, 85);
                     dirty |= ImGui.SliderInt("CFメモの縦位置 (%)", ref _config.FinderY, 0, 85);
@@ -180,7 +191,6 @@ internal sealed class FantasiaSuite : IDisposable
                     ImGui.TextWrapped("独自の詠唱検知・攻略データを使用。未移植の複合ギミックや非詠唱ギミックは進行メモを確認してください。");
                     ImGui.TextWrapped("メモの位置・濃度はプレビューしながら調整できます。設定を閉じるとプレビューが終了します。");
                     if (ImGui.Button("SEテスト")) PlayCue("散開");
-                    ImGui.SameLine(); if(ImGui.Button("通知プレビュー（8秒）")) { _previewUntil=Environment.TickCount64+8000; _open=false; }
                     if (dirty) Save();
                     ImGui.EndTabItem();
                 }
@@ -226,6 +236,14 @@ internal sealed class FantasiaSuite : IDisposable
         ImGui.End();
         if(!_open)_guidePreview=0;
     }
+    private static bool EditColor(string label,ref uint rgba)
+    {
+        var rgb=new Vector3((rgba&255)/255f,((rgba>>8)&255)/255f,((rgba>>16)&255)/255f);
+        if(!ImGui.ColorEdit3(label,ref rgb))return false;
+        static uint Byte(float x)=>(uint)Math.Clamp((int)MathF.Round(x*255),0,255);
+        rgba=0xFF000000u|Byte(rgb.X)|(Byte(rgb.Y)<<8)|(Byte(rgb.Z)<<16);
+        return true;
+    }
     private void DrawCombatHud()
     {
         if (!Service.PlayerState.IsLoaded || Service.ClientState.IsPvP || Service.GameGui.GameUiHidden ||
@@ -237,12 +255,13 @@ internal sealed class FantasiaSuite : IDisposable
         }
         try
         {
-            if (Environment.TickCount64 < _previewUntil)
+            if (_open&&_guidePreview==3)
             {
                 _hud.Combat([
                     new("散開！", FantasiaHudTone.Warning, "散開"),
                     new("全体攻撃が来る", FantasiaHudTone.Title, "全体攻撃"),
-                    new("攻撃範囲外へ！", FantasiaHudTone.Warning, "回避")
+                    new("攻撃範囲外へ！", FantasiaHudTone.Warning, "回避"),
+                    new("次のギミックを確認",FantasiaHudTone.Normal)
                 ]);
                 return;
             }
