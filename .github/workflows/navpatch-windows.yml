@@ -1,0 +1,52 @@
+name: Windows navigation patch verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/navpatch-windows.yml'
+      - 'tools/nav-patch-helper/**'
+      - 'tools/nav-patch-smoke/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/checkout@v4
+        with:
+          repository: yachtida/DotRecast
+          ref: ee11bce0ae55636e2cdc64acbf8fd1a62c677a9d
+          path: _dotrecast-pinned
+      - name: Build and exercise actual Windows helper
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet build _dotrecast-pinned/src/DotRecast.Detour/DotRecast.Detour.csproj -c Release -p:TargetFrameworks=net8.0
+          if ($LASTEXITCODE) { throw 'DotRecast build failed' }
+          dotnet build tools/nav-patch-helper/Fantasia.NavPatch.csproj -c Release
+          if ($LASTEXITCODE) { throw 'Helper build failed' }
+          $payload = (Resolve-Path '_dotrecast-pinned/src/DotRecast.Detour/bin/Release/net8.0/DotRecast.Detour.dll').Path
+          $helper = (Resolve-Path 'tools/nav-patch-helper/bin/Release/net48/Fantasia.NavPatch.exe').Path
+          dotnet run --project tools/nav-patch-smoke/NavPatchSmoke.csproj -- "$payload"
+          if ($LASTEXITCODE) { throw 'Transaction smoke failed' }
+          $root = Join-Path $env:RUNNER_TEMP 'Fantasia nav patch verification'
+          $dir = Join-Path $root 'installedPlugins/vnavmesh/1.2.3.15'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          $target = Join-Path $dir 'DotRecast.Detour.dll'
+          $status = Join-Path $root 'status.txt'
+          '{"InternalName":"vnavmesh","AssemblyVersion":"1.2.3.15"}' | Set-Content (Join-Path $dir 'vnavmesh.json') -Encoding utf8NoBOM
+          Copy-Item $payload $target
+          $stream = [IO.File]::Open($target,[IO.FileMode]::Append)
+          try { $stream.WriteByte(66) } finally { $stream.Dispose() }
+          $original = (Get-FileHash $target).Hash.ToLowerInvariant()
+          $fast = (Get-FileHash $payload).Hash.ToLowerInvariant()
+          & $helper install 2147483647 0 "$dir" "$payload" "$original" "$fast" "$status"
+          if ($LASTEXITCODE -or (Get-FileHash $target).Hash.ToLowerInvariant() -ne $fast -or (Get-FileHash ($target+'.fantasia-original.bak')).Hash.ToLowerInvariant() -ne $original) { throw 'Install failed' }
+          & $helper restore 2147483647 0 "$dir" "$payload" "$fast" "$fast" "$status"
+          if ($LASTEXITCODE -or (Get-FileHash $target).Hash.ToLowerInvariant() -ne $original) { throw 'Restore failed' }
+          Write-Host 'PASS native Windows .NET Framework helper installation and restore with paths containing spaces'
