@@ -338,6 +338,11 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
         if(currentMove.Busy&&!currentMove.Cancel("移動先を変更しました。"))
         {_questMoveStatus="現在の移動を停止できません。";return;}
         var resolved=ResolveNpc(point);
+        if(currentMove.TryStartQuest(resolved.Territory,resolved.Position,resolved.PreciseElevation,resolved.NpcBaseId))
+        {_questMoveStatus="";return;}
+        // Legacy local navigation can also preserve XYZ without mutating a flag.
+        if(resolved.PreciseElevation&&resolved.Territory==Service.ClientState.TerritoryType&&!currentMove.AutoTeleport)
+        {currentMove.Start(resolved.Territory,resolved.Position);_questMoveStatus="";return;}
         bool started=FantasiaQuestGuideLogic.MarkAndMove(resolved,()=>FlagQuestPoint(resolved,false),
             ()=>currentMove.StartFlag(false,flag=>
             {

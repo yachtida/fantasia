@@ -233,7 +233,33 @@ dismount.AutoDismount=false;Service.ObjectTable.LocalPlayer.Position=default;
 dismount.Start(10,dest);api.Next.SetResult([dest]);dismount.Update();Service.ObjectTable.LocalPlayer.Position=dest;dismount.Update();
 Check(!dismount.Busy&&ActionManager.DismountRequests==drops+2);
 dismount.Dispose();Service.Condition[ConditionFlag.Mounted]=false;
-Console.WriteLine($"PASS {n}/{n} vnavmesh and teleport integration checks (mock IPC)");
+
+ // MTR preference, exact 3D NPC requests, cross-zone completion, cancellation and fallback.
+var realm=new FakeRealm();
+var world=new FantasiaCurrentMove(realm:realm){AutoMount=true,PreferFlight=true,AutoTeleport=true,TeleportMaxGil=777,AutoDismount=true};
+Service.ClientState.TerritoryType=10;Service.ObjectTable.LocalPlayer!.Position=default;
+int arrivals=0;world.Arrived+=()=>arrivals++;
+Check(world.UsingRealm&&world.EngineLabel.Contains("MappingTheRealm"));
+int legacyCalls=api.Requests;
+var cave=new Vector3(-122,0.72f,-615);
+Check(world.TryStartQuest(11,cave,true,1013635));
+Check(world.RealmActive&&world.Busy&&realm.Territory==11&&realm.Target==cave&&realm.Npc==1013635&&realm.Precise);
+Check(realm.Policy is {Mount:true,Flight:true,Dismount:true,Paid:true,MaxGil:777}&&api.Requests==legacyCalls);
+Service.ClientState.TerritoryType=11;
+realm.Next.SetResult();world.Update();
+Check(!world.Busy&&arrivals==1);
+world.Update();Check(arrivals==1);
+world.AutoTeleport=false;world.TryStartQuest(11,cave,true,1013635);
+Check(realm.Policy is {Paid:false});
+realm.Next.SetException(new InvalidOperationException("route failed"));world.Update();Check(!world.Busy&&arrivals==1);
+world.TryStartQuest(10,cave,true,0);Check(world.Cancel()&&realm.Stopped==1&&!world.Busy);
+world.TryStartQuest(11,cave,false,0);Check(!realm.Precise&&realm.Npc==0);world.Cancel();
+realm.ExternalBusy=true;int started=realm.Starts;world.Start(11,cave);Check(realm.Starts==started&&!world.Busy);realm.ExternalBusy=false;
+realm.Available=false;Check(!world.UsingRealm&&!world.TryStartQuest(11,cave,true,1013635));
+world.PreferRealm=false;realm.Available=true;Check(!world.UsingRealm);
+world.Dispose();
+
+Console.WriteLine($"PASS {n}/{n} vnavmesh, MTR and teleport integration checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService
 {
     public IReadOnlyList<FantasiaCrystal> Crystals=[];
@@ -242,3 +268,25 @@ sealed class FakeTeleport:IFantasiaTeleportService
     public bool TryTeleport(FantasiaCrystal c){Calls++;return true;}
 }
 
+
+sealed class FakeRealm:IFantasiaRealm
+{
+    public bool Available{get;set;}=true;
+    public bool ExternalBusy;
+    public bool Busy=>ExternalBusy||Owned;
+    public bool Owned=>Next!=null&&!Next.Task.IsCompleted;
+    public TaskCompletionSource Next=new();
+    public uint Territory,Npc;
+    public Vector3 Target;
+    public bool Precise;
+    public RealmMovePolicy? Policy;
+    public int Stopped,Starts;
+    public FakeRealm()=>Next.SetResult();
+    public Vector3? FlagFloor()=>null;
+    public Task Start(uint territory,Vector3 point,bool precise,uint npc,RealmMovePolicy policy)
+    {
+        Territory=territory;Target=point;Precise=precise;Npc=npc;Policy=policy;Starts++;
+        Next=new();return Next.Task;
+    }
+    public void Stop(){Stopped++;Next.TrySetCanceled();}
+}

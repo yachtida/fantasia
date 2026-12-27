@@ -30,6 +30,7 @@ public sealed class FantasiaOptions
     public bool Navigation = true;
     public bool NavigationWindowOpen;
     public uint SelectedQuestId;
+    public bool PreferRealm = true;
     public bool AutoFly = true;
     public bool AutoMount = true;
     public bool AutoDismount;

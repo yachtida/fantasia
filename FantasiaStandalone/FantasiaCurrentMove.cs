@@ -6,6 +6,18 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 
 namespace Fantasia;
 
+// Independently defined IPC request data; no engine binaries or external quest data are bundled.
+internal sealed record RealmMovePolicy(bool Mount,bool Flight,bool Dismount,bool Paid,int MaxGil);
+internal interface IFantasiaRealm
+{
+    bool Available { get; }
+    bool Busy { get; }
+    bool Owned { get; }
+    Vector3? FlagFloor();
+    Task Start(uint territory,Vector3 point,bool precise,uint npc,RealmMovePolicy policy);
+    void Stop();
+}
+
 // Optional vnavmesh integration. Only a user click can start a request;
 // path computation is separate from starting movement, so stale results cannot move the player.
 internal sealed class FantasiaCurrentMove : IDisposable
@@ -23,6 +35,14 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
     private readonly ICallGateSubscriber<Vector3?> _flagPoint = Service.PluginInterface.GetIpcSubscriber<Vector3?>("vnavmesh.Query.Mesh.FlagToPoint");
     private readonly IFantasiaTeleportService? _teleportService;
+    private readonly IFantasiaRealm? _realm;
+    private Task? _realmTask;
+    private uint _realmTerritory;
+    private ulong _realmPlayer;
+    public bool PreferRealm {get;set;}=true;
+    public bool UsingRealm => PreferRealm && _realm?.Available==true;
+    public bool RealmActive => _realmTask!=null;
+    public string EngineLabel => UsingRealm?"MappingTheRealm 2.0":PreferRealm?"vnavmesh（MTR未導入・代替）":"vnavmesh";
     private Func<FantasiaFlag,Vector3?>? _questTarget;
     private FantasiaCrystal? _teleport;
     private FantasiaFlag _teleportFlag;
@@ -50,8 +70,8 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private readonly List<(FantasiaCrystal Crystal,float Distance)> _planMeasured=[];
     public string TeleportDecision {get;private set;}="";
     public bool PlanningTeleport=>_planTask!=null;
-    public FantasiaCurrentMove(IFantasiaTeleportService? teleportService=null,Func<long>? planClock=null)
-    {_teleportService=teleportService;_planClock=planClock??(()=>Environment.TickCount64);}
+    public FantasiaCurrentMove(IFantasiaTeleportService? teleportService=null,Func<long>? planClock=null,IFantasiaRealm? realm=null)
+    {_teleportService=teleportService;_planClock=planClock??(()=>Environment.TickCount64);_realm=realm;}
     private Task<List<Vector3>>? _pending;
     private bool _waitingMount, _mountAttempted, _fly;
     private const uint MountRoulette = 9, DismountAction = 23;
@@ -66,8 +86,8 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private uint _territory;
     private ulong _player;
     private Vector3 _start, _destination;
-    public string Status { get; private set; } = "風脈を選ぶとvnavmeshで移動します。交感は手動です。";
-    public bool Busy => _dismountUntil!=0 || PlanningTeleport || WaitingTeleport || _waitingMount || _pending != null || _ownsPath;
+    public string Status { get; private set; } = "風脈を選ぶと探索エンジンで移動します。交感は手動です。";
+    public bool Busy => RealmActive || _dismountUntil!=0 || PlanningTeleport || WaitingTeleport || _waitingMount || _pending != null || _ownsPath;
 
     private static bool CanMove(bool continueCombat=false) => Service.PlayerState.IsLoaded && Service.ObjectTable.LocalPlayer != null &&
         !Service.ClientState.IsPvP && !Service.Condition[ConditionFlag.Unconscious] && (continueCombat || !Service.Condition[ConditionFlag.InCombat]) &&
@@ -128,6 +148,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         var maybeFlag=GetFlag();
         if(maybeFlag is not {} flag){Status="地図に旗を立ててください。";return;}
         bool same=IsCurrentMap(flag);
+        if(UsingRealm){StartRealmFlag(flag,forceTeleport,questTarget);return;}
         _questTarget=questTarget;
         TeleportDecision="";
         try
@@ -182,7 +203,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         _questTarget=null;
         try
         {
-            if(_running.InvokeFunc()||_otherPending.InvokeFunc()){Status="別の移動中です。先に停止してください。";return;}
+            if(UsingRealm?_realm!.Busy:(_running.InvokeFunc()||_otherPending.InvokeFunc())){Status="別の移動中です。先に停止してください。";return;}
             var chosen=FantasiaTeleportPlanner.Choose(flag,Service.ObjectTable.LocalPlayer!.Position,false,false,(uint)Math.Clamp(TeleportMaxGil,0,99999),_teleportService.Candidates(flag));
             if(chosen is {} crystal&&BeginTeleport(flag,crystal,Service.ObjectTable.LocalPlayer!.Position))
             {TeleportDecision=$"手動で最寄りの {crystal.Name} を選択。";return;}
@@ -352,14 +373,15 @@ internal sealed class FantasiaCurrentMove : IDisposable
         var current=GetFlag();
         if(current is not {} original||!FantasiaTeleportPlanner.Matches(original,_teleportFlag))
         {Cancel("テレポ後に旗が変更・消去されたため中止しました。");return;}
-        if(!_ready.InvokeFunc()){Status="テレポート完了。地形データの準備を待っています…";return;}
+        if(!UsingRealm&&!_ready.InvokeFunc()){Status="テレポート完了。地形データの準備を待っています…";return;}
         var flag=_teleportFlag;
         _teleport=null;
-        StartFlagOnCurrentMap(flag); // exactly one teleport per request
+        if(UsingRealm)StartRealmFlag(flag,false,null,false); else StartFlagOnCurrentMap(flag); // exactly one teleport per request
     }
 
     public void Start(uint territory, Vector3 target)
     {
+        if(UsingRealm){StartRealm(territory,target,true,0,false);return;}
         if(WaitingTeleport||PlanningTeleport){Status="テレポート・経路判定待機中です。";return;}
         if (!CanMove() || territory != Service.ClientState.TerritoryType || !Finite(target))
         { Status = "今の場所・状態では移動できません。"; return; }
@@ -391,6 +413,76 @@ internal sealed class FantasiaCurrentMove : IDisposable
         catch (Exception e) { Status = "vnavmeshに接続できません。導入・有効化・対応版を確認してください。"; Service.Logger.Debug(e, "Fantasia vnavmesh start"); }
     }
 
+
+    // The quest entry point does not write or read a map flag.
+    public bool TryStartQuest(uint territory,Vector3 point,bool precise,uint npc)
+    {
+        if(!UsingRealm)return false;
+        StartRealm(territory,point,precise,npc,false);
+        return true; // A failed MTR request must not silently start a second backend.
+    }
+
+    private void StartRealmFlag(FantasiaFlag flag,bool force,Func<FantasiaFlag,Vector3?>? exact,bool allowPaid=true)
+    {
+        try
+        {
+            var target=exact?.Invoke(flag);
+            if(target is {} known&&Finite(known))
+                {StartRealm(flag.Territory,known,true,0,force,allowPaid);return;}
+            // A manual map flag only has X/Z. Let the engine choose a reachable
+            // floor; do not invent a fixed elevation for a cross-zone flag.
+            var resolved=IsCurrentMap(flag)?_realm!.FlagFloor():null;
+            var point=resolved??new Vector3(flag.X,0,flag.Z);
+            StartRealm(flag.Territory,point,resolved.HasValue,0,force,allowPaid);
+        }
+        catch(Exception e){Status="MTRの旗座標を取得できません。";Service.Logger.Debug(e,"Fantasia MTR flag");}
+    }
+
+    private void StartRealm(uint territory,Vector3 point,bool precise,uint npc,bool force,bool allowPaid=true)
+    {
+        if(!CanMove()||territory==0||!Finite(point)){Status="今の場所・状態では移動できません。";return;}
+        if(Busy){Status="別の移動処理中です。先に停止してください。";return;}
+        try
+        {
+            if(_realm!.Busy){Status="MTRが別の移動を処理中です。先に停止してください。";return;}
+            // If both engines are installed, refuse to begin while legacy navigation is running.
+            bool legacyBusy=false;
+            try {legacyBusy=_running.InvokeFunc()||_otherPending.InvokeFunc();}catch { }
+            if(legacyBusy){Status="別の移動中です。先に停止してください。";return;}
+            var policy=new RealmMovePolicy(AutoMount||Mounted,PreferFlight,AutoDismount,allowPaid&&(AutoTeleport||force),Math.Clamp(TeleportMaxGil,0,99999));
+            _realmPlayer=Service.PlayerState.ContentId;
+            _realmTerritory=territory;
+            _realmTask=_realm.Start(territory,point,precise,npc,policy);
+            TeleportDecision="MTRの統合経路を使用（別エリア、徒歩、騎乗、飛行、許可されたテレポ）。";
+            Status=npc!=0?"MTRでNPCへ移動中…":"MTRで目的地へ移動中…";
+        }
+        catch(Exception e){_realmTask=null;Status="MTRで移動を開始できません。MTR 2.0の有効化・状態を確認してください。";Service.Logger.Debug(e,"Fantasia MTR start");}
+    }
+
+    private void UpdateRealm()
+    {
+        var route=_realmTask!;
+        // Loading between territories is normal for a world route. Recheck identity
+        // once loaded. Never continue after switching to an unrelated character.
+        if(Service.PlayerState.IsLoaded && (Service.PlayerState.ContentId!=_realmPlayer||
+            Service.ClientState.IsPvP||Service.Condition[ConditionFlag.BoundByDuty]||
+            Service.Condition[ConditionFlag.Unconscious]||(!ContinueInCombat&&Service.Condition[ConditionFlag.InCombat])))
+        {Cancel("移動できない状態またはキャラクター変更のため中止しました。");return;}
+        if(!route.IsCompleted)return;
+        _realmTask=null;
+        if(!route.IsCompletedSuccessfully)
+        {
+            var error=route.Exception?.GetBaseException();
+            if(error!=null)Service.Logger.Debug(error,"Fantasia MTR route");
+            Status=route.IsCanceled?"MTRの移動を中止しました。":"MTRで到達できませんでした。MTR側の経路詳細を確認してください。";
+            return;
+        }
+        if(!Service.PlayerState.IsLoaded||Service.PlayerState.ContentId!=_realmPlayer||Service.ClientState.TerritoryType!=_realmTerritory)
+        {Status="移動終了。目的地を確認してください。";return;}
+        Status="目的地に到着しました。必要な操作は手動で行ってください。";
+        Arrived?.Invoke();
+    }
+
     // Ignore a cancelled path computation even if vnavmesh eventually completes it.
     private void ForgetPending()
     {
@@ -402,6 +494,13 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
     public bool Cancel(string reason = "移動を中止しました。")
     {
+        if(_realmTask is {} route)
+        {
+            try {if(!route.IsCompleted)_realm!.Stop(); // MTR Stop is scoped to the IPC caller}
+            catch(Exception e){Status="MTRの停止通知に失敗しました。MTR側で停止してください。";Service.Logger.Debug(e,"Fantasia MTR stop");return false;}
+            _realmTask=null;
+            _=route.ContinueWith(t=>{_=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);
+        }
         bool wasTeleport=WaitingTeleport;
         _dismountUntil=0;
         _questTarget=null;
@@ -456,6 +555,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
     public void Update()
     {
+        if(RealmActive){UpdateRealm();return;}
         if(_dismountUntil!=0){UpdateDismount();return;}
         if (!Busy) return;
         if(PlanningTeleport)
