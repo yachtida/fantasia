@@ -233,20 +233,8 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
         if(zone==null||!zone.Value.AetherCurrentCompFlgSet.IsValid){ImGui.TextWrapped("現在地に風脈データはありません。");return;}
         var group=zone.Value.AetherCurrentCompFlgSet.Value;
         var state=GamePlayer.Instance();if(state==null)return;
-        if(_currentZone!=territory)
-        {
-            _currentLocations.Clear();_currentZone=territory;
-            var ids=new HashSet<uint>();foreach(var c in group.AetherCurrents)if(c.RowId!=0)ids.Add(c.RowId);
-            var objects=new Dictionary<uint,uint>();
-            foreach(var e in Sheet<EObj>()!) if(ids.Contains(e.Data.RowId))objects[e.RowId]=e.Data.RowId;
-            foreach(var loc in Sheet<Level>()!)
-                if(loc.Territory.RowId==territory&&loc.Map.RowId!=0)
-                {
-                    if(objects.TryGetValue(loc.Object.RowId,out var current))_currentLocations.TryAdd(current,loc);
-                    if(ids.Contains(loc.EventId.RowId))_currentLocations.TryAdd(loc.EventId.RowId,loc);
-                    if(ids.Contains(loc.Object.RowId))_currentLocations.TryAdd(loc.Object.RowId,loc);
-                }
-        }
+        var ids=new HashSet<uint>();foreach(var c in group.AetherCurrents)if(c.RowId!=0)ids.Add(c.RowId);
+        CacheCurrentLocations(territory,ids);
         int total=0,done=0;
         foreach(var c in group.AetherCurrents){if(c.RowId==0)continue;total++;if(state->IsAetherCurrentUnlocked(c.RowId))done++;}
         ImGui.Text($"{zone.Value.PlaceName.Value.Name}  {done}/{total}");
@@ -294,6 +282,22 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
                 DrawQuestDestination(q, $"current-quest-{entry.Current}", true);
         }
         if(done==total)ImGui.Text("このエリアの風脈は完了しました。");
+    }
+    private void CacheCurrentLocations(uint territory,HashSet<uint> ids)
+    {
+        if(_currentZone!=territory)
+        {
+            _currentLocations.Clear();_currentZone=territory;
+            var objects=new Dictionary<uint,uint>();
+            foreach(var e in Sheet<EObj>()!) if(ids.Contains(e.Data.RowId))objects[e.RowId]=e.Data.RowId;
+            foreach(var loc in Sheet<Level>()!)
+                if(loc.Territory.RowId==territory&&loc.Map.RowId!=0)
+                {
+                    if(objects.TryGetValue(loc.Object.RowId,out var current))_currentLocations.TryAdd(current,loc);
+                    if(ids.Contains(loc.EventId.RowId))_currentLocations.TryAdd(loc.EventId.RowId,loc);
+                    if(ids.Contains(loc.Object.RowId))_currentLocations.TryAdd(loc.Object.RowId,loc);
+                }
+        }
     }
     private static string DirectionFrom(Vector3 start, Vector3 goal)
     {
@@ -595,6 +599,7 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
             options.SelectedQuestId=options.SelectedQuestId==shown.Id?0:shown.Id;save();
             _questMoveStatus=options.SelectedQuestId==0?"マクロ対象を解除しました。":"マクロ対象に設定しました。";return;
         }
+        if(action==NativeQuestAction.Start){if(questionable.Connected)questionable.Start(shown.Id);return;}
         // Never trust a cached destination from the UI: resolve the actual current stage again.
         var native=TrackedQuestPoints(shown.Id,shown.Sequence);
         var points=native.Found?native.Points:StaticQuestPoints(q,shown.Sequence);
@@ -606,7 +611,169 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
         else if(action==NativeQuestAction.Move)MoveQuestPoint(point);
     }
     internal void NativeFlagMove(){if(options.Navigation&&!questionable.Running){_questMoveStatus="";currentMove.StartFlag();}}
+    internal void NativeNearestMove(){if(options.Navigation&&!questionable.Running){_questMoveStatus="";currentMove.StartFlagNearest();}}
     internal void NativeStop(){_questMoveStatus="";currentMove.Cancel();}
+    private NativeNavItem ActiveNavItem(NativeQuestCard card,NativeNavKind kind,uint source,uint territory)
+        =>new(kind,source,territory,card,true,(card.Tracked?"★ ":"")+card.Name,card.Objective,card.Next,card.Place,
+            NativeQuestModel.QuestButtons(true,card.Tracked,card.HasTarget,questionable.Connected));
+    internal unsafe NativeNavPage NativePage(NativeNavTab tab,string filter)
+    {
+        if(!Service.PlayerState.IsLoaded)return new("ログイン後に利用できます。",[]);
+        if(tab==NativeNavTab.Quests)return new("進行中クエスト",NativeQuestCards().Select(card=>ActiveNavItem(card,NativeNavKind.Quest,card.Id,0)).ToList());
+        if(tab==NativeNavTab.Currents)return NativeWindPage();
+        if(tab==NativeNavTab.Automation)
+        {
+            List<NativeNavButton> buttons=[];
+            if(questionable.Connected)
+            {
+                buttons.Add(new(NativeNavAction.OpenProvider,"画面"));
+                buttons.Add(new(NativeNavAction.ProviderConfig,"設定"));
+                buttons.Add(new(NativeNavAction.ProviderJournal,"対応クエスト"));
+                buttons.Add(new(NativeNavAction.ProviderStop,"停止",questionable.Running||questionable.Owned));
+            }
+            string quest=questionable.CurrentQuest.Length>0?"Quest #"+questionable.CurrentQuest:"";
+            return new("戦闘・ID・ソロ戦闘は手動。ムービーはスキップしません。",
+                [new(NativeNavKind.Provider,0,0,null,false,"Questionable 連携",questionable.Status,
+                questionable.Running?(questionable.Waiting?"手動操作待ち":"進行中")+" "+quest:"",
+                questionable.Task,buttons)]);
+        }
+        if(!_dutyLoaded||UIState.Instance()==null)return new("更新するとレベルに合う未解放IDを表示します。",[]);
+        List<NativeNavItem> locked=[];
+        foreach(var c in _locked)
+        {
+            if(UIState.IsInstanceContentUnlocked(c.Content.RowId))continue;
+            string name=c.Name.ToString();
+            if(name.Length==0||!name.Contains(filter,StringComparison.OrdinalIgnoreCase))continue;
+            var quest=UnlockQuest(c);
+            string objective=quest is Quest q?"解放："+q.Name:"関連クエストなし / 必要IL "+c.ItemLevelRequired;
+            List<string> prerequisiteNames=[];
+            if(quest is Quest prev)foreach(var prerequisite in prev.PreviousQuest)if(prerequisite.RowId!=0&&!Complete(prerequisite.RowId))prerequisiteNames.Add(QuestName(prerequisite.RowId));
+            string prereq=string.Join(" / ",prerequisiteNames);
+            string place=quest is Quest loc&&loc.IssuerLocation.IsValid?Location(loc.IssuerLocation.Value):"";
+            locked.Add(new(NativeNavKind.Duty,c.RowId,0,null,false,$"Lv{c.ClassJobLevelRequired}  {name}",objective,prereq,place,
+                [new(NativeNavAction.Map,"地図",quest is Quest uq&&uq.IssuerLocation.IsValid)]));
+        }
+        return new($"未解放ID  {locked.Count}件",locked);
+    }
+    private unsafe NativeNavPage NativeWindPage()
+    {
+        uint territory=Service.ClientState.TerritoryType;
+        var zone=Sheet<TerritoryType>()?.GetRowOrDefault(territory);
+        var state=GamePlayer.Instance();
+        if(zone==null||!zone.Value.AetherCurrentCompFlgSet.IsValid||state==null)return new("現在地に風脈データはありません。",[]);
+        var group=zone.Value.AetherCurrentCompFlgSet.Value;
+        var ids=new HashSet<uint>();foreach(var c in group.AetherCurrents)if(c.RowId!=0)ids.Add(c.RowId);
+        CacheCurrentLocations(territory,ids);
+        int total=0,done=0;
+        List<(float Distance,NativeNavItem Item)> fields=[];
+        List<NativeNavItem> quests=[];
+        var currentCards=NativeQuestCards().ToDictionary(x=>x.Id);
+        var player=Service.ObjectTable.LocalPlayer;
+        foreach(var c in group.AetherCurrents)
+        {
+            if(c.RowId==0)continue;total++;
+            if(state->IsAetherCurrentUnlocked(c.RowId)){done++;continue;}
+            if(!c.IsValid)continue;
+            if(c.Value.Quest.RowId!=0)
+            {
+                uint qid=FantasiaQuestGuideLogic.CurrentQuest(c.RowId,c.Value.Quest.RowId);
+                if(Sheet<Quest>()?.GetRowOrDefault(qid) is not Quest q)continue;
+                if(currentCards.TryGetValue(qid,out var card))
+                {
+                    quests.Add(ActiveNavItem(card,NativeNavKind.CurrentQuest,c.RowId,territory));continue;
+                }
+                bool completed=Complete(qid);
+                var next=FantasiaQuestGuideLogic.NextSequence(0,ReadQuestText(q).Keys);
+                var descriptions=ReadQuestText(q);
+                string nextText=next.HasValue&&descriptions.TryGetValue(next.Value,out var labels)?string.Join(" / ",labels):"";
+                var questCard=new NativeQuestCard(qid,0,q.Name.ToString(),completed?"クリア済み・風脈の解放状況を確認":"未受注：開始地点",nextText,
+                    !completed&&q.IssuerLocation.IsValid?Location(q.IssuerLocation.Value):"",!completed&&q.IssuerLocation.IsValid,false);
+                quests.Add(new(NativeNavKind.CurrentQuest,c.RowId,territory,questCard,false,questCard.Name,questCard.Objective,questCard.Next,questCard.Place,
+                    completed?[]:NativeQuestModel.QuestButtons(false,false,questCard.HasTarget,questionable.Connected)));
+            }
+            else
+            {
+                Level? loc=_currentLocations.TryGetValue(c.RowId,out var found)?found:null;
+                bool known=loc is Level l&&l.Map.RowId!=0&&l.Territory.RowId==territory;
+                var distance=known&&player!=null?Vector3.Distance(player.Position,new(loc!.Value.X,loc.Value.Y,loc.Value.Z)):float.MaxValue;
+                string title="フィールド風脈"+(distance<float.MaxValue?$"  {distance:0}y":"");
+                string direction=known&&player!=null?"方角 "+DirectionFrom(player.Position,new(loc!.Value.X,loc.Value.Y,loc.Value.Z))+"（直線距離）":"";
+                fields.Add((distance,new(NativeNavKind.FieldCurrent,c.RowId,territory,null,false,title,direction,"交感は手動で行ってください。",
+                    known?Location(loc!.Value):"地図データなし（コンパスで確認）",
+                    [new(NativeNavAction.Mark,"マーク",known),new(NativeNavAction.Move,"移動",known&&!questionable.Running)])));
+            }
+        }
+        var items=fields.OrderBy(x=>x.Distance).Select(x=>x.Item).Concat(quests).ToList();
+        return new($"{zone.Value.PlaceName.Value.Name}  {done}/{total}"+(done==total?"  完了":""),items);
+    }
+    internal unsafe void NativeNavCommand(NativeNavItem item,NativeNavAction action)
+    {
+        if(!options.Navigation||!Service.PlayerState.IsLoaded||!item.Buttons.Any(b=>b.Action==action&&b.Enabled))return;
+        if(item.Kind==NativeNavKind.Quest&&item.Quest is {} card)
+        {
+            NativeQuestCommand(card,action switch{NativeNavAction.Track=>NativeQuestAction.Track,NativeNavAction.Mark=>NativeQuestAction.Mark,NativeNavAction.Start=>NativeQuestAction.Start,_=>NativeQuestAction.Move});
+            return;
+        }
+        if(item.Kind==NativeNavKind.Provider)
+        {
+            if(!questionable.Connected)return;
+            switch(action)
+            {
+                case NativeNavAction.OpenProvider:Service.CommandManager.ProcessCommand("/qst");break;
+                case NativeNavAction.ProviderConfig:Service.CommandManager.ProcessCommand("/qst config");break;
+                case NativeNavAction.ProviderJournal:Service.CommandManager.ProcessCommand("/qst journal");break;
+                case NativeNavAction.ProviderStop:if(questionable.Owned||questionable.Running)questionable.Stop();break;
+            }
+            return;
+        }
+        if(item.Kind==NativeNavKind.Duty)
+        {
+            if(action!=NativeNavAction.Map||Sheet<ContentFinderCondition>()?.GetRowOrDefault(item.Id) is not ContentFinderCondition c||
+                UIState.IsInstanceContentUnlocked(c.Content.RowId))return;
+            if(UnlockQuest(c) is Quest q&&q.IssuerLocation.IsValid)OpenMap(q.IssuerLocation.Value);
+            return;
+        }
+        // Revalidate the current territory, the area's current group, and unlock status.
+        uint territory=Service.ClientState.TerritoryType;
+        var zone=Sheet<TerritoryType>()?.GetRowOrDefault(territory);
+        var state=GamePlayer.Instance();
+        if(zone==null||!zone.Value.AetherCurrentCompFlgSet.IsValid||state==null||
+            !NativeQuestModel.SameCurrent(item.Territory,territory,item.Id,item.Id,state->IsAetherCurrentUnlocked(item.Id)))
+        {_questMoveStatus="風脈の状況が変わりました。";return;}
+        var group=zone.Value.AetherCurrentCompFlgSet.Value;
+        foreach(var c in group.AetherCurrents)
+        {
+            if(c.RowId!=item.Id||!c.IsValid)continue;
+            if(item.Kind==NativeNavKind.FieldCurrent&&c.Value.Quest.RowId==0&&_currentLocations.TryGetValue(item.Id,out var loc)&&
+                loc.Territory.RowId==territory&&loc.Map.RowId!=0)
+            {
+                if(action==NativeNavAction.Mark)_questMoveStatus=FlagQuestPoint(Point(loc),true)?"旗を設定しました。":"旗を設定できませんでした。";
+                else if(action==NativeNavAction.Move&&!questionable.Running){_questMoveStatus="";currentMove.Start(territory,new(loc.X,loc.Y,loc.Z));}
+                return;
+            }
+            if(item.Kind==NativeNavKind.CurrentQuest&&item.Quest is {} quest&&c.Value.Quest.RowId!=0&&
+                FantasiaQuestGuideLogic.CurrentQuest(c.RowId,c.Value.Quest.RowId)==quest.Id)
+            {
+                var mgr=QuestManager.Instance();
+                if(mgr==null||mgr->IsQuestAccepted(quest.Id)!=item.Accepted||Complete(quest.Id))
+                {_questMoveStatus="クエストが更新されました。再選択してください。";return;}
+                if(item.Accepted)
+                {
+                    NativeQuestCommand(quest,action switch{NativeNavAction.Track=>NativeQuestAction.Track,NativeNavAction.Mark=>NativeQuestAction.Mark,NativeNavAction.Start=>NativeQuestAction.Start,_=>NativeQuestAction.Move});
+                    return;
+                }
+                if(action==NativeNavAction.Start&&questionable.Connected){questionable.Start(quest.Id);return;}
+                if(Sheet<Quest>()?.GetRowOrDefault(quest.Id) is Quest q&&q.IssuerLocation.IsValid)
+                {
+                    var point=Point(q.IssuerLocation.Value);
+                    if(action==NativeNavAction.Mark)_questMoveStatus=FlagQuestPoint(ResolveNpc(point),true)?"旗を設定しました。":"旗を設定できませんでした。";
+                    else if(action==NativeNavAction.Move)MoveQuestPoint(point);
+                }
+                return;
+            }
+        }
+        _questMoveStatus="現在の風脈データと一致しません。";
+    }
     private unsafe void DrawQuests()
     {
         ImGui.TextWrapped(options.SelectedQuestId!=0?$"マクロ対象：{QuestName(options.SelectedQuestId)}  /fantasia questflag":"/fantasia questflag はマクロ対象未設定時に地図の旗へ移動します。");
@@ -621,10 +788,8 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
     private readonly List<ContentFinderCondition> _locked=[];
     private readonly Dictionary<uint,Quest> _unlockQuests=[];
     private bool _dutyLoaded;
-    private unsafe void DrawDuties()
+    internal unsafe void NativeRefreshDuties()
     {
-        if(ImGui.Button("未解放リスト更新"))
-        {
             _locked.Clear();_unlockQuests.Clear();_dutyLoaded=true;
             var state=UIState.Instance();if(state==null)return;
             foreach(var q in Sheet<Quest>()!)if(q.InstanceContentUnlock.RowId!=0)_unlockQuests.TryAdd(q.InstanceContentUnlock.RowId,q);
@@ -632,15 +797,23 @@ internal sealed class FantasiaGuide(FantasiaCurrentMove currentMove, FantasiaQue
                 if(c.IsInDutyFinder&&!c.PvP&&c.ContentLinkType==1&&c.ClassJobLevelRequired<=Service.PlayerState.Level&&c.Content.RowId!=0&&!UIState.IsInstanceContentUnlocked(c.Content.RowId))
                     _locked.Add(c);
             _locked.Sort((a,b)=>a.ClassJobLevelRequired.CompareTo(b.ClassJobLevelRequired));
-        }
+    }
+    private Quest? UnlockQuest(ContentFinderCondition c)
+    {
+        Quest? quest=_unlockQuests.TryGetValue(c.Content.RowId,out var q)?q:null;
+        if(quest==null&&c.UnlockCriteria.RowId>=0x10000)quest=Sheet<Quest>()?.GetRowOrDefault(c.UnlockCriteria.RowId);
+        return quest;
+    }
+    private unsafe void DrawDuties()
+    {
+        if(ImGui.Button("未解放リスト更新"))NativeRefreshDuties();
         ImGui.InputText("検索",ref _dutySearch,100);
         if(!_dutyLoaded){ImGui.TextDisabled("更新ボタンで現在のレベルの未解放コンテンツを取得します。");return;}
         foreach(var c in _locked)
         {
             var name=c.Name.ToString();if(name.Length==0||!name.Contains(_dutySearch,StringComparison.OrdinalIgnoreCase))continue;
             ImGui.TextColored(new Vector4(.8f,.9f,1,1),$"Lv{c.ClassJobLevelRequired}  {name}");
-            Quest? quest=_unlockQuests.TryGetValue(c.Content.RowId,out var q)?q:null;
-            if(quest==null&&c.UnlockCriteria.RowId>=0x10000)quest=Sheet<Quest>()?.GetRowOrDefault(c.UnlockCriteria.RowId);
+            Quest? quest=UnlockQuest(c);
             if(quest is Quest unlock)
             {
                 ImGui.TextWrapped("解放クエスト: "+unlock.Name.ToString());
