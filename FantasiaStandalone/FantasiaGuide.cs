@@ -693,9 +693,9 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         var state=GamePlayer.Instance();
         var area=_windAreas.FirstOrDefault(a=>a.Territory==item.Territory);
         if(state==null||area==null||!area.Ids.Contains(item.Id)||state->IsAetherCurrentUnlocked(item.Id)||
-            Sheet<AetherCurrent>()?.GetRowOrDefault(item.Id) is not {} c)
+            Sheet<AetherCurrent>()?.GetRowOrDefault(item.Id) is not {} windCurrent)
         {_questMoveStatus="風脈の状況が変わりました。";return;}
-        if(item.Kind==NativeNavKind.FieldCurrent&&c.Quest.RowId==0&&_currentLocations.TryGetValue(item.Id,out var loc)&&
+        if(item.Kind==NativeNavKind.FieldCurrent&&windCurrent.Quest.RowId==0&&_currentLocations.TryGetValue(item.Id,out var loc)&&
             loc.Territory.RowId==area.Territory&&loc.Map.RowId!=0)
         {
             var point=new QuestGuidePoint(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z));
@@ -703,8 +703,8 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
             else if(action==NativeNavAction.Move&&!questionable.Running)MoveQuestPoint(point);
             return;
         }
-        if(item.Kind==NativeNavKind.CurrentQuest&&item.Quest is {} quest&&c.Quest.RowId!=0&&
-            FantasiaQuestGuideLogic.CurrentQuest(item.Id,c.Quest.RowId)==quest.Id)
+        if(item.Kind==NativeNavKind.CurrentQuest&&item.Quest is {} quest&&windCurrent.Quest.RowId!=0&&
+            FantasiaQuestGuideLogic.CurrentQuest(item.Id,windCurrent.Quest.RowId)==quest.Id)
         {
             var mgr=QuestManager.Instance();
             if(mgr==null||mgr->IsQuestAccepted(quest.Id)!=item.Accepted||Complete(quest.Id))
