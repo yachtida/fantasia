@@ -110,3 +110,5 @@ jobs:
 # Retry gear smoke with its existing Check helper.
 
 # Re-run distribution after resolving wind-current scope collision.
+
+# Rebuild after party player character namespace correction.
