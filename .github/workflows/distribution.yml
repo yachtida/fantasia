@@ -9,7 +9,7 @@ on:
       version:
         description: 'Assembly version (four numbers)'
         required: true
-        default: '0.7.0.0'
+        default: '0.8.0.0'
 permissions:
   contents: write
 concurrency:
@@ -19,7 +19,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.7.0.0' }}
+      VERSION: ${{ inputs.version || '0.8.0.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -47,6 +47,8 @@ jobs:
           dotnet run --project tools/duty-guide/Smoke/DutyGuideSmoke.csproj
           python tools/duty-guide/check_catalog.py
           python tools/ja-hints/check_hints.py
+          dotnet run --project tools/ja-hints/Smoke/Smoke.csproj
+          dotnet run --project tools/hud-smoke/HudSmoke.csproj
       - name: Package Dalamud distribution
         run: python tools/distribution/package.py --build-dir BossMod/bin/Release --output dist --version "$VERSION" --repo "$GITHUB_REPOSITORY"
       - name: Publish a versioned GitHub release

@@ -1,0 +1,66 @@
+using System.Numerics;
+using Dalamud.Interface.GameFonts;
+using Dalamud.Interface.ManagedFontAtlas;
+namespace Dalamud.Interface.GameFonts
+{
+    public enum GameFontFamilyAndSize { Axis12, Axis18 }
+    public record GameFontStyle(GameFontFamilyAndSize Family);
+}
+namespace Dalamud.Interface.ManagedFontAtlas
+{
+    public interface IFontHandle : IDisposable { IDisposable Push(); }
+    public sealed class FontHandle(GameFontStyle style) : IFontHandle
+    {
+        public bool Disposed;
+        public IDisposable Push() { Dalamud.Bindings.ImGui.ImGui.Pushed = style.Family; return new Scope(); }
+        public void Dispose() => Disposed = true;
+        private sealed class Scope : IDisposable { public void Dispose() => Dalamud.Bindings.ImGui.ImGui.Pushed = null; }
+    }
+    public sealed class Atlas
+    {
+        public List<FontHandle> Handles = [];
+        public IFontHandle NewGameFontHandle(GameFontStyle style) { FontHandle h = new(style); Handles.Add(h); return h; }
+    }
+}
+namespace Dalamud.Plugin
+{
+    public sealed class Builder { public Atlas FontAtlas = new(); }
+    public interface IDalamudPluginInterface { Builder UiBuilder {get;} }
+    public sealed class FakePlugin : IDalamudPluginInterface { public Builder UiBuilder {get;} = new(); }
+}
+namespace Dalamud.Bindings.ImGui
+{
+    [Flags] public enum ImGuiWindowFlags {NoDecoration=1,NoBackground=2,NoInputs=4,NoSavedSettings=8,NoFocusOnAppearing=16,NoBringToFrontOnFocus=32,NoScrollbar=64,NoScrollWithMouse=128}
+    public enum ImGuiStyleVar {WindowPadding,WindowBorderSize}
+    public enum ImGuiCond {Always}
+    public sealed class Viewport { public Vector2 Pos=new(0,0);public Vector2 Size=new(1920,1080); }
+    public static class ImGui
+    {
+        public static Viewport View = new();
+        public static GameFontFamilyAndSize? Pushed;
+        public static Vector2 Position, Size;
+        public static ImGuiWindowFlags Flags;
+        public static bool Began; public static int Styles;
+        public static List<(Vector2 Pos,uint Color,string Text,GameFontFamilyAndSize? Font)> Texts=[];
+        public static Viewport GetMainViewport()=>View;
+        public static void SetNextWindowPos(Vector2 pos,ImGuiCond _)=>Position=pos;
+        public static void SetNextWindowSize(Vector2 sz,ImGuiCond _)=>Size=sz;
+        public static void PushStyleVar(ImGuiStyleVar _,Vector2 val)=>Styles++;
+        public static void PushStyleVar(ImGuiStyleVar _,int val)=>Styles++;
+        public static void PopStyleVar(int n)=>Styles-=n;
+        public static bool Begin(string id,ImGuiWindowFlags f){Flags=f;Began=true;return true;}
+        public static void End()=>Began=false;
+        public static float GetFontSize()=>Pushed==GameFontFamilyAndSize.Axis18?24:16;
+        public static Vector2 CalcTextSize(string s)=>new(s.Length*GetFontSize(),GetFontSize());
+        public static DrawList GetWindowDrawList()=>new();
+        public sealed class DrawList { public void AddText(Vector2 p,uint c,string text)=>Texts.Add((p,c,text,Pushed)); }
+    }
+}
+namespace BossMod
+{
+    public sealed class FantasiaOptions
+    {
+        public bool Icons=true;
+        public int HintX=50,HintY=22,GuideX=3,GuideY=29;
+    }
+}

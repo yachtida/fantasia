@@ -51,6 +51,13 @@ internal static class HintTranslation
 
     public static string Translate(string text)
     {
+        // Some engine messages add punctuation to otherwise identical localization keys.
+        if (Loc.Current == UILanguage.Japanese)
+        {
+            if (text is "Raidwide damage incoming!" or "Raidwide damage incoming") return "全体攻撃が来る";
+            if (text is "Spread out!" or "Spread out") return "散開！";
+            if (text is "Move out of the AoE!" or "Move out of the AoE") return "攻撃範囲外へ！";
+        }
         var localized = Loc.T(text);
         if (localized != text || Loc.Current != UILanguage.Japanese || text.Length > 4096)
             return localized;

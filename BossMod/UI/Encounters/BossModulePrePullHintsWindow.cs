@@ -32,7 +32,7 @@ public sealed class BossModulePrePullHintsWindow : RebornUI.RebornWindow
         var show = config.ShowPrePullHints && module != null && module.StateMachine.ActiveState == null && module.Info is { HasPrePullHints: true } info
             && module.PrePullHints.Length > 0 && config.ShowPrePullHintsFor(info.PrimaryActorOID) && !ReferenceEquals(module, _dismissedModule);
 
-        IsOpen = show;
+        IsOpen = false; // Fantasia does not show legacy BMR popups.
         if (show)
         {
             var actorName = module!.PrimaryActor.Name;

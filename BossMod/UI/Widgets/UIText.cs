@@ -68,7 +68,6 @@ internal static class UIText
     public static void DrawHint(string text, BossModuleConfig config, bool cachePlainText = true)
     {
         // Translate only at presentation time; never alter encounter decisions or actor names.
-        FantasiaSuite.PresentHint(text);
         text = HintTranslation.Translate(text);
         if ((config.BoldHintText || config.HintTextOutline != BossModuleConfig.HintOutline.Off) && text.Length != 0)
         {

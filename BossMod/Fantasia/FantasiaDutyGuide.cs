@@ -12,6 +12,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
 {
     private readonly FantasiaOptions _options;
     private readonly BossModuleManager _manager;
+    private readonly FantasiaHud _hud;
     private readonly DutyGuideCatalog _catalog=new();
     private readonly DutyGuideProgress _progress=new();
     private readonly Dictionary<uint,string> _dutyNames=[];
@@ -23,17 +24,14 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private DutyGuideStage? _trashData;
     private int _observedActorStage=-1;
     private uint _cfc;
-    private uint _lastFinderSelection;
-    private bool _finderClosed;
-    private bool _runClosed;
     private int _manual=-1;
     private long _lastLog;
     private string _search="";
     private uint _searchDuty;
-    internal bool OwnsLive=>_options.FollowDutyGuide && _catalog.Has(_manager.WorldState.CurrentCFCID) && !_runClosed;
-    internal FantasiaDutyGuide(FantasiaOptions options,BossModuleManager manager)
+    internal BossModule? CombatModule => _active ?? _trash;
+    internal FantasiaDutyGuide(FantasiaOptions options,BossModuleManager manager,FantasiaHud hud)
     {
-        _options=options;_manager=manager;
+        _options=options;_manager=manager;_hud=hud;
         Service.DutyState.DutyStarted+=OnStart;
         Service.DutyState.DutyWiped+=OnWipe;
         Service.DutyState.DutyCompleted+=OnComplete;
@@ -41,7 +39,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private void Reset(uint cfc)
     {
         _cfc=cfc;_progress.Enter(cfc,_catalog.Bosses(cfc).Count);
-        _manual=-1;_runClosed=false;_lastActor=null;_active=null;_trash=null;_trashData=null;_observedActorStage=-1;
+        _manual=-1;_lastActor=null;_active=null;_trash=null;_trashData=null;_observedActorStage=-1;
     }
     private void OnStart(IDutyStateEventArgs _)=>Reset(Service.DutyState.ContentFinderCondition.RowId);
     private void OnWipe(IDutyStateEventArgs _)
@@ -100,7 +98,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     {
         uint cfc=_manager.WorldState.CurrentCFCID;
         if(cfc!=_cfc)Reset(cfc);
-        if(cfc==0||!_catalog.Has(cfc)||_progress.Ended)return;
+        if(cfc==0||!_catalog.Has(cfc)||_progress.Ended){_active=null;_trash=null;_trashData=null;return;}
         var stages=_catalog.Bosses(cfc);
         // A verified kill or explicitly modeled surrender advances, not disappearance.
         if(_lastActor!=null && _observedActorStage>=0 && _observedActorStage<stages.Count)
@@ -155,36 +153,45 @@ internal sealed class FantasiaDutyGuide: IDisposable
             if(!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP||Service.GameGui.GameUiHidden||
                 Service.Condition[ConditionFlag.WatchingCutscene]||Service.Condition[ConditionFlag.OccupiedInCutSceneEvent]||
                 Service.Condition[ConditionFlag.WatchingCutscene78]||Service.Condition[ConditionFlag.BetweenAreas])return;
-            if(_options.FinderGuide)DrawFinder();
-            if(_options.FollowDutyGuide&&_cfc!=0&&_catalog.Has(_cfc)&&!_progress.Ended&&!_runClosed)DrawRun();
+            if(_options.FinderGuide && DrawFinder())return;
+            if(_options.FollowDutyGuide&&_cfc!=0&&_catalog.Has(_cfc)&&!_progress.Ended)DrawRun();
         }
         catch(Exception e)
         {
             if(Environment.TickCount64-_lastLog>10000){_lastLog=Environment.TickCount64;Service.Logger.Error(e,"Fantasia duty guide");}
         }
     }
-    private unsafe void DrawFinder()
+    private unsafe bool DrawFinder()
     {
         var addon=(AtkUnitBase*)Service.GameGui.GetAddonByName("ContentsFinder").Address;
-        if(addon==null||!addon->IsVisible){_lastFinderSelection=0;_finderClosed=false;return;}
+        if(addon==null||!addon->IsVisible)return false;
         var agent=AgentContentsFinder.Instance();
-        if(agent==null||agent->SelectedDuty.ContentType!=ContentsType.Regular||agent->SelectedDuty.Id==0)return;
+        if(agent==null||agent->SelectedDuty.ContentType!=ContentsType.Regular||agent->SelectedDuty.Id==0)return false;
         uint duty=agent->SelectedDuty.Id;
-        if(duty!=_lastFinderSelection){_lastFinderSelection=duty;_finderClosed=false;}
-        if(_finderClosed)return;
-        bool open=true;
-        ImGui.SetNextWindowSize(new Vector2(420,410),ImGuiCond.FirstUseEver);
-        if(ImGui.Begin("Fantasia　選択中コンテンツの攻略###FantasiaDutyFinderGuide",ref open,ImGuiWindowFlags.NoFocusOnAppearing))
+        List<FantasiaHudLine> lines = [new(DutyName(duty), FantasiaHudTone.Title)];
+        var rows = _catalog.Bosses(duty);
+        for(int i=0;i<rows.Count;i++)
         {
-            try{DrawPreview(duty);}finally{ImGui.End();}
+            foreach(var note in _catalog.Route(duty)) if(note.Before==i+1)
+                lines.Add(new(note.Text, FantasiaHudTone.Warning));
+            lines.Add(new($"{i+1}. {ActorName(rows[i])}", FantasiaHudTone.Title));
+            AddCards(lines, rows[i], 2);
         }
-        else ImGui.End();
-        if(!open)_finderClosed=true;
+        if(rows.Count==0) lines.Add(new("このコンテンツの攻略データはまだありません。"));
+        _hud.Guide(lines);
+        return true;
     }
     public void DrawSettingsPreview()
     {
         ImGui.Text($"登録: ID {_catalog.DungeonCount} / コンテンツ {_catalog.DutyCount} 　追加調査 {_catalog.ReviewedCount}");
-        if(ImGui.Button("表示位置を解放・再表示")){_runClosed=false;_finderClosed=false;_manual=-1;_options.GuideLock=false;}
+        if(_cfc!=0 && _catalog.Has(_cfc) && !_progress.Ended)
+        {
+            var index=_manual>=0?_manual:_progress.Visible;
+            var count=_catalog.Bosses(_cfc).Count;
+            if(ImGui.SmallButton("前の区間"))_manual=Math.Max(0,index-1);
+            ImGui.SameLine(); if(ImGui.SmallButton("次の区間"))_manual=Math.Min(count-1,index+1);
+            ImGui.SameLine(); if(ImGui.SmallButton("自動追従に戻す"))_manual=-1;
+        }
         if(ImGui.InputText("コンテンツ検索",ref _search,80))_searchDuty=0;
         if(!string.IsNullOrWhiteSpace(_search))
         {
@@ -233,87 +240,59 @@ internal sealed class FantasiaDutyGuide: IDisposable
         var index=_manual>=0?_manual:_progress.Visible;
         if(index<0||index>=rows.Count)return;
         var stage=rows[index];
-        bool open=true;
-        var flags=ImGuiWindowFlags.NoFocusOnAppearing|ImGuiWindowFlags.AlwaysAutoResize;
-        if(_options.GuideLock)flags|=ImGuiWindowFlags.NoMove|ImGuiWindowFlags.NoInputs;
-        ImGui.SetNextWindowSize(new Vector2(370,0),ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowBgAlpha(.86f);
-        if(ImGui.Begin("Fantasia　進行ガイド###FantasiaLiveDutyGuide",ref open,flags))
+        var inBoss=_manual<0&&_progress.Active==index&&(_active!=null||_lastActor?.InCombat==true);
+        List<FantasiaHudLine> lines = [
+            new($"{(inBoss?"戦闘中":"次の戦闘")}　{index+1}/{rows.Count}　{ActorName(stage)}", FantasiaHudTone.Title)
+        ];
+        if(!inBoss && _manual<0)
         {
-            try
+            foreach(var note in _catalog.Route(_cfc)) if(note.Before==index+1)
+                lines.Add(new(note.Text, FantasiaHudTone.Warning));
+            if(_trash!=null&&_trashData!=null)
             {
-                ImGui.TextDisabled(DutyName(_cfc));
-                var inBoss=_manual<0&&_progress.Active==index&&(_active!=null||_lastActor?.InCombat==true);
-                ImGui.TextColored(new Vector4(.55f,.88f,1,1),$"{(inBoss?"戦闘中":"次の戦闘")}　{index+1}/{rows.Count}　{ActorName(stage)}");
-                ImGui.ProgressBar((float)(_progress.Completed+1)/rows.Count,new Vector2(350,8));
-                if(!_options.GuideLock)
-                {
-                    if(ImGui.SmallButton("前"))_manual=Math.Max(0,index-1);
-                    ImGui.SameLine();if(ImGui.SmallButton("次"))_manual=Math.Min(rows.Count-1,index+1);
-                    ImGui.SameLine();if(ImGui.SmallButton("自動追従"))_manual=-1;
-                    ImGui.SameLine();ImGui.TextDisabled(_manual<0?"自動":"手動閲覧");
-                }
-                ImGui.PushTextWrapPos(ImGui.GetCursorPosX()+350);
-                try
-                {
-                    if(!inBoss && _manual<0)
-                    {
-                        foreach(var note in _catalog.Route(_cfc))if(note.Before==index+1)
-                        {ImGui.TextColored(new Vector4(1,.75f,.4f,1),"道中の注意");ImGui.TextWrapped(note.Text);}
-                        if(_trash!=null&&_trashData!=null)
-                        {
-                            ImGui.TextColored(new Vector4(1,.75f,.4f,1),"特殊な敵: "+ActorName(_trashData));
-                            DrawCurrentCast(_trashData,_trash.PrimaryActor);
-                            DrawCards(_trashData,2,true);
-                            if(_options.Hints)DrawLiveHints(_trash);
-                        }
-                    }
-                    if(inBoss)
-                    {
-                        if(_active!=null&&_active.StateMachine.Phases.Count>1)ImGui.TextDisabled($"フェーズ {_active.StateMachine.ActivePhaseIndex+1}/{_active.StateMachine.Phases.Count}");
-                        DrawCurrentCast(stage,_active?.PrimaryActor??_lastActor);
-                        if(_active!=null&&_options.Hints)DrawLiveHints(_active);
-                    }
-                    ImGui.Separator();
-                    DrawCards(stage,max:inBoss?3:4,brief:true);
-                }
-                finally{ImGui.PopTextWrapPos();}
+                lines.Add(new("特殊な敵： "+ActorName(_trashData), FantasiaHudTone.Title));
+                AddCurrentCast(lines,_trashData,_trash.PrimaryActor);
+                AddCards(lines,_trashData,2);
             }
-            finally{ImGui.End();}
         }
-        else ImGui.End();
-        if(!open)_runClosed=true;
+        if(inBoss)
+        {
+            if(_active!=null&&_active.StateMachine.Phases.Count>1)
+                lines.Add(new($"フェーズ {_active.StateMachine.ActivePhaseIndex+1}/{_active.StateMachine.Phases.Count}"));
+            AddCurrentCast(lines,stage,_active?.PrimaryActor??_lastActor);
+        }
+        AddCards(lines,stage,inBoss?3:4);
+        _hud.Guide(lines);
     }
-    private void DrawCurrentCast(DutyGuideStage stage,Actor? actor)
+    private void AddCurrentCast(List<FantasiaHudLine> lines,DutyGuideStage stage,Actor? actor)
     {
         if(actor?.CastInfo is not {}cast||!cast.IsSpell())return;
         foreach(var card in stage.Cards)
             if(card.Action==cast.Action.ID)
             {
-                ImGui.TextColored(new Vector4(1,.55f,.42f,1),"いま："+ActionName(card.Action));
-                ImGui.TextWrapped(card.Text);return;
+                var action=ActionName(card.Action);
+                lines.Add(new((action.Length==0?"現在の詠唱":action)+"： "+card.Text, FantasiaHudTone.Warning));
+                return;
             }
     }
-    private void DrawLiveHints(BossModule module)
+    private void AddCards(List<FantasiaHudLine> lines,DutyGuideStage stage,int max)
     {
-        var pc=module.Raid[PartyState.PlayerSlot];if(pc==null)return;
-        using var scope=FantasiaSuite.HintScope();
-        int count=0;
-        if(BossModuleManager.Config.ShowGlobalHints)
-            foreach(var hint in module.CalculateGlobalHints(pc))
-            {
-                if(string.IsNullOrWhiteSpace(hint))continue;
-                FantasiaSuite.PresentHint(hint);ImGui.TextWrapped(HintTranslation.Translate(hint));
-                if(++count>=4)break;
-            }
-        if(BossModuleManager.Config.ShowPlayerHints)
-            foreach(var (hint,risk) in module.CalculateHintsForRaidMember(PartyState.PlayerSlot,pc))
-            {
-                if(!risk||string.IsNullOrWhiteSpace(hint))continue;
-                FantasiaSuite.PresentHint(hint);ImGui.TextColored(new Vector4(1,.48f,.4f,1), "注意");ImGui.SameLine();
-                ImGui.TextWrapped(HintTranslation.Translate(hint));
-                if(++count>=6)break;
-            }
+        int n=0;
+        foreach(var note in stage.Notes)
+        {
+            if(n>=max)break;
+            lines.Add(new("・"+note));n++;
+        }
+        var kinds=new HashSet<string>();
+        foreach(var card in stage.Cards)
+        {
+            if(n>=max)break;
+            if(!kinds.Add(card.Type))continue;
+            var action=ActionName(card.Action);
+            if(action.Length==0)continue;
+            lines.Add(new("・"+action+"： "+card.Text));n++;
+        }
+        if(n==0)lines.Add(new("個別攻略データ未登録。画面の予兆を確認。"));
     }
     private void DrawCards(DutyGuideStage stage,int max,bool brief)
     {

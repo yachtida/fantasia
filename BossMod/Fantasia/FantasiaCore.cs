@@ -20,7 +20,11 @@ public sealed class FantasiaOptions
     public bool Hints = true;
     public bool FollowDutyGuide = true;
     public bool FinderGuide = true;
-    public bool GuideLock;
+    public bool GuideLock; // legacy preference retained for settings migration
+    public int HintX = 50;
+    public int HintY = 22;
+    public int GuideX = 3;
+    public int GuideY = 29;
     public bool Icons = true;
     public bool Sound;
     public int Volume = 45;
@@ -52,7 +56,11 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly FantasiaQuestionable _questionable;
     private readonly FantasiaDutyGuide _dutyGuide;
     private bool _open;
-    private bool _previewHints;
+    private readonly FantasiaHud _hud;
+    private readonly BossModuleManager _manager;
+    private readonly ZoneModuleManager _zoneManager;
+    private long _previewUntil;
+    private long _lastHudError;
     private uint _duty;
     private string? _pending;
     private long _due;
@@ -61,13 +69,12 @@ internal sealed class FantasiaSuite : IDisposable
     private bool _sentStart, _sentEnd;
     private bool _disposed;
     internal static FantasiaSuite? Current;
-    internal static bool HintsEnabled => Current==null || (Current._config.Hints&&!Current._dutyGuide.OwnsLive);
     private readonly HashSet<string> _present = new(), _previous = new();
-    private bool _drawingHints;
     private long _lastSound;
-    internal FantasiaSuite(IDalamudPluginInterface pi,BossModuleManager manager)
+    internal FantasiaSuite(IDalamudPluginInterface pi,BossModuleManager manager,ZoneModuleManager zoneManager)
     {
         _pi = pi;
+        _manager = manager; _zoneManager = zoneManager;
         _path = Path.Combine(pi.ConfigDirectory.FullName, "fantasia-options.json");
         try { _config = JsonSerializer.Deserialize<FantasiaOptions>(File.ReadAllText(_path)) ?? new(); }
         catch { _config = new(); }
@@ -78,7 +85,8 @@ internal sealed class FantasiaSuite : IDisposable
         _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
         _guide = new(_currentMove,_questionable);
-        _dutyGuide = new(_config,manager);
+        _hud = new(pi, _config);
+        _dutyGuide = new(_config,manager,_hud);
         _controller = new(_config);
         Current = this;
         pi.UiBuilder.Draw += Draw;
@@ -147,18 +155,7 @@ internal sealed class FantasiaSuite : IDisposable
     private void Draw()
     {
         _dutyGuide.Draw();
-        if (_previewHints)
-        {
-            ImGui.SetNextWindowSize(new Vector2(320,100),ImGuiCond.FirstUseEver);
-            if(ImGui.Begin("Fantasia 通知プレビュー",ref _previewHints))
-            {
-                using var scope=HintScope();
-                UIText.DrawHint("Spread out!",BossModuleManager.Config);
-                UIText.DrawHint("Raidwide damage incoming!",BossModuleManager.Config);
-                UIText.DrawHint("Move out of the AoE!",BossModuleManager.Config);
-            }
-            ImGui.End();
-        }
+        DrawCombatHud();
         if (!_open) return;
         ImGui.SetNextWindowSize(new Vector2(640, 470), ImGuiCond.FirstUseEver);
         if (ImGui.Begin("Fantasia###FantasiaMain", ref _open))
@@ -195,7 +192,11 @@ internal sealed class FantasiaSuite : IDisposable
                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
                     dirty |= ImGui.Checkbox("コンテンツファインダーで選択した攻略ガイド",ref _config.FinderGuide);
                     dirty |= ImGui.Checkbox("進行連動ガイド（道中・ボス）",ref _config.FollowDutyGuide);
-                    dirty |= ImGui.Checkbox("進行ガイドの位置を固定",ref _config.GuideLock);
+                    dirty |= ImGui.SliderInt("通知の横位置 (%)", ref _config.HintX, 0, 100);
+                    dirty |= ImGui.SliderInt("通知の縦位置 (%)", ref _config.HintY, 0, 85);
+                    dirty |= ImGui.SliderInt("攻略の横位置 (%)", ref _config.GuideX, 0, 85);
+                    dirty |= ImGui.SliderInt("攻略の縦位置 (%)", ref _config.GuideY, 0, 85);
+                    if (ImGui.Button("HUD位置を初期化")) { _config.HintX=50; _config.HintY=22; _config.GuideX=3; _config.GuideY=29; dirty=true; }
                     _dutyGuide.DrawSettingsPreview();
                     ImGui.Separator();
                     dirty |= ImGui.Checkbox("方向・行動アイコン", ref _config.Icons);
@@ -204,12 +205,9 @@ internal sealed class FantasiaSuite : IDisposable
                     var hintConfig = BossModuleManager.Config;
                     if (ImGui.Checkbox("全体攻撃のヒント", ref hintConfig.ShowGlobalHints)) hintConfig.Modified.Fire();
                     if (ImGui.Checkbox("個人へのヒント", ref hintConfig.ShowPlayerHints)) hintConfig.Modified.Fire();
-                    if (ImGui.Checkbox("位置を固定", ref hintConfig.Lock)) hintConfig.Modified.Fire();
-                    if (ImGui.Checkbox("透明背景", ref hintConfig.HintsInSeparateWindowTransparent)) hintConfig.Modified.Fire();
-                    ImGui.TextWrapped("ヒントの位置はウィンドウをドラッグして変更できます。対応済みの戦闘でのみ表示します。");
+                    ImGui.TextWrapped("ゲーム標準書体の枠なしHUDです。マウス・コントローラー操作を遮りません。対応済みの戦闘で表示します。");
                     if (ImGui.Button("SEテスト")) PlayCue("散開");
-                    ImGui.SameLine(); if(ImGui.Button("通知プレビュー"))_previewHints=!_previewHints;
-                    if (ImGui.Button("詳細設定・対応コンテンツ")) RebornUI.MaterialUI.OpenSettings("");
+                    ImGui.SameLine(); if(ImGui.Button("通知プレビュー（8秒）")) { _previewUntil=Environment.TickCount64+8000; _open=false; }
                     if (dirty) Save();
                     ImGui.EndTabItem();
                 }
@@ -250,63 +248,69 @@ internal sealed class FantasiaSuite : IDisposable
         }
         ImGui.End();
     }
-    internal static IDisposable HintScope()
+    private void DrawCombatHud()
     {
-        var self = Current;
-        if (self != null) { self._drawingHints = true; self._present.Clear(); }
-        return new Scope(self);
-    }
-    private sealed class Scope(FantasiaSuite? self) : IDisposable
-    {
-        public void Dispose()
+        if (!Service.PlayerState.IsLoaded || Service.ClientState.IsPvP || Service.GameGui.GameUiHidden ||
+            Service.Condition[ConditionFlag.WatchingCutscene] || Service.Condition[ConditionFlag.OccupiedInCutSceneEvent] ||
+            Service.Condition[ConditionFlag.WatchingCutscene78] || Service.Condition[ConditionFlag.BetweenAreas])
         {
-            if (self == null) return;
-            self._drawingHints = false;
-            self._previous.Clear();
-            self._previous.UnionWith(self._present);
+            _previous.Clear();
+            return;
         }
-    }
-    internal static void PresentHint(string raw)
-    {
-        var self = Current;
-        if (self == null || !self._drawingHints) return;
-        var cue = FantasiaLogic.Classify(raw);
-        if (cue == "") return;
-        if (self._config.Icons)
+        try
         {
-            var pos = ImGui.GetCursorScreenPos();
-            var sz = ImGui.GetFontSize();
-            var dl = ImGui.GetWindowDrawList();
-            uint color = cue is "散開" or "回避" ? 0xFF7070FF : 0xFFFFD59B;
-            Vector2 center = pos + new Vector2(sz / 2);
-            if (cue == "集合")
+            if (Environment.TickCount64 < _previewUntil)
             {
-                dl.AddCircle(center, sz * .40f, color, 16, 2f);
-                dl.AddCircleFilled(center, sz * .17f, color);
+                _hud.Combat([
+                    new("散開！", FantasiaHudTone.Warning, "散開"),
+                    new("全体攻撃が来る", FantasiaHudTone.Title, "全体攻撃"),
+                    new("攻撃範囲外へ！", FantasiaHudTone.Warning, "回避")
+                ]);
+                return;
             }
-            else if (cue == "散開")
+            if (!_config.Hints) { _previous.Clear(); return; }
+            List<FantasiaHudLine> rows = [];
+            HashSet<string> seen = [];
+            _present.Clear();
+            var settings = BossModuleManager.Config;
+            var module = _dutyGuide.CombatModule ?? _manager.ActiveModule;
+            var zone = _zoneManager.ActiveModule;
+            if (settings.ShowGlobalHints && module?.StateMachine.ActivePhase == null && zone?.WantDrawHints() == true)
             {
-                dl.AddLine(center - new Vector2(sz*.35f), center + new Vector2(sz*.35f), color, 2);
-                dl.AddLine(center + new Vector2(-sz*.35f,sz*.35f), center + new Vector2(sz*.35f,-sz*.35f), color, 2);
+                foreach (var hint in zone.CalculateGlobalHints()) Add(hint, FantasiaHudTone.Title);
             }
-            else if (cue == "全体攻撃")
+            else if (module != null && module.Raid[PartyState.PlayerSlot] is {} player)
             {
-                dl.AddTriangleFilled(center + new Vector2(0,-sz*.44f),center+new Vector2(-sz*.42f,sz*.33f),center+new Vector2(sz*.42f,sz*.33f),color);
+                if (module.StateMachine.ActiveState == null && settings.ShowPrePullHints && module.Info is { HasPrePullHints: true } info && settings.ShowPrePullHintsFor(info.PrimaryActorOID))
+                    foreach (var hint in module.PrePullHints) Add(hint, FantasiaHudTone.Normal);
+                // Draw the player's immediate risks first; don't hide global messages behind guide cards.
+                if (settings.ShowPlayerHints)
+                    foreach (var (hint,risk) in module.CalculateHintsForRaidMember(PartyState.PlayerSlot, player))
+                        Add(hint, risk ? FantasiaHudTone.Warning : FantasiaHudTone.Safe);
+                if (settings.ShowGlobalHints)
+                    foreach (var hint in module.CalculateGlobalHints(player)) Add(hint, FantasiaHudTone.Title);
             }
-            else
+            _hud.Combat(rows);
+            _previous.Clear();
+            _previous.UnionWith(_present);
+
+            void Add(string raw, FantasiaHudTone tone)
             {
-                dl.AddCircle(center, sz*.4f, color, 16, 2f);
-                dl.AddLine(center+new Vector2(-sz*.28f,sz*.28f),center+new Vector2(sz*.28f,-sz*.28f),color,2);
+                if (rows.Count >= 7 || string.IsNullOrWhiteSpace(raw)) return;
+                var text = HintTranslation.Translate(raw);
+                if (!seen.Add(text)) return;
+                var cue = FantasiaLogic.Classify(raw);
+                rows.Add(new(text,tone,cue));
+                if (cue.Length > 0 && _present.Add(cue) && !_previous.Contains(cue) && _config.Sound && Environment.TickCount64-_lastSound > 900)
+                {
+                    _lastSound=Environment.TickCount64;
+                    PlayCue(cue);
+                }
             }
-            ImGui.Dummy(new Vector2(sz,sz));
-            ImGui.SameLine();
-            ImGui.TextColored(new Vector4(1,.80f,.55f,1), cue);
-            ImGui.SameLine();
         }
-        if (self._present.Add(cue) && !self._previous.Contains(cue) && self._config.Sound && Environment.TickCount64-self._lastSound > 900)
+        catch (Exception e)
         {
-            self._lastSound = Environment.TickCount64;
-            self.PlayCue(cue);
+            if (Environment.TickCount64-_lastHudError>10000) { _lastHudError=Environment.TickCount64; Service.Logger.Error(e,"Fantasia combat HUD"); }
         }
     }
     [DllImport("winmm.dll", CharSet=CharSet.Unicode)] private static extern bool PlaySoundW(string? name, nint module, uint flags);
@@ -355,6 +359,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.ClientState.TerritoryChanged -= TerritoryChanged;
         Service.CommandManager.RemoveHandler("/fantasia");
         _dutyGuide.Dispose();
+        _hud.Dispose();
         _questionable.Dispose();
         _currentMove.Arrived -= PlayArrival;
         _currentMove.Dispose();
