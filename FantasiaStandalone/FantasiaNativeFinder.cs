@@ -249,7 +249,7 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     private IReadOnlyList<NativeFinderLine> _lines=[];
     private TextNode? _title,_status,_stageTitle,_category,_leftPage;
     private TextButtonNode? _leftPrev,_leftNext;
-    private int _stage,_listPage;
+    private int _stage,_listPage,_guideRevision=int.MinValue;
     private bool _capture,_captureShoulders,_firstPlacement=true;
     public bool OpenWithoutFocus{get;set;}=true;
     public void FocusSelectedStage()
@@ -261,10 +261,11 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     }
     public void SetContext(NativeFinderContext context)
     {
-        bool changed=_document==null||_document.Duty!=context.Duty||
+        int revision=guide.GuideDataRevision;
+        bool changed=_document==null||_document.Duty!=context.Duty||_guideRevision!=revision||
             context.Duty==0&&_context.Phase!=context.Phase;
         _context=context;
-        if(changed){_document=guide.BuildNativeFinder(context);_stage=_listPage=0;WrapDetail();}
+        if(changed){_guideRevision=revision;_document=guide.BuildNativeFinder(context);_stage=_listPage=0;WrapDetail();}
         if(_rows.Count!=ListRows)return;
         if(_status!=null)Set(_status,context.Status);
         if(changed)Render();

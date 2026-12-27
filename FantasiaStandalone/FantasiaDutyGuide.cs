@@ -16,6 +16,11 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private readonly FantasiaOptions _options;
     private readonly FantasiaHud _hud;
     private readonly DutyGuideCatalog _catalog=new();
+    private readonly FantasiaCactbotData _cactbot;
+    private readonly Dictionary<uint,uint> _dutyZones=[];
+    private readonly Dictionary<uint,string> _englishActors=[];
+    private IReadOnlyList<EncounterCue> _combinedCues=[];
+    private string _cactbotPath="";
     private readonly DutyGuideProgress _progress=new();
     private readonly DutyEntryMemo _entryMemo=new();
     private readonly EntryAttackObserver _entryAttack=new();
@@ -31,10 +36,12 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private long _lastLog;
     private string _search="";
     private uint _searchDuty, _lastFinderDuty;
-    internal IReadOnlyList<EncounterCue> CombatCues=>_tracker.Cues;
+    internal IReadOnlyList<EncounterCue> CombatCues=>_options.CactbotEnabled?_combinedCues:_tracker.Cues;
+    internal int GuideDataRevision=>_options.CactbotEnabled?_cactbot.Revision:-1;
     internal FantasiaDutyGuide(FantasiaOptions options,FantasiaHud hud)
     {
         _options=options;_hud=hud;_tracker=new(_progress);
+        _cactbot=new(Service.PluginInterface.ConfigDirectory.FullName);
         Service.DutyState.DutyStarted+=OnStart;
         Service.DutyState.DutyWiped+=OnWipe;
         Service.DutyState.DutyCompleted+=OnComplete;
@@ -42,14 +49,14 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private void Reset(uint cfc)
     {
         _cfc=cfc;_progress.Enter(cfc,_catalog.Bosses(cfc).Count);
-        _manual=-1;_tracker.Clear();_nextScan=0;
+        _manual=-1;_tracker.Clear();_combinedCues=[];_nextScan=0;
     }
     private void OnStart(IDutyStateEventArgs _)=>Reset(Service.DutyState.ContentFinderCondition.RowId);
     private void OnWipe(IDutyStateEventArgs _)
     {
-        _progress.Wipe();_tracker.Clear();
+        _progress.Wipe();_tracker.Clear();_combinedCues=[];
     }
-    private void OnComplete(IDutyStateEventArgs _){_progress.Finish();_tracker.Clear();}
+    private void OnComplete(IDutyStateEventArgs _){_progress.Finish();_tracker.Clear();_combinedCues=[];}
     private string DutyName(uint cfc)
     {
         if(!_dutyNames.TryGetValue(cfc,out var name))
@@ -87,9 +94,9 @@ internal sealed class FantasiaDutyGuide: IDisposable
         uint cfc=Service.DutyState.ContentFinderCondition.RowId;
         UpdateEntryMemo(cfc);
         if(cfc!=_cfc)Reset(cfc);
-        if(cfc==0 || !_catalog.Has(cfc) || _progress.Ended || !Service.PlayerState.IsLoaded || Service.ClientState.IsPvP ||
+        if(cfc==0 || (!_catalog.Has(cfc)&&Imported(cfc).Count==0) || _progress.Ended || !Service.PlayerState.IsLoaded || Service.ClientState.IsPvP ||
             Service.Condition[ConditionFlag.BetweenAreas] || Service.ObjectTable.LocalPlayer is not {} player)
-        { _tracker.Clear();return; }
+        { _tracker.Clear();_combinedCues=[];return; }
         long now=Environment.TickCount64;
         if(now<_nextScan)return;
         _nextScan=now+100;
@@ -105,6 +112,57 @@ internal sealed class FantasiaDutyGuide: IDisposable
                 npc.IsDead||(npc.MaxHp>0&&npc.CurrentHp==0),action,action!=0?Math.Max(0,npc.TotalCastTime-npc.CurrentCastTime):0,action!=0&&npc.IsCastInterruptible));
         }
         _tracker.Update(_catalog.Bosses(cfc),_catalog.Trash(cfc),actors);
+        _combinedCues=MergeCactbotCues(actors);
+    }
+    private uint DutyZone(uint cfc)
+    {
+        if(!_dutyZones.TryGetValue(cfc,out var zone))
+        {
+            zone=Service.LuminaGameData.GetExcelSheet<ContentFinderCondition>()?.GetRowOrDefault(cfc)?.TerritoryType.RowId??0;
+            _dutyZones[cfc]=zone;
+        }
+        return zone;
+    }
+    private IReadOnlyList<CactbotHint> Imported(uint cfc)=>_options.CactbotEnabled?_cactbot.Index?.ForZone(DutyZone(cfc))??Array.Empty<CactbotHint>():Array.Empty<CactbotHint>();
+    private string EnglishActor(uint nameId)
+    {
+        if(nameId==0)return "";
+        if(!_englishActors.TryGetValue(nameId,out var name))
+        {
+            name=Service.LuminaGameData.GetExcelSheet<BNpcName>(Lumina.Data.Language.English)?.GetRowOrDefault(nameId)?.Singular.ToString()??"";
+            _englishActors[nameId]=name;
+        }
+        return name;
+    }
+    private bool MatchesCactbotStage(DutyGuideStage stage,CactbotHint hint)
+        =>(hint.Source.Length>0&&string.Equals(hint.Source,EnglishActor(stage.NameId),StringComparison.OrdinalIgnoreCase))||
+          (hint.Action!=0&&(stage.Cards.Any(x=>x.Action==hint.Action)||stage.LiveRules.Any(x=>x.Cast==hint.Action)));
+    private IEnumerable<CactbotHint> StageImports(DutyGuideStage stage)=>Imported(stage.Cfc).Where(h=>MatchesCactbotStage(stage,h));
+    private IEnumerable<CactbotHint> UnmatchedImports(uint duty)=>Imported(duty).Where(h=>!_catalog.Bosses(duty).Concat(_catalog.Trash(duty)).Any(s=>MatchesCactbotStage(s,h)));
+    private string ImportedText(CactbotHint hint)
+    {
+        string name=hint.Action==0?hint.Label:ActionName(hint.Action);
+        if(string.IsNullOrWhiteSpace(name))name=hint.Label;
+        return "cactbot： "+name+" / "+hint.Text;
+    }
+    private IReadOnlyList<EncounterCue> MergeCactbotCues(IReadOnlyList<EncounterActor> actors)
+    {
+        if(!_options.CactbotEnabled||_cactbot.Index is not {} index)return _tracker.Cues;
+        var hints=index.ForZone(Service.ClientState.TerritoryType);
+        if(hints.Count==0)return _tracker.Cues;
+        var result=_tracker.Cues.ToList();var seen=result.Select(x=>x.Action).ToHashSet();
+        foreach(var a in actors)
+        {
+            if(a.Dead||a.Cast==0||seen.Contains(a.Cast))continue;
+            var candidates=hints.Where(h=>h.Live&&h.Action==a.Cast&&
+                (h.Source.Length==0?a.Hostile&&a.InCombat:
+                    string.Equals(h.Source,EnglishActor(a.NameId),StringComparison.OrdinalIgnoreCase)&&(a.InCombat||_tracker.Active!=null))).ToArray();
+            // Never issue a guessed or conflicting instruction. Existing curated
+            // and recognized encounter rules always win over imported data.
+            if(candidates.Select(h=>h.Text).Distinct().Count()!=1)continue;
+            var h=candidates[0];result.Add(new(h.Action,h.Type,"[cactbot] "+h.Text,18));seen.Add(h.Action);
+        }
+        return result.OrderByDescending(x=>x.Priority).ToArray();
     }
     private static bool IsLoading()=>Service.Condition[ConditionFlag.BetweenAreas]||Service.Condition[ConditionFlag.BetweenAreas51];
     private static bool IsCutscene()=>Service.Condition[ConditionFlag.WatchingCutscene]||
@@ -217,6 +275,8 @@ internal sealed class FantasiaDutyGuide: IDisposable
         foreach(var trash in _catalog.Trash(duty))
             if(trash.Cards.Length>0||trash.Notes.Length>0||trash.Critical.Length>0)
                 stages.Add(new("特殊敵："+ActorName(trash),"道中の特殊敵",NativeLines(trash)));
+        var unmatched=UnmatchedImports(duty).Select(h=>new NativeFinderLine(ImportedText(h))).Distinct().ToArray();
+        if(unmatched.Length>0)stages.Add(new("cactbot補足（戦闘未分類）","静的データ",unmatched));
         if(stages.Count==0)stages.Add(new("攻略データ未登録","",[new("このコンテンツの攻略データはまだありません。")]));
         return new(duty,DutyName(duty),stages);
     }
@@ -225,6 +285,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
         var lines=DutyGuideMemo.Build(stage,int.MaxValue,ActionName,true).Select(row=>new NativeFinderLine(
             (row.Kind switch {DutyGuideMemoKind.Critical=>"！ ",DutyGuideMemoKind.Status=>"",_=>"・ "})+row.Text,
             row.Kind==DutyGuideMemoKind.Critical)).ToList();
+        foreach(var text in StageImports(stage).Select(ImportedText).Distinct())lines.Add(new(text));
         if(stage.Maturity=="wip")lines.Add(new("元の判定モジュールは検証途上。"));
         return lines;
     }
@@ -241,7 +302,8 @@ internal sealed class FantasiaDutyGuide: IDisposable
             lines.Add(new($"{i+1}. {ActorName(rows[i])}", FantasiaHudTone.Title));
             AddCards(lines, rows[i], _options.FinderMemoLines);
         }
-        if(rows.Count==0) lines.Add(new("このコンテンツの攻略データはまだありません。"));
+        foreach(var text in UnmatchedImports(duty).Select(ImportedText).Distinct().Take(_options.FinderMemoLines))lines.Add(new(text));
+        if(rows.Count==0&&Imported(duty).Count==0) lines.Add(new("このコンテンツの攻略データはまだありません。"));
         _hud.Finder(lines,duty,interactive);
     }
     private void DrawGuidePreview()
@@ -255,6 +317,18 @@ internal sealed class FantasiaDutyGuide: IDisposable
     public void DrawSettingsPreview()
     {
         ImGui.Text($"登録: ID {_catalog.DungeonCount} / コンテンツ {_catalog.DutyCount} 　追加調査 {_catalog.ReviewedCount}");
+        if(ImGui.CollapsingHeader("cactbot補足データ（任意）"))
+        {
+            ImGui.TextWrapped(_cactbot.Status);
+            ImGui.BeginDisabled(_cactbot.Busy);
+            if(ImGui.Button("cactbotソースZIPをダウンロードして取り込む"))_cactbot.Download();
+            if(ImGui.SmallButton("GitHubのソースを開く"))OpenCactbotLink(FantasiaCactbotData.SourcePage);
+            ImGui.SameLine();if(ImGui.SmallButton("ダウンロードリンク"))OpenCactbotLink(FantasiaCactbotData.ArchiveUrl);
+            ImGui.InputText("ソースZIPのパス",ref _cactbotPath,1024);
+            if(ImGui.SmallButton("ローカルZIPをインポート"))_cactbot.Import(_cactbotPath);
+            ImGui.EndDisabled();
+            ImGui.TextWrapped("Apache-2.0の上流ソースを本人端末に保存。JavaScriptは実行せず、静的な日本語指示と単純な詠唱定義だけ追加します。条件分岐・タイムライン実行は未対応です。");
+        }
         if(_cfc!=0 && _catalog.Has(_cfc) && !_progress.Ended)
         {
             var index=_manual>=0?_manual:_progress.Visible;
@@ -282,7 +356,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     {
         ImGui.TextColored(new Vector4(.55f,.88f,1,1),DutyName(duty));
         var rows=_catalog.Bosses(duty);
-        if(rows.Count==0){ImGui.TextWrapped("このコンテンツの攻略データはまだありません。");return;}
+        if(rows.Count==0&&Imported(duty).Count==0){ImGui.TextWrapped("このコンテンツの攻略データはまだありません。");return;}
         ImGui.TextDisabled("攻略を必要なところだけ確認できます。自動スキル実行はしません。");
         for(int i=0;i<rows.Count;i++)
         {
@@ -301,6 +375,9 @@ internal sealed class FantasiaDutyGuide: IDisposable
             if(ImGui.CollapsingHeader("道中の特殊敵: "+ActorName(trash)+"###preview-trash-"+trash.Module))
                 DrawCards(trash);
         }
+        var supplements=UnmatchedImports(duty).Select(ImportedText).Distinct().ToArray();
+        if(supplements.Length>0&&ImGui.CollapsingHeader("cactbot補足（戦闘未分類）"))
+            foreach(var text in supplements)ImGui.TextWrapped(text);
         if(_catalog.Sources(duty).Count>0 && ImGui.CollapsingHeader("情報源"))
         {
             foreach(var url in _catalog.Sources(duty))ImGui.TextWrapped(url);
@@ -337,7 +414,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private void AddCurrentCasts(List<FantasiaHudLine> lines)
     {
         int n=0;
-        foreach(var cue in _tracker.Cues)
+        foreach(var cue in CombatCues)
         {
             lines.Add(new(CueText(cue),FantasiaHudTone.Warning));
             if(++n>=3)break;
@@ -348,6 +425,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
         foreach(var row in DutyGuideMemo.Build(stage,Math.Clamp(max,3,12),ActionName))
             lines.Add(new((row.Kind switch { DutyGuideMemoKind.Critical=>"！ ", DutyGuideMemoKind.Status=>"", _=>"・" })+row.Text,
                 row.Kind==DutyGuideMemoKind.Critical?FantasiaHudTone.Warning:FantasiaHudTone.Normal));
+        foreach(var text in StageImports(stage).Select(ImportedText).Distinct().Take(2))lines.Add(new(text));
     }
     private void DrawCards(DutyGuideStage stage)
     {
@@ -358,10 +436,17 @@ internal sealed class FantasiaDutyGuide: IDisposable
             else ImGui.Bullet();
             ImGui.SameLine();ImGui.TextWrapped(row.Text);
         }
+        foreach(var text in StageImports(stage).Select(ImportedText).Distinct())ImGui.TextWrapped(text);
         if(stage.Maturity=="wip")ImGui.TextDisabled("元の判定モジュールは検証途上。");
+    }
+    private static void OpenCactbotLink(string url)
+    {
+        try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url){UseShellExecute=true});}
+        catch(Exception e){Service.Logger.Debug(e,"Fantasia cactbot link");}
     }
     public void Dispose()
     {
+        _cactbot.Dispose();
         _entryAttack.Dispose();
         Service.DutyState.DutyStarted-=OnStart;
         Service.DutyState.DutyWiped-=OnWipe;

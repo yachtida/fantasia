@@ -216,6 +216,7 @@ internal sealed class FantasiaSuite : IDisposable
                 if (ImGui.BeginTabItem("攻略"))
                 {
                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
+                    dirty |= ImGui.Checkbox("取得済みcactbot補足を使用",ref _config.CactbotEnabled);
                     dirty |= ImGui.Checkbox("突入時の攻略メモ（CF選択時は手動）",ref _config.FinderGuide);
                     dirty |= ImGui.Checkbox("CF攻略メモをネイティブUIで表示",ref _config.FinderNativeWindow);
                     if(ImGui.SmallButton(_nativeFinder.IsOpen?"ネイティブ攻略メモを閉じる":"ネイティブ攻略メモを開く"))_nativeFinder.Toggle();

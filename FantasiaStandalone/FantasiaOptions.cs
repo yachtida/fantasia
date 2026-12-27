@@ -3,6 +3,7 @@ namespace Fantasia;
 public sealed class FantasiaOptions
 {
     public bool Hints = true;
+    public bool CactbotEnabled=true;
     public bool ShowGlobalHints=true;
     public bool ShowMechanicHints=true;
     public bool FollowDutyGuide = true;

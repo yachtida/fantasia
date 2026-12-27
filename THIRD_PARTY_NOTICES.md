@@ -56,6 +56,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## cactbot (optional user-downloaded guide data)
+ 
+The optional importer reads a source archive directly downloaded by the user from https://github.com/OverlayPlugin/cactbot (Apache-2.0). The archive is kept unmodified, including its upstream LICENSE and attribution, in the player's configuration directory. Fantasia does not distribute cactbot source or binaries, execute its TypeScript, or implement its timeline engine. Static imported Japanese messages are attributed to cactbot in the UI; supported cast callouts are supplemental to existing Fantasia mechanics.
+
 ## Historical notices (versions before 0.12.0)
 # Third-party notices
 
