@@ -43,6 +43,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
 internal sealed class Service
 {
     [PluginService] public static IPluginLog Logger {get;private set;}=null!;
+    [PluginService] public static ITextureProvider TextureProvider {get;private set;}=null!;
     [PluginService] public static IDataManager DataManager {get;private set;}=null!;
     [PluginService] public static IDalamudPluginInterface PluginInterface {get;private set;}=null!;
     [PluginService] public static IGameInteropProvider Interop {get;private set;}=null!;

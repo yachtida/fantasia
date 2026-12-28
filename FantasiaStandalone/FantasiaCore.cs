@@ -31,6 +31,7 @@ internal sealed class FantasiaSuite : IDisposable
     private bool _open;
     private string _settingsWarning="";
     private readonly FantasiaHud _hud;
+    private readonly FantasiaCrossbars _crossbars;
     private int _guidePreview; // 1 CF, 2 in-duty, 3 notification
     private long _lastHudError;
     private uint _duty;
@@ -77,6 +78,7 @@ internal sealed class FantasiaSuite : IDisposable
         _nativeRuntime=new(pi);
         _nativeQuests=new(_nativeRuntime,_guide,()=>_config.Navigation,()=>_config.NativeExclusiveBumpers,()=>{_config.NavigationWindowOpen=true;Save();});
         _hud = new(pi, _config);
+        _crossbars=new(_config,Save);
         _dutyGuide = new(_config,_hud);
         _nativeFinder=new(_nativeRuntime,_dutyGuide,()=>_config.FinderNativeWindow&&_config.FinderGuide,()=>_config.NativeExclusiveBumpers);
         Current = this;
@@ -85,7 +87,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if((args.Trim().Equals("nativequests",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativenav",StringComparison.OrdinalIgnoreCase))){if(!_config.Navigation){_config.Navigation=true;Save();}_nativeQuests.Toggle();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("bookmark",StringComparison.OrdinalIgnoreCase)||args.Trim().StartsWith("bookmark ",StringComparison.OrdinalIgnoreCase))_guide.BookmarkCommand(args.Trim().Length==8?"":args.Trim()[9..]); else if(args.Trim().Equals("cf",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativememo",StringComparison.OrdinalIgnoreCase))_nativeFinder.Toggle(); else if(args.Trim().Equals("memo next",StringComparison.OrdinalIgnoreCase)){if(!_nativeFinder.Page(1))_hud.MoveFinderPage(1);} else if(args.Trim().Equals("memo prev",StringComparison.OrdinalIgnoreCase)){if(!_nativeFinder.Page(-1))_hud.MoveFinderPage(-1);} else if(args.Trim().Equals("follow",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation)_partyFollow.Toggle();} else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)){_partyFollow.Stop("追従を解除しました。");_currentMove.Cancel();} else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia nativequests ネイティブクエスト /fantasia bookmark 名前で保存地点へ /fantasia cf ネイティブ攻略メモ /fantasia follow パーティメンバー追従 /fantasia stop 移動中止" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if((args.Trim().Equals("nativequests",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativenav",StringComparison.OrdinalIgnoreCase))){if(!_config.Navigation){_config.Navigation=true;Save();}_nativeQuests.Toggle();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("bookmark",StringComparison.OrdinalIgnoreCase)||args.Trim().StartsWith("bookmark ",StringComparison.OrdinalIgnoreCase))_guide.BookmarkCommand(args.Trim().Length==8?"":args.Trim()[9..]); else if(args.Trim().Equals("cf",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativememo",StringComparison.OrdinalIgnoreCase))_nativeFinder.Toggle(); else if(args.Trim().Equals("memo next",StringComparison.OrdinalIgnoreCase)){if(!_nativeFinder.Page(1))_hud.MoveFinderPage(1);} else if(args.Trim().Equals("memo prev",StringComparison.OrdinalIgnoreCase)){if(!_nativeFinder.Page(-1))_hud.MoveFinderPage(-1);} else if(args.Trim().Equals("follow",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation)_partyFollow.Toggle();} else if(args.Trim().Equals("crossbars",StringComparison.OrdinalIgnoreCase))_crossbars.Toggle(); else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)){_partyFollow.Stop("追従を解除しました。");_currentMove.Cancel();} else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia nativequests ネイティブクエスト /fantasia bookmark 名前で保存地点へ /fantasia cf ネイティブ攻略メモ /fantasia follow パーティメンバー追従 /fantasia crossbars 追加クロスホットバー /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -202,6 +204,7 @@ internal sealed class FantasiaSuite : IDisposable
         if(!_open)_guidePreview=0;
         if(_guidePreview!=3)_dutyGuide.Draw(_guidePreview,_nativeFinder.SuppressOverlay,_nativeFinder.SuppressOverlay&&_nativeFinder.IsOpen);
         DrawCombatHud();
+        _crossbars.Draw();
         DrawNavigationWindow();
         _guide.DrawBookmarkEditor();
         if (!_open) return;
@@ -313,6 +316,11 @@ internal sealed class FantasiaSuite : IDisposable
                         ImGui.TextDisabled("フォーカス中だけ。オフにするとLB/RBタブ操作を無効にします。");
                         if(!_currentMove.UsingRealm)_navPatch.Draw();
                     }
+                    ImGui.EndTabItem();
+                }
+                if(ImGui.BeginTabItem("ホットバー"))
+                {
+                    _crossbars.DrawSettings();
                     ImGui.EndTabItem();
                 }
                 if (ImGui.BeginTabItem("挨拶"))

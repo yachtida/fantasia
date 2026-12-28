@@ -2,6 +2,12 @@ namespace Fantasia;
 
 public sealed class FantasiaOptions
 {
+    public bool ExtraCrossbars;
+    public bool CrossbarVertical;
+    public int CrossbarIconSize=32;
+    public int CrossbarX=50;
+    public int CrossbarY=68;
+    public int CrossbarBackground=45;
     public bool Hints = true;
     public bool CactbotEnabled=true;
     public bool ShowGlobalHints=true;
