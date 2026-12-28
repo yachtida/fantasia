@@ -23,6 +23,33 @@ C(newList.Select(x=>x.Id).SequenceEqual(Enumerable.Range(1,24).Select(x=>(uint)x
 C(newList.All(x=>x.Id==24||x.Title=="new"));
 C(newList.Skip(10).Take(10).Select(x=>x.Id).SequenceEqual(Enumerable.Range(11,10).Select(x=>(uint)x)));
 C(NativeQuestModel.StableCards(newList,newList.Where(x=>x.Id!=2)).Count==23);
+// Job-quest offers come from the current native Scenario Guide's 16-bit IDs.
+C(NativeQuestModel.OfferedJobQuestIds([0,123,123,456],id=>id!=0x101c8u).SequenceEqual(new uint[]{0x1007bu}));
+C(NativeQuestModel.OfferedJobQuestIds([0,0],_=>true).Count()==0);
+C(NativeQuestModel.JobQuestLevel(62,24,24,63,true,0,false)==null);
+C(NativeQuestModel.JobQuestLevel(63,24,24,63,true,0,false)==63);
+C(NativeQuestModel.JobQuestLevel(70,25,24,63,true,0,false)==null);
+C(NativeQuestModel.JobQuestLevel(70,24,0,65,false,63,true)==63);
+C(NativeQuestModel.JobQuestLevel(65,24,0,65,true,63,true)==63);
+C(NativeQuestModel.JobQuestAvailable(false,false,false,true,true,63));
+C(!NativeQuestModel.JobQuestAvailable(true,false,false,true,true,63));
+C(!NativeQuestModel.JobQuestAvailable(false,true,false,true,true,63));
+C(!NativeQuestModel.JobQuestAvailable(false,false,true,true,true,63));
+C(!NativeQuestModel.JobQuestAvailable(false,false,false,false,true,63));
+C(!NativeQuestModel.JobQuestAvailable(false,false,false,true,false,63));
+C(!NativeQuestModel.JobQuestAvailable(false,false,false,true,true,null));
+var acceptedQuest=Item(9) with {Quest=new NativeQuestCard(9,2,"追跡","目的","","",true,true)};
+var jobOffer=new NativeNavItem(NativeNavKind.Quest,100,0,new NativeQuestCard(100,0,"ジョブクエスト","受注可","","",true,false),false,"受注可","","","",NativeQuestModel.QuestButtons(false,false,true,false));
+var questList=NativeQuestModel.QuestCards(oldList,oldList.Where(x=>x.Id!=9).Append(acceptedQuest).Append(jobOffer));
+C(questList[0].Id==9&&questList[1].Id==100); // visible on page 1 even when 23 accepted
+C(questList[1].Buttons.All(x=>x.Action is NativeNavAction.Mark or NativeNavAction.Move));
+C(NativeQuestModel.QuestHeader(23,1).Contains("ジョブ受注可 1件"));
+C(NativeQuestModel.QuestHeader(23,0)=="進行中クエスト 23件");
+var nowAccepted=jobOffer with {Accepted=true,Quest=jobOffer.Quest! with {Sequence=1}};
+C(NativeQuestModel.SameItem(jobOffer,nowAccepted));
+var afterAccept=NativeQuestModel.QuestCards(questList,questList.Where(x=>x.Id!=100).Append(nowAccepted));
+C(afterAccept.Count(x=>x.Id==100)==1&&afterAccept.Single(x=>x.Id==100).Accepted);
+C(NativeQuestModel.QuestCards(questList,questList.Where(x=>x.Id!=100)).All(x=>x.Id!=100));
 C(NativeQuestModel.StepTab(NativeNavTab.Quests,-1)==NativeNavTab.Bookmarks);
 C(NativeQuestModel.StepTab(NativeNavTab.Duties,1)==NativeNavTab.Bookmarks);
 C(NativeQuestModel.StepTab(NativeNavTab.Bookmarks,1)==NativeNavTab.Quests);

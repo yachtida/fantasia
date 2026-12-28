@@ -285,6 +285,7 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
     {
         _refresh=Environment.TickCount64+750;
         bool currents=_tab==NativeNavTab.Currents;
+        bool quests=_tab==NativeNavTab.Quests;
         if(currents&&_windTerritory!=Service.ClientState.TerritoryType)
         {
             _windTerritory=Service.ClientState.TerritoryType;_windExpanded.Clear();
@@ -295,14 +296,14 @@ internal sealed unsafe class QuestAddon(FantasiaGuide guide,Func<bool> enabled,F
         var previous=_selected;
         // An expanded folder's children must stay immediately after their parent.
         // Other tabs retain stable cards; wind content keeps hierarchy order.
-        _cards=currents?data.Items.ToList():NativeQuestModel.StableCards(_cards,data.Items);
+        _cards=currents?data.Items.ToList():quests?NativeQuestModel.QuestCards(_cards,data.Items):NativeQuestModel.StableCards(_cards,data.Items);
         _page=NativeQuestModel.ClampPage(_page,_cards.Count);
         if(previous!=null)
         {
             int old=_cards.FindIndex(x=>NativeQuestModel.SameItem(x,previous));
-            if(old>=0&&(currents||old/NativeQuestModel.PageSize==_page)){if(currents)_page=old/NativeQuestModel.PageSize;_selectedIndex=old;}
+            if(old>=0&&(currents||quests||old/NativeQuestModel.PageSize==_page)){if(currents||quests)_page=old/NativeQuestModel.PageSize;_selectedIndex=old;}
         }
-        if(_header!=null)Set(_header,NativeQuestModel.Compact(_tab==NativeNavTab.Quests?$"{data.Header}  {_cards.Count}件":data.Header,30));
+        if(_header!=null)Set(_header,NativeQuestModel.Compact(data.Header,30));
         bool duties=_tab==NativeNavTab.Duties;
         if(_search!=null)_search.IsVisible=duties;
         if(_refreshDuties!=null)_refreshDuties.IsVisible=duties;

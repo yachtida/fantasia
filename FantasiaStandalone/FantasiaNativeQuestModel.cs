@@ -41,6 +41,25 @@ internal static class NativeQuestModel
             if(byKey.Remove((item.Kind,item.Id,item.Territory)))ordered.Add(item);
         return ordered;
     }
+    // The game Scenario Guide supplies the primary/secondary job-quest IDs.
+    // Normalize its low-16-bit identifiers, discard duplicates and recheck live eligibility.
+    public static IEnumerable<uint> OfferedJobQuestIds(IEnumerable<ushort> advertised,Func<uint,bool> available)
+        =>advertised.Where(id=>id!=0).Select(id=>0x10000u|id).Distinct().Where(available);
+    public static int? JobQuestLevel(int level,uint job,uint requiredJob,int firstLevel,bool firstMatches,int secondLevel,bool secondMatches)
+    {
+        if(job==0||level<=0||requiredJob!=0&&requiredJob!=job)return null;
+        int? result=firstMatches&&firstLevel<=level?Math.Max(1,firstLevel):null;
+        if(secondMatches&&secondLevel<=level)result=result.HasValue?Math.Min(result.Value,Math.Max(1,secondLevel)):Math.Max(1,secondLevel);
+        return result;
+    }
+    public static bool JobQuestAvailable(bool accepted,bool complete,bool locked,bool prerequisite,bool duty,int? requiredLevel)
+        =>!accepted&&!complete&&!locked&&prerequisite&&duty&&requiredLevel.HasValue;
+    // Stable within each group, while ensuring an available job quest cannot be
+    // buried on a later page. A newly accepted quest keeps the same item identity.
+    public static List<NativeNavItem> QuestCards(IEnumerable<NativeNavItem> previous,IEnumerable<NativeNavItem> fresh)
+        =>StableCards(previous,fresh).OrderBy(x=>x.Accepted&&x.Quest?.Tracked==true?0:!x.Accepted?1:2).ToList();
+    public static string QuestHeader(int accepted,int available)
+        =>available==0?$"進行中クエスト {accepted}件":$"進行中 {accepted}件 / ジョブ受注可 {available}件";
     public static int FocusNeighbor(IReadOnlyList<NativeFocusPosition> points,int id,int dx,int dy)
     {
         var source=points.FirstOrDefault(p=>p.Id==id);

@@ -628,7 +628,12 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
     internal unsafe NativeNavPage NativePage(NativeNavTab tab,string filter,IReadOnlySet<uint>? windExpanded=null)
     {
         if(!Service.PlayerState.IsLoaded)return new("ログイン後に利用できます。",[]);
-        if(tab==NativeNavTab.Quests)return new("進行中クエスト",NativeQuestCards().Select(card=>ActiveNavItem(card,NativeNavKind.Quest,card.Id,0)).ToList());
+        if(tab==NativeNavTab.Quests)
+        {
+            var accepted=NativeQuestCards().Select(card=>ActiveNavItem(card,NativeNavKind.Quest,card.Id,0)).ToList();
+            var available=AvailableJobQuestItems();
+            return new(NativeQuestModel.QuestHeader(accepted.Count,available.Count),NativeQuestModel.QuestCards([],accepted.Concat(available)));
+        }
         if(tab==NativeNavTab.Currents)return NativeWindPage(windExpanded??new HashSet<uint>{CurrentWindAreaTerritory});
         if(tab==NativeNavTab.Bookmarks)return NativeBookmarkPage();
         if(tab==NativeNavTab.Automation)
@@ -671,6 +676,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         if(item.Kind is NativeNavKind.Bookmark or NativeNavKind.BookmarkRegister){NativeBookmarkCommand(item,action);return;}
         if(item.Kind==NativeNavKind.Quest&&item.Quest is {} card)
         {
+            if(!item.Accepted){NativeAvailableJobQuestCommand(item,action);return;}
             NativeQuestCommand(card,action switch{NativeNavAction.Track=>NativeQuestAction.Track,NativeNavAction.Mark=>NativeQuestAction.Mark,NativeNavAction.Start=>NativeQuestAction.Start,_=>NativeQuestAction.Move});
             return;
         }
@@ -736,6 +742,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
     {
         ImGui.TextWrapped(options.SelectedQuestId!=0?$"マクロ対象：{QuestName(options.SelectedQuestId)}  /fantasia questflag":"/fantasia questflag はマクロ対象未設定時に地図の旗へ移動します。");
         var mgr=QuestManager.Instance();if(mgr==null)return;
+        DrawAvailableJobQuests();
         foreach(var work in mgr->NormalQuests)
         {
             if(work.QuestId==0)continue;
