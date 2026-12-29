@@ -14,6 +14,7 @@ internal sealed partial class FantasiaGuide
     private sealed record WindView(WindArea Area,int Done,IReadOnlyList<NativeNavItem> Items);
     private readonly List<WindArea> _windAreas=[];
     private readonly Dictionary<uint,Level> _currentLocations=[];
+    private readonly Dictionary<uint,uint> _windObjects=[];
     private bool _windCatalogLoaded;
     private List<WindView> _windViews=[];
     private long _windRefreshAt;
@@ -26,7 +27,7 @@ internal sealed partial class FantasiaGuide
         var areas=Sheet<AetherCurrentCompFlgSet>();
         var objects=Sheet<EObj>();var levels=Sheet<Level>();
         if(areas==null||objects==null||levels==null)return;
-        _windAreas.Clear();_currentLocations.Clear();
+        _windAreas.Clear();_currentLocations.Clear();_windObjects.Clear();
         // The wind-current group points at its canonical territory. Do not enumerate
         // territory aliases/duty copies, and never include retired zero slots.
         Dictionary<uint,uint> territoryOf=[];
@@ -41,7 +42,11 @@ internal sealed partial class FantasiaGuide
             foreach(uint id in ids)territoryOf[id]=zone.RowId;
         }
         var objectToCurrent=new Dictionary<uint,uint>();
-        foreach(var e in objects)if(territoryOf.ContainsKey(e.Data.RowId))objectToCurrent[e.RowId]=e.Data.RowId;
+        foreach(var e in objects)if(territoryOf.ContainsKey(e.Data.RowId))
+        {
+            objectToCurrent[e.RowId]=e.Data.RowId;
+            if(!_windObjects.TryAdd(e.Data.RowId,e.RowId))_windObjects[e.Data.RowId]=0; // ambiguous
+        }
         // Scan immutable game tables only once, rather than rescanning them on
         // every territory change or native refresh.
         foreach(var loc in levels)
@@ -54,6 +59,11 @@ internal sealed partial class FantasiaGuide
             if(territoryOf.TryGetValue(loc.Object.RowId,out var objectOwner)&&objectOwner==territory)_currentLocations.TryAdd(loc.Object.RowId,loc);
         }
         _windCatalogLoaded=true;
+    }
+    private uint WindObject(uint id,Level loc)
+    {
+        if(Sheet<EObj>()?.GetRowOrDefault(loc.Object.RowId) is {} obj&&obj.Data.RowId==id)return obj.RowId;
+        return _windObjects.GetValueOrDefault(id);
     }
     internal uint CurrentWindAreaTerritory=>CurrentWindTerritory(Service.ClientState.TerritoryType);
     private static uint CurrentWindTerritory(uint territory)
@@ -144,7 +154,7 @@ internal sealed partial class FantasiaGuide
                     string direction=local?"方角 "+DirectionFrom(player!.Position,new(loc!.Value.X,loc.Value.Y,loc.Value.Z))+"（直線距離）":"";
                     string title="フィールド風脈 "+number+(local?$"  {distance:0}y":"");
                     fields.Add((distance,new(NativeNavKind.FieldCurrent,id,area.Territory,null,false,title,
-                        direction.Length>0?direction:$"{area.Name}のフィールド風脈","交感は手動で行ってください。",
+                        direction.Length>0?direction:$"{area.Name}のフィールド風脈",options.AutoInteract?"到着後、対象が確定すれば自動交感します。":"交感は手動で行ってください。",
                         known?Location(loc!.Value):"座標データなし（風脈のコンパスで確認）",
                         [new(NativeNavAction.Mark,"マーク",known),new(NativeNavAction.Move,"移動",known&&!questionable.Running)])));
                 }

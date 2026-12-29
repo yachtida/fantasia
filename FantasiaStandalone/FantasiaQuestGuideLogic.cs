@@ -1,7 +1,8 @@
 namespace Fantasia;
 
-internal readonly record struct QuestGuidePoint(uint Territory, uint Map, Vector3 Position, uint NpcBaseId=0, bool PreciseElevation=true,float Radius=0)
+internal readonly record struct QuestGuidePoint(uint Territory, uint Map, Vector3 Position, uint NpcBaseId=0, bool PreciseElevation=true,float Radius=0,uint EventObjectBaseId=0,bool AutoInteractBlocked=false)
 {
+    public uint InteractionId=>NpcBaseId!=0?NpcBaseId:EventObjectBaseId;
     public bool IsArea=>!PreciseElevation&&float.IsFinite(Radius)&&Radius>0;
     public bool Valid => Territory != 0 && Map != 0 && float.IsFinite(Position.X) &&
         float.IsFinite(Position.Y) && float.IsFinite(Position.Z);
@@ -28,11 +29,11 @@ internal static class FantasiaQuestGuideLogic
     // Match the exact event NPC base ID and a nearby location, never an unrelated NPC.
     public static QuestGuidePoint ResolveNpc(QuestGuidePoint point,IEnumerable<QuestNpcCandidate> candidates)
     {
-        if(point.NpcBaseId==0||!point.Valid)return point;
+        if(point.InteractionId==0||!point.Valid)return point;
         float best=float.PositiveInfinity;QuestGuidePoint result=point;
         foreach(var npc in candidates)
         {
-            if(npc.BaseId!=point.NpcBaseId||!float.IsFinite(npc.Position.X)||!float.IsFinite(npc.Position.Y)||!float.IsFinite(npc.Position.Z))continue;
+            if(npc.BaseId!=point.InteractionId||!float.IsFinite(npc.Position.X)||!float.IsFinite(npc.Position.Y)||!float.IsFinite(npc.Position.Z))continue;
             var d=Vector2.DistanceSquared(new(point.Position.X,point.Position.Z),new(npc.Position.X,npc.Position.Z));
             if(d>=32f*32f)continue;
             // If exact height is known, prefer the same floor for duplicate base IDs.

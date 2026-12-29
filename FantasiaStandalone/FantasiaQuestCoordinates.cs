@@ -107,7 +107,7 @@ internal sealed class FantasiaQuestCoordinates : IDisposable
                 {
                     uint territory=Number(step,"TerritoryId",out var localTerritory)?localTerritory:defaultTerritory;
                     if(territory!=original.Territory||!Number(step,"DataId",out var npc)||npc==0)continue;
-                    if(original.NpcBaseId!=0&&original.NpcBaseId!=npc)continue;
+                    if(original.InteractionId!=0&&original.InteractionId!=npc)continue;
                     if(!step.TryGetProperty("InteractionType",out var kind)||kind.ValueKind!=JsonValueKind.String||
                        kind.GetString() is not ("Interact" or "AcceptQuest" or "CompleteQuest" or "SinglePlayerDuty"))continue;
                     if(!step.TryGetProperty("Position",out var xyz)||xyz.ValueKind!=JsonValueKind.Array||xyz.GetArrayLength()!=3)continue;
@@ -115,13 +115,14 @@ internal sealed class FantasiaQuestCoordinates : IDisposable
                        !float.IsFinite(x)||!float.IsFinite(y)||!float.IsFinite(z))continue;
                     // With a matching base ID, allow a modest map-marker offset.
                     // Without one, require a much tighter horizontal match.
-                    float max=original.NpcBaseId!=0?32f:10f;
+                    float max=original.InteractionId!=0?32f:10f;
                     if(Vector2.DistanceSquared(new(original.Position.X,original.Position.Z),new(x,z))>max*max)continue;
-                    var target=original with{Position=new(x,y,z),NpcBaseId=npc,PreciseElevation=true};
+                    var target=original with{Position=new(x,y,z),NpcBaseId=original.EventObjectBaseId==0?npc:0,
+                        PreciseElevation=true,AutoInteractBlocked=original.AutoInteractBlocked||kind.GetString()=="SinglePlayerDuty"};
                     if(!matches.Contains(target))matches.Add(target);
                 }
             }
-            return matches.Count==1?matches[0]:original;
+            return matches.Count==1?matches[0]:matches.Any(x=>x.AutoInteractBlocked)?original with{AutoInteractBlocked=true}:original;
         }
         catch(JsonException){return original;}
         catch(InvalidOperationException){return original;}

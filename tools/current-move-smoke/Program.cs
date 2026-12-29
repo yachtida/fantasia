@@ -340,7 +340,35 @@ Check(partySession.Start(frame,2000));partySession.Update(frame with{Target=new(
 fe.Next.SetResult([new(20,0,0)]);partySession.Update(frame with{Target=new(20,0,0)},2002);Check(fe.Moves==2&&fe.Moving);
 partySession.Update(frame with{Allowed=false},2003);Check(fe.Stops==2&&!partySession.Active&&!fe.Moving);
 partySession.Dispose();
-Console.WriteLine($"PASS {n}/{n} vnavmesh, MTR, sprint, party follow and teleport integration checks (mock IPC)");
+// Full route lifecycle: explicit quest only, exactly once after genuine arrival.
+foreach(var c in Enum.GetValues<ConditionFlag>())Service.Condition[c]=false;
+Service.ClientState.TerritoryType=10;Service.ClientState.IsPvP=false;Service.PlayerState.IsLoaded=true;Service.PlayerState.ContentId=123;
+Service.ObjectTable.LocalPlayer!.Position=default;api.Running=false;api.OtherPending=false;api.Ready=true;
+int interactions=0;
+ArrivalInteractionResult Interact(){interactions++;return new(ArrivalInteractionOutcome.Sent,"interacted");}
+var localQuest=new FantasiaCurrentMove(){AutoMount=false,AutoSprint=false};
+localQuest.QuestMove(Interact,()=>localQuest.Start(10,dest));
+api.Next.SetResult([dest]);localQuest.Update();Check(localQuest.Busy&&interactions==0);
+Service.ObjectTable.LocalPlayer.Position=dest;localQuest.Update();Check(localQuest.Busy&&interactions==0);
+Thread.Sleep(220);localQuest.Update();Check(!localQuest.Busy&&interactions==1);localQuest.Update();Check(interactions==1);
+// Already at the exact target is also an arrival.
+localQuest.QuestMove(Interact,()=>localQuest.Start(10,dest));Check(localQuest.Busy);
+Thread.Sleep(220);localQuest.Update();Check(interactions==2&&!localQuest.Busy);
+localQuest.QuestMove(Interact,()=>localQuest.Start(10,dest));localQuest.Cancel();Thread.Sleep(220);localQuest.Update();Check(interactions==2);
+Service.ObjectTable.LocalPlayer.Position=default;
+localQuest.QuestMove(Interact,()=>localQuest.Start(10,dest));var stalePath=api.Next;
+localQuest.Cancel();stalePath.SetResult([dest]);localQuest.Update();Check(interactions==2&&!localQuest.Busy);
+localQuest.QuestMove(Interact,()=>localQuest.Start(10,dest));api.Next.SetResult([new(1,0,0)]);localQuest.Update();Check(!localQuest.Busy);
+localQuest.Start(10,dest);api.Next.SetResult([dest]);localQuest.Update();Service.ObjectTable.LocalPlayer.Position=dest;localQuest.Update();Thread.Sleep(220);localQuest.Update();Check(interactions==2);
+localQuest.AutoInteract=false;localQuest.QuestMove(Interact,()=>localQuest.Start(10,dest));localQuest.Update();Check(interactions==2&&!localQuest.Busy);
+var questRealm=new FakeRealm();
+var realmQuest=new FantasiaCurrentMove(realm:questRealm){AutoMount=false,AutoSprint=false,AutoDismount=false};
+realmQuest.QuestMove(Interact,()=>realmQuest.TryStartQuest(10,dest,true,2005536,50));Check(questRealm.Policy!.Dismount&&questRealm.Npc==2005536&&realmQuest.Busy);
+questRealm.Next.SetResult();realmQuest.Update();Check(interactions==2&&realmQuest.Busy);
+Thread.Sleep(220);realmQuest.Update();Check(interactions==3&&!realmQuest.Busy);
+realmQuest.QuestMove(Interact,()=>realmQuest.TryStartQuest(10,dest,true,2005536,50));questRealm.Next.SetException(new Exception("failed"));realmQuest.Update();Thread.Sleep(220);realmQuest.Update();Check(interactions==3&&!realmQuest.Busy);
+realmQuest.QuestMove(Interact,()=>realmQuest.TryStartQuest(10,dest,true,2005536,50));questRealm.Next.SetResult();realmQuest.Update();realmQuest.AutoInteract=false;Thread.Sleep(220);realmQuest.Update();Check(interactions==3&&!realmQuest.Busy);
+Console.WriteLine($"PASS {n}/{n} vnavmesh, MTR, sprint, party follow, teleport, and single arrival interaction checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService
 {
     public IReadOnlyList<FantasiaCrystal> Crystals=[];

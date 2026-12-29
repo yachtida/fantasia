@@ -94,3 +94,32 @@ Check(tracking.Observe(456,[0x10011])==0); // character change
 Check(tracking.Observe(456,[0x10011,0x10012])==0x10012);
 tracking.Reset();Check(tracking.Observe(456,[0x10011,0x10012])==0); // after turning setting back on
 Console.WriteLine($"PASS {n}/{n} quest tracking, area radius, NPC and gateway selection checks");
+
+Check(exact.AutoInteractBlocked); // scripted solo entry must remain manual
+var objPoint=new QuestGuidePoint(10,50,new(4,0,7),EventObjectBaseId:2005536);
+Check(objPoint.InteractionId==2005536&&objPoint.Valid);
+Check(FantasiaQuestGuideLogic.ResolveNpc(objPoint,[new(2005536,new(4,1,7))]).Position.Y==1);
+var objectStep=FantasiaQuestCoordinates.RefineJson("""{"QuestSequence":[{"Sequence":1,"TerritoryId":10,"Steps":[{"DataId":2005536,"Position":[4,0,7],"InteractionType":"Interact"}]}]}""",1,objPoint);
+Check(objectStep.EventObjectBaseId==2005536&&objectStep.NpcBaseId==0&&!objectStep.AutoInteractBlocked);
+var pos=new Vector3(4,0,7);
+ArrivalObject candidate=new(2005536,true,true,pos);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate])==0);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{Id=9}])==-1);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{CorrectKind=false}])==-1);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{Targetable=false}])==-1);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{Position=pos+new Vector3(0,8,0)}])==-1);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos+new Vector3(8,0,0),[candidate])==-1);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate,candidate with{Position=pos+new Vector3(1,0,0)}])==-2);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate,candidate with{Position=pos+new Vector3(0,8,0)}])==0);
+Check(FantasiaArrivalTarget.Pick(0,pos,pos,[candidate])==-1);
+var arrival=new FantasiaArrivalInteraction();int attempts=0;
+ArrivalInteractionResult Attempt(){attempts++;return new(ArrivalInteractionOutcome.Sent,"sent");}
+arrival.Arm(Attempt);Check(arrival.Armed&&!arrival.Pending&&arrival.Tick(1000)==null&&attempts==0);
+arrival.Arrived(1000);Check(arrival.Pending&&arrival.Tick(1199)==null);
+Check(arrival.Tick(1200)?.Outcome==ArrivalInteractionOutcome.Sent&&attempts==1&&!arrival.Pending);
+Check(arrival.Tick(1300)==null&&attempts==1);
+arrival.Arm(Attempt);arrival.Arrived(2000);arrival.Cancel();Check(arrival.Tick(2300)==null&&attempts==1);
+arrival.Arm(Attempt);arrival.Arrived(3000);Check(arrival.Tick(13000)?.Outcome==ArrivalInteractionOutcome.Stop&&attempts==1);
+arrival.Arm(()=>new(ArrivalInteractionOutcome.Wait,"waiting"));arrival.Arrived(14000);Check(arrival.Tick(14200)?.Outcome==ArrivalInteractionOutcome.Wait&&arrival.Pending);
+arrival.Cancel();Check(!arrival.Pending);
+Console.WriteLine($"PASS {n}/{n} quest, wind object identity, and single arrival interaction rules");

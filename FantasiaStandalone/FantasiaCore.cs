@@ -70,7 +70,7 @@ internal sealed class FantasiaSuite : IDisposable
         }
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
-        _currentMove = new(new FantasiaGameTeleport(), realm:new FantasiaRealmMove()){PreferRealm=_config.PreferRealm,PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoSprint=_config.AutoSprint,AutoDismount=_config.AutoDismount,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
+        _currentMove = new(new FantasiaGameTeleport(), realm:new FantasiaRealmMove()){PreferRealm=_config.PreferRealm,PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoSprint=_config.AutoSprint,AutoDismount=_config.AutoDismount,AutoInteract=_config.AutoInteract,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
         _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
         _partyFollow=new(()=>_currentMove.Busy||_questionable.Running,MovementInput);
@@ -164,7 +164,7 @@ internal sealed class FantasiaSuite : IDisposable
         _duty=id;_sentStart=true;_sentEnd=false;
         Schedule(EntryGreeting(id),_config.StartDelay,true);
     }
-    private static unsafe bool MovementInput()
+    internal static unsafe bool MovementInput()
     {
         var ui=UIInputData.Instance();
         if(ui==null)return false;
@@ -342,10 +342,12 @@ internal sealed class FantasiaSuite : IDisposable
                         ImGui.TextWrapped(_currentMove.UsingRealm?"MTRが複数エリア・移動手段を比較します。上限は1回の移動全体のギル予算として扱います。":"vnavmesh：解放済み・同一目的地地図・上限内のテレポを比較します。");
                         changed|=ImGui.Checkbox("飛行可能なら飛行を優先",ref _config.AutoFly);
                         changed|=ImGui.Checkbox("到着時にマウントから降りる",ref _config.AutoDismount);
+                        changed|=ImGui.Checkbox("クエスト・風脈到着後に自動インタラクト",ref _config.AutoInteract);
+                        ImGui.TextDisabled("指定した対象のみ。会話・選択肢・報酬は手動。");
                         changed|=ImGui.Checkbox("到着時に通知音",ref _config.ArrivalSound);
                         changed|=ImGui.SliderInt("到着通知音の音量",ref _config.ArrivalVolume,0,100);
                         if(ImGui.SmallButton("到着音テスト"))PlayCue("移動到着",_config.ArrivalVolume);
-                        if(changed){_currentMove.PreferRealm=_config.PreferRealm;_currentMove.AutoMount=_config.AutoMount;_currentMove.AutoSprint=_config.AutoSprint;_currentMove.AutoDismount=_config.AutoDismount;_currentMove.ContinueInCombat=_config.ContinueInCombat;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
+                        if(changed){_currentMove.PreferRealm=_config.PreferRealm;_currentMove.AutoMount=_config.AutoMount;_currentMove.AutoSprint=_config.AutoSprint;_currentMove.AutoDismount=_config.AutoDismount;_currentMove.AutoInteract=_config.AutoInteract;_currentMove.ContinueInCombat=_config.ContinueInCombat;_currentMove.PreferFlight=_config.AutoFly;_currentMove.AutoTeleport=_config.AutoTeleport;_currentMove.TeleportMaxGil=_config.TeleportMaxGil;Save();}
                         ImGui.Separator();
                         if(ImGui.Checkbox("新規受注クエストを自動追跡（questflag）",ref _config.AutoTrackNewQuest))Save();
                         ImGui.TextDisabled("受注時に追跡対象を更新。手動設定・解除も可能です。");

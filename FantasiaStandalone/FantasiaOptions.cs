@@ -50,6 +50,7 @@ public sealed class FantasiaOptions
     public bool AutoMount = true;
     public bool AutoSprint = true;
     public bool AutoDismount;
+    public bool AutoInteract=true;
     public bool ContinueInCombat = true;
     public bool AutoTeleport;
     public int TeleportMaxGil=2000;

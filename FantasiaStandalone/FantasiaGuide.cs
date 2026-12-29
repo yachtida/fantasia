@@ -262,7 +262,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
     {
         // A static area is not an NPC, aether crystal, gathering point or EObj.
         float radius=loc.Type is not (8 or 9 or 12 or 14 or 45)&&float.IsFinite(loc.Radius)&&loc.Radius>0?loc.Radius:0;
-        return new(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z),loc.Type==8?loc.Object.RowId:0,radius<=0,radius);
+        return new(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z),loc.Type==8?loc.Object.RowId:0,radius<=0,radius,loc.Type==45?loc.Object.RowId:0);
     }
 
     private static unsafe bool FlagQuestPoint(QuestGuidePoint point,bool showMap)
@@ -279,16 +279,16 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
     }
     private QuestGuidePoint ResolveNpc(QuestGuidePoint point)
     {
-        if(point.NpcBaseId==0||Service.ClientState.TerritoryType!=point.Territory)return point;
+        if(point.InteractionId==0||Service.ClientState.TerritoryType!=point.Territory)return point;
         List<QuestNpcCandidate> candidates=[];
         foreach(var obj in Service.ObjectTable)
         {
-            if(obj.ObjectKind!=Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc||obj.BaseId!=point.NpcBaseId)continue;
+            if(obj.BaseId!=point.InteractionId||!IsQuestInteractionKind(obj,point.InteractionId))continue;
             candidates.Add(new(obj.BaseId,obj.Position));
         }
         return FantasiaQuestGuideLogic.ResolveNpc(point,candidates);
     }
-    private void MoveQuestPoint(QuestGuidePoint point,uint questId=0,byte sequence=0)
+    private void MoveQuestPoint(QuestGuidePoint point,uint questId=0,byte sequence=0,uint windId=0)
     {
         if(questionable.Running||currentMove.WaitingTeleport||currentMove.PlanningTeleport)
         {_questMoveStatus="別の移動処理中です。";return;}
@@ -296,6 +296,13 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         {_questMoveStatus="現在の移動を停止できません。";return;}
         var refined=coordinates.Refine(questId,sequence,point);
         var resolved=ResolveNpc(refined);
+        Func<ArrivalInteractionResult>? interaction=null;
+        try{interaction=CreateArrivalInteraction(point,refined,questId,sequence,windId);}
+        catch(Exception e){Service.Logger.Debug(e,"Fantasia interaction metadata");}
+        currentMove.QuestMove(interaction,()=>StartQuestRoute(point,resolved));
+    }
+    private void StartQuestRoute(QuestGuidePoint point,QuestGuidePoint resolved)
+    {
         // An unresolved range marker is not an exact location. Preserve its
         // intentionally approximate center on the map, and send MTR the real radius.
         // A verified Questionable/live NPC point still bypasses the flag entirely.
@@ -306,7 +313,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
             _questMoveStatus=marked?"":"範囲の旗を確認できなかったため移動を開始しませんでした。";
             return;
         }
-        if(currentMove.TryStartQuest(resolved.Territory,resolved.Position,resolved.PreciseElevation,resolved.NpcBaseId,resolved.Map))
+        if(currentMove.TryStartQuest(resolved.Territory,resolved.Position,resolved.PreciseElevation,resolved.InteractionId,resolved.Map))
         {_questMoveStatus="";return;}
         // Legacy local navigation can also preserve XYZ without mutating a flag.
         if(resolved.PreciseElevation&&resolved.Territory==Service.ClientState.TerritoryType&&!currentMove.AutoTeleport)
@@ -315,7 +322,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
             ()=>currentMove.StartFlag(false,flag=>
             {
                 if(flag.Territory!=point.Territory||flag.Map!=point.Map)return null;
-                var target=ResolveNpc(point);
+                var target=ResolveNpc(resolved);
                 return target.PreciseElevation?target.Position:null;
             }));
         _questMoveStatus=started?"":"新しい旗を確認できなかったため、移動を開始しませんでした。";
@@ -395,8 +402,8 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
                         var point=Point(level);
                         // Level rows keep the correct map/terrain. The live red
                         // circle's radius is authoritative when present.
-                        if(level.Type!=8&&float.IsFinite(loc.Radius)&&loc.Radius>0)
-                            point=point with{Radius=loc.Radius,PreciseElevation=false,NpcBaseId=0};
+                        if(level.Type is not (8 or 45)&&float.IsFinite(loc.Radius)&&loc.Radius>0)
+                            point=point with{Radius=loc.Radius,PreciseElevation=false,NpcBaseId=0,EventObjectBaseId=0};
                         candidates.Add(new(seq,false,point));
                     }
                     else if(loc.Icon!=0||loc.Radius>0)
@@ -710,9 +717,9 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         if(item.Kind==NativeNavKind.FieldCurrent&&windCurrent.Quest.RowId==0&&_currentLocations.TryGetValue(item.Id,out var loc)&&
             loc.Territory.RowId==area.Territory&&loc.Map.RowId!=0)
         {
-            var point=new QuestGuidePoint(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z));
+            var point=new QuestGuidePoint(loc.Territory.RowId,loc.Map.RowId,new(loc.X,loc.Y,loc.Z),EventObjectBaseId:WindObject(item.Id,loc));
             if(action==NativeNavAction.Mark)_questMoveStatus=FlagQuestPoint(point,true)?"旗を設定しました。":"旗を設定できませんでした。";
-            else if(action==NativeNavAction.Move&&!questionable.Running)MoveQuestPoint(point);
+            else if(action==NativeNavAction.Move&&!questionable.Running)MoveQuestPoint(point,windId:item.Id);
             return;
         }
         if(item.Kind==NativeNavKind.CurrentQuest&&item.Quest is {} quest&&windCurrent.Quest.RowId!=0&&
