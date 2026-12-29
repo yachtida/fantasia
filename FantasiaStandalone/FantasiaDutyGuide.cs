@@ -88,7 +88,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
         }
         return name;
     }
-    internal void UpdateProgress()
+    internal unsafe void UpdateProgress()
     {
         if(!_catalog.IsLoaded)return;
         uint cfc=Service.DutyState.ContentFinderCondition.RowId;
@@ -101,17 +101,33 @@ internal sealed class FantasiaDutyGuide: IDisposable
         if(now<_nextScan)return;
         _nextScan=now+100;
         List<EncounterActor> actors=[];
+        List<EncounterTether> tethers=[];
+        bool contextualTethers=cfc is 31 or 34;
         foreach(var obj in Service.ObjectTable)
         {
-            if(obj is not IBattleNpc npc || Vector3.DistanceSquared(npc.Position,player.Position)>80f*80f)continue;
+            if(Vector3.DistanceSquared(obj.Position,player.Position)>80f*80f)continue;
+            if(contextualTethers&&obj is IBattleChara character&&!character.IsDead&&obj.Address!=nint.Zero)
+            {
+                // Read current tether slots only; no retained game pointers or input hooks.
+                var chr=(FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)obj.Address;
+                foreach(var tether in chr->Vfx.Tethers)
+                {
+                    ulong target=(ulong)tether.TargetId;
+                    if(tether.Id!=0&&target!=0&&target!=0xE0000000)
+                        tethers.Add(new(tether.Id,obj.EntityId,target));
+                }
+            }
+            if(obj is not IBattleNpc npc)continue;
             var flags=npc.StatusFlags;
             bool hostile=(flags&StatusFlags.Hostile)!=0;
             bool combat=(flags&StatusFlags.InCombat)!=0;
             uint action=npc.IsCasting?npc.CastActionId:0;
             actors.Add(new(npc.GameObjectId,npc.BaseId,npc.NameId,npc.Position.X,hostile,combat,
-                npc.IsDead||(npc.MaxHp>0&&npc.CurrentHp==0),action,action!=0?Math.Max(0,npc.TotalCastTime-npc.CurrentCastTime):0,action!=0&&npc.IsCastInterruptible));
+                npc.IsDead||(npc.MaxHp>0&&npc.CurrentHp==0),action,action!=0?Math.Max(0,npc.TotalCastTime-npc.CurrentCastTime):0,action!=0&&npc.IsCastInterruptible,action!=0?npc.CastTargetObjectId:0,
+                npc.Position.Z,npc.HitboxRadius,npc.IsTargetable,cfc==31&&npc.BaseId==0xE83&&npc.StatusList.Any(s=>s.StatusId==325),npc.EntityId));
         }
-        _tracker.Update(_catalog.Bosses(cfc),_catalog.Trash(cfc),actors);
+        _tracker.Update(_catalog.Bosses(cfc),_catalog.Trash(cfc),actors,
+            new(player.GameObjectId,player.EntityId,player.Position.X,player.Position.Z,Service.PlayerState.ClassJob.Value.Role==4),tethers);
         _combinedCues=MergeCactbotCues(actors);
     }
     private uint DutyZone(uint cfc)
@@ -160,7 +176,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
             // Never issue a guessed or conflicting instruction. Existing curated
             // and recognized encounter rules always win over imported data.
             if(candidates.Select(h=>h.Text).Distinct().Count()!=1)continue;
-            var h=candidates[0];result.Add(new(h.Action,h.Type,"[cactbot] "+h.Text,18));seen.Add(h.Action);
+            var h=candidates[0];result.Add(new(h.Action,h.Type,"[cactbot] "+h.Text,18,Remaining:a.Remaining));seen.Add(h.Action);
         }
         return result.OrderByDescending(x=>x.Priority).ToArray();
     }
@@ -205,9 +221,10 @@ internal sealed class FantasiaDutyGuide: IDisposable
     }
     internal string CueText(EncounterCue cue)
     {
-        if(cue.Action==0)return cue.Text;
+        string prefix=cue.Remaining is float seconds&&float.IsFinite(seconds)&&seconds>=0?$"残り{Math.Ceiling(seconds)}秒  ":"";
+        if(cue.Action==0||cue.Contextual)return prefix+cue.Text;
         string name=ActionName(cue.Action);
-        return (name.Length==0?"現在の詠唱":name)+"： "+cue.Text;
+        return prefix+(name.Length==0?"現在の詠唱":name)+"： "+cue.Text;
     }
     public void Draw(int preview=0,bool suppressFinder=false,bool nativeOpen=false)
     {

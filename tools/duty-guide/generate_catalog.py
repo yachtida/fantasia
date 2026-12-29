@@ -157,8 +157,12 @@ for f,(ns,s) in texts.items():
             if not key or (kind=='trash' and key not in ('gaze','knockback')):continue
             text,priority=RULES[key]
             cards.setdefault(id,{'action':id,'type':key,'text':text,'priority':priority})
-        ordered=sorted(cards.values(),key=lambda x:(-x['priority'],x['action']))
         key=f'{cfc}:{name}'
+        # Reviewed mechanic intent overrides generic shape/comment inference.
+        for card in notes.get('cardOverrides',{}).get(key,[]):
+            assert card['action'] in {v[0] for v in actions.values()}, (key,card)
+            cards[card['action']]=card
+        ordered=sorted(cards.values(),key=lambda x:(-x['priority'],x['action']))
         manual=notes['bosses'].get(key,[])
         # A file shared by multiple encounters cannot safely assign these hints to one boss.
         unique_module=sum('GroupType' in candidate[1] for candidate in PATTERN.finditer(s))==1

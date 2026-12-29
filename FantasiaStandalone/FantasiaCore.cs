@@ -378,7 +378,7 @@ internal sealed class FantasiaSuite : IDisposable
                 bool raidwide=cue.Type=="raidwide";
                 if(raidwide&&!_config.ShowGlobalHints || !raidwide&&!_config.ShowMechanicHints)continue;
                 var text=_dutyGuide.CueText(cue);
-                string category=cue.Type switch {"raidwide"=>"全体攻撃","stack"=>"集合","spread"=>"散開","gaze"=>"背を向ける","interrupt"=>"中断","tank"=>"強攻撃","special"=>"ギミック",_=>"回避"};
+                string category=cue.Type switch {"raidwide"=>"全体攻撃","stack"=>"集合","spread"=>"散開","gaze"=>"背を向ける","interrupt"=>"中断","tank"=>"強攻撃","special"=>"ギミック","kill"=>"優先撃破","tether"=>"線処理","shelter"=>"隠れる",_=>"回避"};
                 Add(text,raidwide?FantasiaHudTone.Title:FantasiaHudTone.Warning,category);
             }
             _hud.Combat(rows);

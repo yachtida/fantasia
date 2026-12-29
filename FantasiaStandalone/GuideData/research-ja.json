@@ -1002,5 +1002,63 @@
         "priority": 28
       }
     ]
+  },
+  "cardOverrides": {
+    "37:D022Myath": [
+      {
+        "action": 4995,
+        "type": "kill",
+        "text": "緑の大きなスライムを最優先で倒し、ラストソングを阻止。",
+        "priority": 60
+      }
+    ],
+    "36:D013Opinicus": [
+      {
+        "action": 3695,
+        "type": "shelter",
+        "text": "中央の竜巻との間に瓦礫を挟む。",
+        "priority": 55
+      },
+      {
+        "action": 3696,
+        "type": "shelter",
+        "text": "ボスとの間に瓦礫を挟む。",
+        "priority": 54
+      },
+      {
+        "action": 3693,
+        "type": "spread",
+        "text": "対象者は味方と瓦礫から離れる。",
+        "priority": 10
+      }
+    ],
+    "34:D043SerCharibert": [
+      {
+        "action": 4147,
+        "type": "tether",
+        "text": "聖なる鎖でつながれた相手から離れ、鎖を切る。",
+        "priority": 40
+      },
+      {
+        "action": 4156,
+        "type": "kill",
+        "text": "聖火をすべて破壊し、次の全体攻撃を軽減。",
+        "priority": 50
+      }
+    ],
+    "31:D052Byblos": [
+      {
+        "action": 4163,
+        "type": "spread",
+        "text": "突進対象者は味方を巻き込まない位置へ。",
+        "priority": 10
+      },
+      {
+        "action": 4164,
+        "type": "raidwide",
+        "text": "ボス無敵中、全体ダメージが続く。ヒーラーはHPを維持。",
+        "priority": 8
+      }
+    ]
   }
 }
