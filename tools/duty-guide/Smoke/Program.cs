@@ -235,3 +235,21 @@ Check(bib.Cues.Single(c=>c.Action==4163).Text.Contains("あなたに突進"));
 bib.Clear();
 Check(bib.Cues.Count==0);
 Console.WriteLine($"PASS {n-contextStart}/{n-contextStart} source-checked contextual mechanic snapshots");
+
+// BMR component-derived target semantics, independent of per-boss manual rules.
+var generated=catalog.Duties.SelectMany(d=>catalog.Bosses(d)).SelectMany(s=>s.Cards.Where(c=>c.Targeted).Select(c=>(s,c))).ToArray();
+Check(generated.Length>=350);
+var genericTarget=generated.First(x=>x.s.Cfc==29&&x.c.Type=="spread");
+var gt=StartEncounter(genericTarget.s.Cfc,genericTarget.s.Oid,out var gtRows,out var gtBoss);
+gt.Update(gtRows,[],[gtBoss with {Cast=genericTarget.c.Action,CastTarget=800}],self);
+Check(gt.Cues.Any(c=>c.Action==genericTarget.c.Action&&c.Text.Contains("あなた")));
+gt.Update(gtRows,[],[gtBoss with {Cast=genericTarget.c.Action,CastTarget=801}],self);
+Check(gt.Cues.Any(c=>c.Action==genericTarget.c.Action&&c.Text.Contains("対象者から")));
+Console.WriteLine($"PASS generated BMR target semantics for {generated.Length} cards");
+
+var merged=FantasiaCactbotCombat.Merge(
+    [new(100,"spread","一般",10),new(200,"kill","検証済み",80,Contextual:true),new(300,"raidwide","別の技",10)],
+    [new(100,"stack","cactbot",50,2),new(200,"spread","誤った重複",50,2)]);
+Check(merged.Count==3&&merged.Any(x=>x.Action==100&&x.Text=="cactbot")&&merged.Any(x=>x.Action==200&&x.Text=="検証済み")&&merged.Any(x=>x.Action==300));
+Check(FantasiaCactbotCombat.Merge([new(100,"spread","一般",10)],[]).Single().Text=="一般");
+Console.WriteLine($"PASS cactbot-first merge and safe fallback");

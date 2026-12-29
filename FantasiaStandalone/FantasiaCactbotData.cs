@@ -38,7 +38,7 @@ internal sealed class FantasiaCactbotData:IDisposable
     {
         if(Busy||lifetime.IsCancellationRequested)return;
         var token=lifetime.Token;
-        _status=download?"cactbot公式ソースを取得中…":"cactbotの静的データを読み込み中…";
+        _status=download?"cactbot公式ソースを取得中…":"cactbot攻略ルールを読み込み中…";
         work=Task.Run(async ()=>
         {
             string temp=file+".tmp";
@@ -72,7 +72,7 @@ internal sealed class FantasiaCactbotData:IDisposable
                 token.ThrowIfCancellationRequested();
                 if(!existing)File.Move(temp,file,true);
                 _index=index;Interlocked.Increment(ref _revision);
-                _status=$"cactbot補足：{index.ZoneCount}エリア・{index.HintCount}件（詠唱通知候補 {index.LiveCount}件、対象外 {index.Skipped}ファイル）";
+                _status=$"cactbot攻略：{index.ZoneCount}エリア・{index.HintCount}件（実行可能な通知ルール {index.LiveCount}件、対象外 {index.Skipped}ファイル）";
             }
             catch(OperationCanceledException){_status="cactbotの取り込みを中止しました。";}
             catch(Exception e){_status="cactbot取り込み失敗："+e.GetType().Name+"（以前のデータは維持）";}

@@ -11,6 +11,7 @@ internal sealed class DutyGuideCard
     public string Type { get; set; } = "";
     public string Text { get; set; } = "";
     public int Priority { get; set; }
+    public bool Targeted { get; set; }
 }
 internal sealed class DutyLiveRule
 {

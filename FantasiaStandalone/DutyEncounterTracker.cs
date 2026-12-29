@@ -120,7 +120,16 @@ internal sealed class DutyEncounterTracker(DutyGuideProgress progress)
             if(activeStage!=null)card=FindCard(activeStage,a.Cast);
             if(card==null&&TrashStage!=null&&a.Hostile)card=FindCard(TrashStage,a.Cast);
             if(card!=null)
-                cues.Add(new(card.Action,card.Type,card.Text,card.Priority,a.Interruptible,a.Remaining));
+            {
+                string text=card.Text;
+                if(card.Targeted&&player.Id!=0&&a.CastTarget!=0&&a.CastTarget!=0xE0000000&&a.CastTarget!=a.Id&&a.CastTarget!=a.Entity)
+                {
+                    bool self=player.IsSelf(a.CastTarget);
+                    if(card.Type=="spread")text=self?"あなたが散開対象！味方から離れる。":"散開対象者から離れる。";
+                    if(card.Type=="stack")text=self?"あなたが頭割り対象！味方と集合。":"頭割り対象者に集合。";
+                }
+                cues.Add(new(card.Action,card.Type,text,card.Priority,a.Interruptible,a.Remaining));
+            }
             else if(a.Hostile&&a.Interruptible&&a.InCombat)
                 cues.Add(new(a.Cast,"interrupt","詠唱中断可能。中断が必要か確認。",9,true,a.Remaining));
         }

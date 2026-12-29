@@ -17,6 +17,8 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private readonly FantasiaHud _hud;
     private readonly DutyGuideCatalog _catalog=new();
     private readonly FantasiaCactbotData _cactbot;
+    private readonly CactbotRuleEngine _cactEngine=new();
+    private readonly CactbotMarkerObserver _markers=new();
     private readonly Dictionary<uint,uint> _dutyZones=[];
     private readonly Dictionary<uint,string> _englishActors=[];
     private IReadOnlyList<EncounterCue> _combinedCues=[];
@@ -49,14 +51,14 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private void Reset(uint cfc)
     {
         _cfc=cfc;_progress.Enter(cfc,_catalog.Bosses(cfc).Count);
-        _manual=-1;_tracker.Clear();_combinedCues=[];_nextScan=0;
+        _manual=-1;_tracker.Clear();_cactEngine.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];_nextScan=0;
     }
     private void OnStart(IDutyStateEventArgs _)=>Reset(Service.DutyState.ContentFinderCondition.RowId);
     private void OnWipe(IDutyStateEventArgs _)
     {
-        _progress.Wipe();_tracker.Clear();_combinedCues=[];
+        _progress.Wipe();_tracker.Clear();_cactEngine.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];
     }
-    private void OnComplete(IDutyStateEventArgs _){_progress.Finish();_tracker.Clear();_combinedCues=[];}
+    private void OnComplete(IDutyStateEventArgs _){_progress.Finish();_tracker.Clear();_cactEngine.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];}
     private string DutyName(uint cfc)
     {
         if(!_dutyNames.TryGetValue(cfc,out var name))
@@ -96,39 +98,98 @@ internal sealed class FantasiaDutyGuide: IDisposable
         if(cfc!=_cfc)Reset(cfc);
         if(cfc==0 || (!_catalog.Has(cfc)&&Imported(cfc).Count==0) || _progress.Ended || !Service.PlayerState.IsLoaded || Service.ClientState.IsPvP ||
             Service.Condition[ConditionFlag.BetweenAreas] || Service.ObjectTable.LocalPlayer is not {} player)
-        { _tracker.Clear();_combinedCues=[];return; }
+        { _tracker.Clear();_cactEngine.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];return; }
         long now=Environment.TickCount64;
         if(now<_nextScan)return;
         _nextScan=now+100;
+        uint zone=Service.ClientState.TerritoryType;
+        var hints=_options.CactbotEnabled?_cactbot.Index?.ForZone(zone)??Array.Empty<CactbotHint>():Array.Empty<CactbotHint>();
+        _cactEngine.SetRules(zone,_options.CactbotEnabled?_cactbot.Revision:-1,hints);
+        bool imported=hints.Any(h=>h.Live&&h.Rule!=null);
+        bool wantsAbilities=imported&&_cactEngine.Wants(CactbotEventKind.Ability);
+        _entryAttack.ObserveAbilities(wantsAbilities);
+        _markers.Observe(imported&&_cactEngine.Wants(CactbotEventKind.HeadMarker));
         List<EncounterActor> actors=[];
         List<EncounterTether> tethers=[];
+        List<CactbotSignal> snapshots=[];
+        List<CactbotSignal> events=[];
+        var partyIds=new Dictionary<ulong,ulong>{{player.GameObjectId,player.EntityId}};
+        partyIds[player.EntityId]=player.EntityId;
+        if(imported)
+            foreach(var member in Service.PartyList)
+                if(member?.GameObject is IPlayerCharacter pc)
+                {partyIds[pc.GameObjectId]=pc.EntityId;partyIds[pc.EntityId]=pc.EntityId;}
+        ulong Normalize(ulong id)=>partyIds.TryGetValue(id,out var entity)?entity:id;
+        bool IsParty(ulong id)=>partyIds.ContainsKey(id);
         bool contextualTethers=cfc is 31 or 34;
+        bool scanTethers=imported&&_cactEngine.Wants(CactbotEventKind.Tether);
+        bool scanStatuses=imported&&(_cactEngine.Wants(CactbotEventKind.Gain)||_cactEngine.Wants(CactbotEventKind.Lose));
+        bool scanAdds=imported&&(_cactEngine.Wants(CactbotEventKind.AddedBase)||_cactEngine.Wants(CactbotEventKind.AddedName)||_cactEngine.Wants(CactbotEventKind.AddedNameText));
         foreach(var obj in Service.ObjectTable)
         {
             if(Vector3.DistanceSquared(obj.Position,player.Position)>80f*80f)continue;
-            if(contextualTethers&&obj is IBattleChara character&&!character.IsDead&&obj.Address!=nint.Zero)
+            bool party=IsParty(obj.GameObjectId);
+            string sourceName=imported&&obj is IBattleNpc sourceNpc?EnglishActor(sourceNpc.NameId):"";
+            if((contextualTethers||scanTethers)&&obj is IBattleChara character&&!character.IsDead&&obj.Address!=nint.Zero)
             {
-                // Read current tether slots only; no retained game pointers or input hooks.
                 var chr=(FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)obj.Address;
                 foreach(var tether in chr->Vfx.Tethers)
                 {
                     ulong target=(ulong)tether.TargetId;
-                    if(tether.Id!=0&&target!=0&&target!=0xE0000000)
-                        tethers.Add(new(tether.Id,obj.EntityId,target));
+                    if(tether.Id==0||target==0||target==0xE0000000)continue;
+                    tethers.Add(new(tether.Id,obj.EntityId,target));
+                    if(scanTethers)snapshots.Add(new(CactbotEventKind.Tether,tether.Id,obj.EntityId,Normalize(target),sourceName,obj is IBattleNpc,IsParty(target)));
+                }
+            }
+            if(scanStatuses&&obj is IBattleChara statusActor&&!statusActor.IsDead&&(party||obj is IBattleNpc))
+            {
+                snapshots.Add(new(CactbotEventKind.Presence,1,obj.EntityId,0,"",false,false));
+                foreach(var status in statusActor.StatusList)
+                {
+                    if(status.StatusId==0)continue;
+                    var source=status.SourceObject;
+                    string name=source is IBattleNpc sourceStatus?EnglishActor(sourceStatus.NameId):"";
+                    snapshots.Add(new(CactbotEventKind.Gain,status.StatusId,source?.EntityId??0,obj.EntityId,name,source is IBattleNpc,party,status.RemainingTime));
                 }
             }
             if(obj is not IBattleNpc npc)continue;
             var flags=npc.StatusFlags;
             bool hostile=(flags&StatusFlags.Hostile)!=0;
             bool combat=(flags&StatusFlags.InCombat)!=0;
+            bool dead=npc.IsDead||(npc.MaxHp>0&&npc.CurrentHp==0);
             uint action=npc.IsCasting?npc.CastActionId:0;
-            actors.Add(new(npc.GameObjectId,npc.BaseId,npc.NameId,npc.Position.X,hostile,combat,
-                npc.IsDead||(npc.MaxHp>0&&npc.CurrentHp==0),action,action!=0?Math.Max(0,npc.TotalCastTime-npc.CurrentCastTime):0,action!=0&&npc.IsCastInterruptible,action!=0?npc.CastTargetObjectId:0,
+            float remaining=action!=0?Math.Max(0,npc.TotalCastTime-npc.CurrentCastTime):0;
+            ulong targetId=action!=0?npc.CastTargetObjectId:0;
+            actors.Add(new(npc.GameObjectId,npc.BaseId,npc.NameId,npc.Position.X,hostile,combat,dead,action,remaining,action!=0&&npc.IsCastInterruptible,targetId,
                 npc.Position.Z,npc.HitboxRadius,npc.IsTargetable,cfc==31&&npc.BaseId==0xE83&&npc.StatusList.Any(s=>s.StatusId==325),npc.EntityId));
+            if(!imported||dead)continue;
+            if(action!=0&&(combat||hostile||sourceName.Length>0))
+                snapshots.Add(new(CactbotEventKind.Cast,action,npc.EntityId,Normalize(targetId),sourceName,hostile,IsParty(targetId),remaining));
+            if(scanAdds)
+            {
+                if(npc.BaseId!=0)snapshots.Add(new(CactbotEventKind.AddedBase,npc.BaseId,npc.EntityId,0,sourceName,hostile,false));
+                if(npc.NameId!=0)snapshots.Add(new(CactbotEventKind.AddedName,npc.NameId,npc.EntityId,0,sourceName,hostile,false));
+                if(sourceName.Length>0)snapshots.Add(new(CactbotEventKind.AddedNameText,1,npc.EntityId,0,sourceName,hostile,false));
+            }
         }
         _tracker.Update(_catalog.Bosses(cfc),_catalog.Trash(cfc),actors,
             new(player.GameObjectId,player.EntityId,player.Position.X,player.Position.Z,Service.PlayerState.ClassJob.Value.Role==4),tethers);
-        _combinedCues=MergeCactbotCues(actors);
+        foreach(var ability in _entryAttack.TakeAbilities())
+        {
+            if(now-ability.Time>1000)continue;
+            // Resolve actual source by entity ID, never use an action ID on its own.
+            var source=actors.FirstOrDefault(a=>a.Entity==ability.Source||a.Id==ability.Source);
+            if(source.Dead||(source.Id==0&&ability.Source!=player.EntityId))continue;
+            events.Add(new(CactbotEventKind.Ability,ability.Action,ability.Source,Normalize(ability.Target),
+                EnglishActor(source.NameId),source.Hostile,IsParty(ability.Target)));
+        }
+        foreach(var marker in _markers.Take())
+            if(now-marker.Time<=1000&&IsParty(marker.Target))
+                events.Add(new(CactbotEventKind.HeadMarker,marker.Id,0,Normalize(marker.Target),"",false,true));
+        bool fighting=Service.Condition[ConditionFlag.InCombat]||_tracker.Active!=null||actors.Any(a=>a.Hostile&&a.InCombat&&!a.Dead);
+        if(_progress.Ended||player.IsDead)fighting=false;
+        var notices=_cactEngine.Update(now,new(player.EntityId,(byte)Service.PlayerState.ClassJob.Value.Role,Service.PlayerState.ClassJob.RowId),fighting,snapshots,events);
+        _combinedCues=FantasiaCactbotCombat.Merge(_tracker.Cues,notices);
     }
     private uint DutyZone(uint cfc)
     {
@@ -160,25 +221,6 @@ internal sealed class FantasiaDutyGuide: IDisposable
         string name=hint.Action==0?hint.Label:ActionName(hint.Action);
         if(string.IsNullOrWhiteSpace(name))name=hint.Label;
         return "cactbot： "+name+" / "+hint.Text;
-    }
-    private IReadOnlyList<EncounterCue> MergeCactbotCues(IReadOnlyList<EncounterActor> actors)
-    {
-        if(!_options.CactbotEnabled||_cactbot.Index is not {} index)return _tracker.Cues;
-        var hints=index.ForZone(Service.ClientState.TerritoryType);
-        if(hints.Count==0)return _tracker.Cues;
-        var result=_tracker.Cues.ToList();var seen=result.Select(x=>x.Action).ToHashSet();
-        foreach(var a in actors)
-        {
-            if(a.Dead||a.Cast==0||seen.Contains(a.Cast))continue;
-            var candidates=hints.Where(h=>h.Live&&h.Action==a.Cast&&
-                (h.Source.Length==0?a.Hostile&&a.InCombat:
-                    string.Equals(h.Source,EnglishActor(a.NameId),StringComparison.OrdinalIgnoreCase)&&(a.InCombat||_tracker.Active!=null))).ToArray();
-            // Never issue a guessed or conflicting instruction. Existing curated
-            // and recognized encounter rules always win over imported data.
-            if(candidates.Select(h=>h.Text).Distinct().Count()!=1)continue;
-            var h=candidates[0];result.Add(new(h.Action,h.Type,"[cactbot] "+h.Text,18,Remaining:a.Remaining));seen.Add(h.Action);
-        }
-        return result.OrderByDescending(x=>x.Priority).ToArray();
     }
     private static bool IsLoading()=>Service.Condition[ConditionFlag.BetweenAreas]||Service.Condition[ConditionFlag.BetweenAreas51];
     private static bool IsCutscene()=>Service.Condition[ConditionFlag.WatchingCutscene]||
@@ -334,7 +376,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     public void DrawSettingsPreview()
     {
         ImGui.Text($"登録: ID {_catalog.DungeonCount} / コンテンツ {_catalog.DutyCount} 　追加調査 {_catalog.ReviewedCount}");
-        if(ImGui.CollapsingHeader("cactbot補足データ（任意）"))
+        if(ImGui.CollapsingHeader("cactbot攻略ルール（任意）"))
         {
             ImGui.TextWrapped(_cactbot.Status);
             ImGui.BeginDisabled(_cactbot.Busy);
@@ -464,6 +506,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     public void Dispose()
     {
         _cactbot.Dispose();
+        _markers.Dispose();
         _entryAttack.Dispose();
         Service.DutyState.DutyStarted-=OnStart;
         Service.DutyState.DutyWiped-=OnWipe;

@@ -4,7 +4,7 @@ Uses only explicit enum IDs and recognized component types; unclassified mechani
 remain unclassified, never manufacture behavior from an ability name.
 Human-authored, source-checked notes are maintained separately in research-ja.json.
 """
-import json, re, pathlib, collections, gzip
+import json, re, pathlib, collections, gzip, sys
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 MODULES=ROOT/'BossMod'/'Modules'
 OUT=ROOT/'FantasiaStandalone'/'GuideData'/'catalog-ja.json'
@@ -144,7 +144,13 @@ for f,(ns,s) in texts.items():
                 if kind=='trash' and key not in ('gaze','interrupt','knockback','stack','spread'):continue
                 text,priority=RULES[key]
                 card={'action':id,'type':key,'text':text,'priority':priority}
+                # These upstream component classes explicitly use the cast target,
+                # not a ground position or guessed marker assignment.
+                if component in ('SpreadFromCastTargets','StackWithCastTargets'):
+                    card['targeted']=True
                 if priority>cards.get(id,{}).get('priority',0):cards[id]=card
+                elif priority==cards.get(id,{}).get('priority',0) and card.get('targeted'):
+                    cards[id]['targeted']=True
         # Multiple module classes in one file can share enum/components. These cards are
         # listed as candidates, never asserted to be a timed sequence.
         for aid,(id,comment) in actions.items():
@@ -189,7 +195,11 @@ for row in notes.get('synthetic',[]):
 result.sort(key=lambda m:(m['cfc'],m['kind']!='boss',m['sort'],m['module']))
 catalog={'schema':1,'modules':result,'routes':notes['routes'],'sources':notes.get('sources',{}),'reviewedDuties':notes.get('reviewedDuties',[])}
 encoded=(json.dumps(catalog,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
-OUT.write_bytes(encoded)
-OUT.with_suffix('.json.gz').write_bytes(gzip.compress(encoded,compresslevel=9,mtime=0))
-print('CFC',len({x['cfc'] for x in result}),'dungeons',len({x['cfc'] for x in result if x['dungeon']}),'modules',len(result),'cards',sum(len(x['cards']) for x in result),'trash',sum(x['kind']=='trash' and bool(x['cards'] or x['notes']) for x in result),'curated',sum(bool(x['notes']) for x in result),'bytes',OUT.stat().st_size)
+if '--check' in sys.argv:
+    previous=json.loads(gzip.decompress(OUT.with_suffix('.json.gz').read_bytes()))
+    assert previous==catalog,'Catalog is stale; run generate_catalog.py and commit the generated gzip'
+else:
+    OUT.write_bytes(encoded)
+    OUT.with_suffix('.json.gz').write_bytes(gzip.compress(encoded,compresslevel=9,mtime=0))
+print('CFC',len({x['cfc'] for x in result}),'dungeons',len({x['cfc'] for x in result if x['dungeon']}),'modules',len(result),'cards',sum(len(x['cards']) for x in result),'trash',sum(x['kind']=='trash' and bool(x['cards'] or x['notes']) for x in result),'curated',sum(bool(x['notes']) for x in result),'bytes',len(encoded))
 

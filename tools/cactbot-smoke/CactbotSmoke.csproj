@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
-  <ItemGroup><Compile Include="../../FantasiaStandalone/CactbotStaticImport.cs" Link="CactbotStaticImport.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../FantasiaStandalone/CactbotStaticImport.cs" Link="CactbotStaticImport.cs" /><Compile Include="../../FantasiaStandalone/CactbotRuleEngine.cs" Link="CactbotRuleEngine.cs" /></ItemGroup>
 </Project>

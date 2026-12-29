@@ -6,7 +6,11 @@ using System.Text.RegularExpressions;
 
 namespace Fantasia;
 
-internal sealed record CactbotHint(uint Action,string Source,string Label,string Text,string Type,bool Live);
+internal enum CactbotEventKind { Cast, Ability, Gain, Lose, Tether, AddedBase, AddedName, AddedNameText, HeadMarker, Presence }
+internal enum CactbotCondition { Any, Self, Other, SourceSelf, Tank, Healer, Dps, TankOrBlue, HealerOrBlue }
+internal sealed record CactbotRule(string Trigger,CactbotEventKind Event,uint Match,CactbotCondition Condition,
+    float Delay,float Duration,float Suppress,string Response,int Priority,bool Capture);
+internal sealed record CactbotHint(uint Action,string Source,string Label,string Text,string Type,bool Live,CactbotRule? Rule=null);
 internal sealed class CactbotIndex(Dictionary<uint,CactbotHint[]> zones,int files,int skipped)
 {
     public int ZoneCount=>zones.Count;
@@ -17,9 +21,9 @@ internal sealed class CactbotIndex(Dictionary<uint,CactbotHint[]> zones,int file
     public IReadOnlyList<CactbotHint> ForZone(uint zone)=>zones.TryGetValue(zone,out var value)?value:Array.Empty<CactbotHint>();
 }
 
-// Intentionally a narrow, data-only reader of cactbot's formatted source.
-// No TypeScript execution, regex execution from files, timeline clock, network
-// log emulation, dynamic conditions, function calls or imported assemblies.
+// Compile a verified, declarative subset of upstream triggers to local event rules.
+ // Unrecognized expressions remain preview-only or are rejected; no TypeScript or
+ // arbitrary imported regex/function execution, CLR access or external code.
 internal static class CactbotStaticImport
 {
     private const int MaxFile=1024*1024;
@@ -54,6 +58,21 @@ internal static class CactbotStaticImport
         ["meteorOnYou"]=("special","隕石対象。味方を巻き込まない位置へ。"),
         ["interrupt"]=("interrupt","詠唱中断を確認。"),
         ["stun"]=("interrupt","スタンによる中断を確認。"),
+        ["getBehind"]=("special","敵の背後へ。"),
+        ["getUnder"]=("special","敵の足元へ。"),
+        ["goSides"]=("special","左右の側面へ。"),
+        ["goMiddle"]=("special","中央へ。"),
+        ["stackMarker"]=("stack","頭割り。集合する。"),
+        ["getTogether"]=("stack","集合する。"),
+        ["stackInTower"]=("special","塔に入る。"),
+        ["awayFromFront"]=("special","敵の正面から離れる。"),
+        ["moveAway"]=("special","離れる。"),
+        ["killAdds"]=("kill","追加の敵を優先して倒す。"),
+        ["stackMiddle"]=("stack","中央に集合する。"),
+        ["spreadThenStack"]=("special","散開してから集合。"),
+        ["stackThenSpread"]=("special","集合してから散開。"),
+        ["getOutThenIn"]=("special","離れてから近づく。"),
+        ["getInThenOut"]=("special","近づいてから離れる。"),
     };
     private static Match M(string input,string pattern,RegexOptions options=RegexOptions.None)=>
         Regex.Match(input,pattern,options,Budget);
@@ -150,12 +169,12 @@ internal static class CactbotStaticImport
                 var b=trigger.Groups["item"].Value;
                 if(M(b,@"(?m)^      (?:disabled|preRun|run|promise):").Success)continue;
                 var cond=M(b,@"(?m)^      condition:\s*(?<v>[^\r\n]+)");
-                bool targetOnly=cond.Success&&M(cond.Groups["v"].Value,@"^Conditions\.targetIsYou\(\),\s*$").Success;
-                if(cond.Success&&!targetOnly)continue;
-                bool delayed=M(b,@"(?m)^      delaySeconds:").Success;
+                var predicate=Condition(cond);
+                // Unsupported code is not promoted to live or given a guessed meaning.
+                if(predicate==null)continue;
                 var warning=Advice(b);
                 if(warning==null)continue;
-                string type=warning.Value.Type,text=(targetOnly?"対象の場合：":"")+warning.Value.Text;
+                string type=warning.Value.Type,text=(predicate==CactbotCondition.Self?"対象の場合：":"")+warning.Value.Text;
                 if(array.Groups["kind"].Value=="timelineTriggers")
                 {
                     var pattern=M(b,@"(?m)^      regex:\s*/(?<v>[A-Za-z0-9][A-Za-z0-9 '\-]+?)/,\s*$");
@@ -168,42 +187,93 @@ internal static class CactbotStaticImport
                 var net=M(b,@"(?ms)^      netRegex:\s*\{(?<v>.*?)\},");
                 if(!eventType.Success||!net.Success)continue;
                 string ev=eventType.Groups["v"].Value,body=net.Groups["v"].Value,source=Source(body);
-                if(ev is "StartsUsing" or "StartsUsingExtra" or "Ability")
+                CactbotEventKind? kind=ev switch
                 {
-                    var ids=Ids(body);
-                    bool live=ev=="StartsUsing"&&!cond.Success&&!delayed&&SimpleNet(body,source)&&ids.Length>0;
-                    foreach(uint action in ids)result.Add(new(action,source,"キャスト",text,type,live));
+                    "StartsUsing"=>CactbotEventKind.Cast,"Ability"=>CactbotEventKind.Ability,
+                    "GainsEffect"=>CactbotEventKind.Gain,"LosesEffect"=>CactbotEventKind.Lose,
+                    "Tether"=>CactbotEventKind.Tether,"HeadMarker"=>CactbotEventKind.HeadMarker,
+                    "AddedCombatant"=>M(body,@"(?:^|,)\s*npcBaseId:").Success?CactbotEventKind.AddedBase:M(body,@"(?:^|,)\s*npcNameId:").Success?CactbotEventKind.AddedName:CactbotEventKind.AddedNameText,
+                    _=>null
+                };
+                string key=kind switch {CactbotEventKind.Gain or CactbotEventKind.Lose=>"effectId",CactbotEventKind.AddedBase=>"npcBaseId",CactbotEventKind.AddedName=>"npcNameId",CactbotEventKind.AddedNameText=>"name",_=>"id"};
+                bool decimalId=kind is CactbotEventKind.AddedBase or CactbotEventKind.AddedName;
+                var ids=Ids(body,key,decimalId);
+                if(kind==CactbotEventKind.AddedNameText)
+                {
+                    source=Source(body,"name");
+                    ids=source.Length>0?[1u]:[];
                 }
-                else
+                bool capture=!M(body,@"(?:^|,)\s*capture:\s*false\b").Success;
+                var delay=Constant(b,"delaySeconds",0,120);
+                var duration=Constant(b,"durationSeconds",3,120);
+                var suppress=Constant(b,"suppressSeconds",0,120);
+                var triggerId=M(b,@"(?m)^      id:\s*(?<q>"+Quoted+@"),\s*$");
+                string? triggerName=triggerId.Success?Literal(triggerId.Groups["q"].Value):null;
+                string response=M(b,@"(?m)^      response:\s*Responses\.(?<id>[A-Za-z]\w*)").Groups["id"].Value;
+                int priority=M(b,@"(?m)^      alarmText:|Responses\.\w+\(\s*'alarm'").Success?60:
+                    M(b,@"(?m)^      alertText:|Responses\.\w+\(\s*'alert'").Success?50:35;
+                bool compatible=kind!=null&&(kind!=CactbotEventKind.HeadMarker||!M(ts,@"(?i)(getHeadmarkerId|decOffset|headmarkerOffset)").Success)&&SimpleNet(body,source,key)&&ids.Length>0&&
+                    delay!=null&&duration!=null&&suppress!=null&&triggerName!=null&&
+                    (predicate is not (CactbotCondition.Self or CactbotCondition.Other or CactbotCondition.SourceSelf)||capture)&&
+                    (kind is not (CactbotEventKind.AddedBase or CactbotEventKind.AddedName or CactbotEventKind.AddedNameText)||predicate is not (CactbotCondition.Self or CactbotCondition.Other));
+                string? label=ev switch {"StartsUsing" or "StartsUsingExtra" or "Ability"=>"キャスト","HeadMarker"=>"頭上マーカー","Tether"=>"線","GainsEffect"=>"ステータス付与","LosesEffect"=>"ステータス解除","AddedCombatant"=>"敵の出現",_=>null};
+                if(label==null)continue;
+                bool actionEvent=ev is "StartsUsing" or "StartsUsingExtra" or "Ability";
+                if(ids.Length==0&&!actionEvent)result.Add(new(0,source,label,text,type,false));
+                foreach(uint id in ids)
                 {
-                    string? label=ev switch{"HeadMarker"=>"頭上マーカー","Tether"=>"線","GainsEffect"=>"ステータス付与","AddedCombatant"=>"敵の出現",_=>null};
-                    if(label!=null)result.Add(new(0,source,label,text,type,false));
+                    CactbotRule? rule=compatible?new(triggerName!,kind!.Value,id,predicate.Value,delay!.Value,duration!.Value,suppress!.Value,response,priority,capture):null;
+                    result.Add(new(actionEvent?id:0,source,label,text,type,rule!=null,rule));
                 }
             }
-        // Ambiguous same cast and source with different output is preview-only.
-        var conflicts=result.Where(h=>h.Live).GroupBy(h=>(h.Action,h.Source)).Where(g=>g.Select(h=>h.Text).Distinct().Count()>1).Select(g=>g.Key).ToHashSet();
-        return result.Select(h=>conflicts.Contains((h.Action,h.Source))?h with{Live=false}:h).Distinct().ToArray();
+        return result.Distinct().ToArray();
     }
-    private static uint[] Ids(string body)
+    private static CactbotCondition? Condition(Match cond)
     {
-        var m=M(body,@"(?:^|,)\s*id:\s*(?<v>"+Hex+@"|\[\s*"+Hex+@"(?:\s*,\s*"+Hex+@")*\s*,?\s*\])(?=\s*(?:,|$))");
+        if(!cond.Success)return CactbotCondition.Any;
+        string value=cond.Groups["v"].Value.Trim().TrimEnd(',');
+        value=Regex.Replace(value,@"\s+","");
+        return value switch
+        {
+            "Conditions.targetIsYou()" or "(data,matches)=>data.me===matches.target" or "(data,matches)=>matches.target===data.me"=>CactbotCondition.Self,
+            "Conditions.targetIsNotYou()" or "(data,matches)=>data.me!==matches.target"=>CactbotCondition.Other,
+            "(data,matches)=>data.me===matches.source"=>CactbotCondition.SourceSelf,
+            "(data)=>data.role==='tank'"=>CactbotCondition.Tank,
+            "(data)=>data.role==='healer'"=>CactbotCondition.Healer,
+            "(data)=>data.role==='dps'"=>CactbotCondition.Dps,
+            "(data)=>data.role==='tank'||data.job==='BLU'"=>CactbotCondition.TankOrBlue,
+            "(data)=>data.role==='healer'||data.job==='BLU'"=>CactbotCondition.HealerOrBlue,
+            _=>null
+        };
+    }
+    private static float? Constant(string block,string field,float fallback,float limit)
+    {
+        var m=M(block,@"(?m)^      "+field+@":\s*(?<v>[^\r\n]+)");
+        if(!m.Success)return fallback;
+        var raw=m.Groups["v"].Value.Trim().TrimEnd(',');
+        return float.TryParse(raw,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out float v)&&float.IsFinite(v)&&v>=0&&v<=limit?v:null;
+    }
+    private static uint[] Ids(string body,string key="id",bool decimalId=false)
+    {
+        var m=M(body,@"(?:^|,)\s*"+key+@":\s*(?<v>"+Hex+@"|\[\s*"+Hex+@"(?:\s*,\s*"+Hex+@")*\s*,?\s*\])(?=\s*(?:,|$))");
         if(!m.Success)return [];
-        return All(m.Groups["v"].Value,Hex).Cast<Match>().Select(x=>uint.Parse(x.Value[1..^1],NumberStyles.HexNumber,CultureInfo.InvariantCulture)).Where(x=>x!=0).Distinct().ToArray();
+        return All(m.Groups["v"].Value,Hex).Cast<Match>().Select(x=>uint.TryParse(x.Value[1..^1],decimalId?NumberStyles.None:NumberStyles.HexNumber,CultureInfo.InvariantCulture,out var v)?v:0).Where(x=>x!=0).Distinct().ToArray();
     }
-    private static string Source(string body)
+    private static string Source(string body,string key="source")
     {
-        var m=M(body,@"(?:^|,)\s*source:\s*(?<q>"+Quoted+@")(?=\s*(?:,|$))");
+        var m=M(body,@"(?:^|,)\s*"+key+@":\s*(?<q>"+Quoted+@")(?=\s*(?:,|$))");
         string v=m.Success?Literal(m.Groups["q"].Value)??"":"";
         return v.IndexOfAny(['[',']','(',')','*','+','?','^','$','|','\\'])>=0?"":v;
     }
-    private static bool SimpleNet(string body,string source)
+    private static bool SimpleNet(string body,string source,string key="id")
     {
-        if(M(body,@"(?:^|,)\s*source:").Success&&source.Length==0)return false;
-        return !All(body,@"(?:^|,)\s*(?<k>[A-Za-z]\w*)\s*:").Cast<Match>().Any(m=>m.Groups["k"].Value is not ("id" or "source" or "capture"));
+        if(M(body,@"(?:^|,)\s*source:").Success&&(source.Length==0||key=="name"))return false;
+        if(M(body,@"(?:^|,)\s*capture:").Success&&!M(body,@"(?:^|,)\s*capture:\s*(?:true|false)(?=\s*(?:,|$))").Success)return false;
+        return !All(body,@"(?:^|,)\s*(?<k>[A-Za-z]\w*)\s*:").Cast<Match>().Any(m=>m.Groups["k"].Value !=key&&m.Groups["k"].Value is not ("source" or "capture"));
     }
     private static (string Type,string Text)? Advice(string block)
     {
-        var resp=M(block,@"(?m)^      response:\s*Responses\.(?<id>[A-Za-z]\w*)\((?:\s*'(?:info|alert|alarm)'\s*)?\),\s*$");
+        var resp=M(block,@"(?m)^      response:\s*Responses\.(?<id>[A-Za-z]\w*)\((?:\s*'(?:info|alert|alarm)'\s*(?:,\s*'(?:info|alert|alarm)'\s*)?)?\),\s*$");
         if(resp.Success&&Responses.TryGetValue(resp.Groups["id"].Value,out var value))return value;
         // Accept only a direct, no-parameter output reference with a literal ja
         // value. Conditional branches/dynamic parameters are intentionally not read.
