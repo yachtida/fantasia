@@ -1,0 +1,1955 @@
+diff --git a/FantasiaStandalone/CactbotNativeRuntime.cs b/FantasiaStandalone/CactbotNativeRuntime.cs
+index 4dd9cc3..9cb7f9c 100644
+--- a/FantasiaStandalone/CactbotNativeRuntime.cs
++++ b/FantasiaStandalone/CactbotNativeRuntime.cs
+@@ -16,6 +16,8 @@ internal sealed class CactbotNativeRuntime : IDisposable
+ {
+     internal const string Revision="3b179f895b994fdd7c40fb3643b0b7dd1778b68d";
+     private sealed record Manifest(string revision,uint[] zones,Dictionary<uint,string> hashes);
++    // Only generated BMR projections opt in. Normal raidboss notices retain their upstream lifetime.
++    private sealed record Life(CactbotEventKind Event,uint Match,ulong Source,ulong Target,float Inner,float Outer,uint Status,float TargetRadius);
+     private sealed record Box(uint Zone,int Epoch,bool Ready,long At,CactbotNotice[] Notices,string Status);
+     internal sealed record Actor(uint ID,string Name,uint Job,uint BNpcID,uint BNpcNameID,uint CurrentHP,uint MaxHP,float PosX,float PosY,float PosZ,float Heading,bool IsTargetable,uint CurrentMP=0,uint MaxMP=0,uint Level=0,int Type=2);
+     internal sealed record Member(string id,string name,uint worldId,uint job,bool inParty);
+@@ -101,7 +103,7 @@ internal sealed class CactbotNativeRuntime : IDisposable
+     {
+         Engine? engine=null;int activeEpoch=-1;long lastNow=0;bool fighting=false,eligible=false;string previousParty="";
+         Dictionary<(CactbotEventKind,uint,ulong,ulong),CactbotSignal> last=[];
+-        List<(string Id,CactbotNotice Notice,long Expires)> active=[];
++        List<(string Id,CactbotNotice Notice,long Expires,Life? Life)> active=[];
+         try
+         {
+             while(!cancel.IsCancellationRequested)
+@@ -154,12 +156,38 @@ internal sealed class CactbotNativeRuntime : IDisposable
+                         int priority=n.GetProperty("severity").GetString() switch{"alarm"=>90,"alert"=>70,_=>50};
+                         string type=text.Contains("全体攻撃")?"raidwide":text.Contains("強攻撃")?"tank":text.Contains("頭割り")?"stack":text.Contains("散開")?"spread":"special";
+                         var duration=Math.Clamp(n.GetProperty("duration").GetDouble(),0.5,30);
+-                        active.RemoveAll(a=>a.Id==id&&id.Length>0||a.Notice.Text==text);
+-                        active.Add((id,new(action,type,text,priority,null),f.Now+(long)(1000*duration)));
++                        Life? life=null;
++                        if(id.StartsWith("BMR Projection ",StringComparison.Ordinal)&&n.TryGetProperty("life",out var v)&&v.ValueKind==JsonValueKind.Object)
++                        {
++                            if(!Enum.TryParse<CactbotEventKind>(v.GetProperty("event").GetString(),out var kind)||kind is not (CactbotEventKind.Cast or CactbotEventKind.Tether or CactbotEventKind.Gain)
++                                ||!v.GetProperty("match").TryGetUInt32(out var match)
++                                ||!ulong.TryParse(v.GetProperty("source").GetString(),NumberStyles.HexNumber,CultureInfo.InvariantCulture,out var source)
++                                ||!ulong.TryParse(v.GetProperty("target").GetString(),NumberStyles.HexNumber,CultureInfo.InvariantCulture,out var target))continue;
++                            float inner=0,outer=0;
++                            if(v.TryGetProperty("ring",out var ring)&&ring.ValueKind==JsonValueKind.Array)
++                            {if(ring.GetArrayLength()!=2||!ring[0].TryGetSingle(out inner)||!ring[1].TryGetSingle(out outer)||inner<0||outer<=inner)continue;}
++                            uint stat=v.TryGetProperty("status",out var statusVal)&&statusVal.TryGetUInt32(out var readStatus)?readStatus:0;
++                            float targetRad=v.TryGetProperty("targetRadius",out var tr)&&tr.TryGetSingle(out var dist)?dist:0;
++                            life=new(kind,match,source,target,inner,outer,stat,targetRad);
++                            if(kind==CactbotEventKind.Cast)action=match; // async callbacks no longer lose the join key
++                        }
++                        active.RemoveAll(a=>life==null?(a.Id==id&&id.Length>0||a.Notice.Text==text):(a.Id==id&&a.Life==life));
++                        active.Add((id,new(action,type,text,priority,null),f.Now+(long)(1000*duration),life));
+                     }
+-                    active.RemoveAll(a=>a.Expires<=f.Now);if(active.Count>64)active.RemoveRange(0,active.Count-64);
++                    active.RemoveAll(a=>a.Life is {} b ? !current.ContainsKey((b.Event,b.Match,b.Source,b.Target)) && !HeldStatus(b) : a.Expires<=f.Now);if(active.Count>64)active.RemoveRange(0,active.Count-64);
+                     lastNow=f.Now;
+-                    if(f.Epoch==Volatile.Read(ref epoch))box=new(f.Zone,f.Epoch,true,lastNow,active.OrderByDescending(a=>a.Notice.Priority).Select(a=>a.Notice).Take(12).ToArray(),"上流JS稼働中："+Revision[..8]);
++                    if(f.Epoch==Volatile.Read(ref epoch))box=new(f.Zone,f.Epoch,true,lastNow,active.Where(a=>Visible(a.Life)).OrderByDescending(a=>a.Notice.Priority).Select(a=>a.Life is {Event:CactbotEventKind.Cast} b&&current.TryGetValue((b.Event,b.Match,b.Source,b.Target),out var cast)?a.Notice with{Remaining=cast.Remaining}:a.Notice).DistinctBy(n=>(n.Action,n.Text)).Take(12).ToArray(),"上流JS稼働中："+Revision[..8]);
++                    bool HeldStatus(Life b)=>b.Status!=0&&current.Keys.Any(k=>k.Item1==CactbotEventKind.Gain&&k.Item2==b.Status&&k.Item4==b.Target);
++                    bool Visible(Life? b){
++                        if(b is {Status:>0}&&!HeldStatus(b))return false;
++                        if(b==null||(b.Outer<=0&&b.TargetRadius<=0))return true;
++                        if(!byId.TryGetValue((uint)(b.TargetRadius>0?b.Target:b.Source),out var src))return false;
++                        // Prefer party identity; names alone can collide across worlds.
++                        var pcs=f.Party.Where(m=>m.name==f.Player).ToArray();
++                        if(pcs.Length!=1||!uint.TryParse(pcs[0].id,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out var selfId)||!byId.TryGetValue(selfId,out var pc))return false;
++                        float x=src.PosX-pc.PosX,z=src.PosY-pc.PosY,d=x*x+z*z;
++                        return b.TargetRadius>0?d<=b.TargetRadius*b.TargetRadius:d>=b.Inner*b.Inner&&d<=b.Outer*b.Outer;
++                    }
+                     void Send(CactbotSignal s){var line=RawLine(s,byId,f.Actions);if(line!=null)engine.Invoke("fantasiaLog",line);}
+                 }
+                 catch(Exception e){engine=null;active.Clear();last.Clear();if(f.Epoch==Volatile.Read(ref epoch))box=new(f.Zone,f.Epoch,false,0,[],"JS停止・既存判定へ切替："+e.GetType().Name);while(queue.TryPeek(out var pending)&&pending.Epoch==f.Epoch)queue.TryDequeue(out _);}
+diff --git a/experiments/bmr-js/.gitignore b/experiments/bmr-js/.gitignore
+new file mode 100644
+index 0000000..4009ea8
+--- /dev/null
++++ b/experiments/bmr-js/.gitignore
+@@ -0,0 +1,3 @@
++/bundle/
++/__pycache__/
++/*.log
+diff --git a/experiments/bmr-js/FILES.txt b/experiments/bmr-js/FILES.txt
+new file mode 100644
+index 0000000..1ca34d1
+--- /dev/null
++++ b/experiments/bmr-js/FILES.txt
+@@ -0,0 +1,19 @@
++FantasiaStandalone/CactbotNativeRuntime.cs
++tools/cactbot-runtime/build.mjs
++tools/cactbot-runtime/host.ts
++experiments/bmr-js/.gitignore
++experiments/bmr-js/FILES.txt
++experiments/bmr-js/README.md
++experiments/bmr-js/Replay.csproj
++experiments/bmr-js/Program.cs
++experiments/bmr-js/generate.py
++experiments/bmr-js/guarded_actor.py
++experiments/bmr-js/trigger_template.ts.in
++experiments/bmr-js/verify_compiler.py
++experiments/bmr-js/replay.sh
++experiments/bmr-js/generated/zone.ts
++experiments/bmr-js/generated/coverage.json
++experiments/bmr-js/holdout.json
++experiments/bmr-js/original-host-results.json
++experiments/bmr-js/results.json
++experiments/bmr-js/evidence/upstream-regression.txt
+diff --git a/experiments/bmr-js/Program.cs b/experiments/bmr-js/Program.cs
+new file mode 100644
+index 0000000..b96740f
+--- /dev/null
++++ b/experiments/bmr-js/Program.cs
+@@ -0,0 +1,87 @@
++using Fantasia;
++using System.Diagnostics;
++using System.Reflection;
++using System.IO.Compression;
++using System.Text.Json;
++using S=Fantasia.CactbotSignal;
++using E=Fantasia.CactbotEventKind;
++using A=Fantasia.CactbotNativeRuntime.Actor;
++
++var dir=Directory.CreateTempSubdirectory("bmr-js-replay");
++try {
++var input=Path.GetFullPath(args[0]);var arc=Path.Combine(dir.FullName,"cactbot-runtime-3b179f89.zip");
++using(var zip=ZipFile.Open(arc,ZipArchiveMode.Create))zip.CreateEntryFromFile(input,"1065.js",CompressionLevel.Optimal);
++var metrics=new Dictionary<string,object>();
++double Rss()=>Process.GetCurrentProcess().WorkingSet64/1048576d;
++metrics["rssBeforeMiB"]=Rss();var cold=Stopwatch.StartNew();
++using var rt=new CactbotNativeRuntime(dir.FullName);if(!rt.Has(1065))throw new Exception("missing real embedded manifest");
++const uint me=0x10000001,friend=0x10000002,r=0x40000001,g=0x40000002,n=0x40000003,helper=0x40000004,add=0x40000005;
++var party=new[]{new CactbotNativeRuntime.Member("10000001","Self WHM",0,24,true),new("10000002","Friend Tank",0,19,true)};
++A Actor(uint id,string name,uint oid,float x,float y)=>new(id,name,id==me?24u:id==friend?19u:0,oid,1,100,100,x,y,0,0,true,Type:oid==0?1:2);
++A[] actors=[Actor(me,"Self WHM",0,20,0),Actor(friend,"Friend Tank",0,1,0),Actor(r,"Rangda",0xEA6,0,0),Actor(g,"Gyascutus",0x3970,100,100),Actor(n,"Nidhogg",0x39CA,-20,0),Actor(helper,"Helper",0x233C,-20,0),Actor(add,"Price",0x39CB,-20,0)];
++var def=new Dictionary<uint,string>{{3889,"Electric Cachexia"},{30181,"Inflammable Fumes"},{31233,"Deafening Bellow"},{31234,"Body Slam"},{3324,"Fetters"},{30203,"The Sable Price"},{30204,"Sable Weave"},{30224,"Horrid Blaze"},{30202,"Horrid Roar"}};
++long offset=0;
++CactbotNativeRuntime.Frame Make(bool combat,S[] sig)=>new(1065,0,Environment.TickCount64+offset,combat,"Self WHM",24,party,actors,sig,[],def);
++while(rt.Notices(1065,Environment.TickCount64)==null&&cold.Elapsed.TotalSeconds<45){rt.Submit(Make(false,[]));Thread.Sleep(150);if(rt.Status.Contains("JS停止"))break;}
++if(rt.Notices(1065,Environment.TickCount64)==null)throw new Exception("init failed "+rt.Status);
++metrics["coldMs"]=cold.Elapsed.TotalMilliseconds;metrics["rssAfterInitMiB"]=Rss();
++var field=typeof(CactbotNativeRuntime).GetField("box",BindingFlags.NonPublic|BindingFlags.Instance)!;
++var readyProp=field.FieldType.GetProperty("Ready")!;var atProp=field.FieldType.GetProperty("At")!;
++IReadOnlyList<CactbotNotice> Frame(bool combat,params S[] sig){
++ var frame=Make(combat,sig);var old=field.GetValue(rt);rt.Submit(frame);
++ var wait=Stopwatch.StartNew();var spin=new SpinWait();while(true){
++ var box=field.GetValue(rt)!;
++ if(!ReferenceEquals(box,old)&&(bool)readyProp.GetValue(box)!&&(long)atProp.GetValue(box)! == frame.Now)return rt.Notices(1065,frame.Now)!;
++ if(wait.ElapsedMilliseconds>8000||rt.Status.Contains("JS停止"))throw new Exception("worker timeout: "+rt.Status);
++ if(spin.Count<10)spin.SpinOnce();else Thread.Yield();}
++}
++var results=new List<object>();int fails=0;
++void Case(string key,IReadOnlyList<CactbotNotice> got,Func<CactbotNotice[],bool> test,string according){
++ var ns=got.ToArray();bool ok=test(ns);results.Add(new{key,expected=according,ok,actual=ns});if(!ok)fails++;Console.WriteLine($"{(ok?"PASS":"MISS")} {key}: "+string.Join(" / ",ns.Select(x=>x.Text)));}
++void Pull(){Frame(false);Frame(true);}
++S Cast(uint id,uint source,uint target)=>new(E.Cast,id,source,target,"",true,target==me||target==friend,7);
++S Teth(uint source,uint target)=>new(E.Tether,6,source,target,"",true,true);
++S Status(uint source,uint target)=>new(E.Gain,3324,source,target,"",true,true,12);
++bool Has(CactbotNotice[] ns,string v)=>ns.Any(y=>y.Text.Contains(v));bool Empty(CactbotNotice[] ns)=>ns.Length==0;
++Pull();Case("tether.other",Frame(true,Teth(r,friend)),Empty,"no self warning");
++Pull();Case("tether.self",Frame(true,Teth(r,me)),ns=>Has(ns,"像に線"),"warn self");
++Case("tether.duplicate",Frame(true,Teth(r,me)),ns=>ns.Count(y=>y.Text.Contains("像に線"))==1,"exactly one active warning");
++Case("tether.remove",Frame(true),Empty,"immediately clear on detach");
++Pull();Case("tether.wrongSource",Frame(true,Teth(g,me)),Empty,"no cross-boss call");
++Pull();Case("donut.danger",Frame(true,Cast(3889,r,r)),ns=>Has(ns,"ドーナツ"),"warn within dangerous ring");
++actors[0]=actors[0] with{PosX=2};
++Case("donut.moveSafeDuringCast",Frame(true,Cast(3889,r,r)),Empty,"clear when moving to hole");
++Pull();Case("donut.startsSafe",Frame(true,Cast(3889,r,r)),Empty,"no danger in hole");
++actors[0]=actors[0] with{PosX=20};Case("donut.moveIntoDanger",Frame(true,Cast(3889,r,r)),ns=>Has(ns,"ドーナツ"),"warn on entering ring mid-cast");
++Pull();Case("gas.cast",Frame(true,Cast(30181,g,g)),ns=>Has(ns,"外周"),"new outer ring warning");
++results.Add(new{key="gas.MapEffect",expected="clear and resize 00/00020001",ok=false,actual="no native MapEffect event; replay cannot inject"});fails++;
++Pull();Case("raidwide",Frame(true,Cast(31233,g,g)),ns=>Has(ns,"全体攻撃"),"raidwide");
++Case("cast.cancel",Frame(true),Empty,"promptly remove on interrupted cast");
++Pull();Case("knockback",Frame(true,Cast(31234,g,g)),ns=>Has(ns,"ノックバック"),"knockback");
++Pull();Case("price.preCast",Frame(true,Cast(30203,n,n)),Empty,"no rescue before confirmed victim");
++Case("price.waitStatus",Frame(true,Cast(30204,add,friend)),Empty,"wait for target status");
++Case("price.friendStatus",Frame(true,Cast(30204,add,friend),Status(0,friend)),ns=>Has(ns,"Friend Tank"),"target-specific rescue");
++Case("price.statusPersistsAfterCast",Frame(true,Status(0,friend)),ns=>Has(ns,"Friend Tank"),"continue until status ends");
++Case("price.loss",Frame(true),Empty,"clear confirmed rescue immediately");
++Pull();Case("price.wrongVictim",Frame(true,Cast(30204,add,me),Status(add,friend)),Empty,"no rescue unless cast target has status");
++Pull();Case("price.statusOnly",Frame(true,Status(add,friend)),Empty,"no victim bound without cast");
++Pull();Case("price.selfStatus",Frame(true,Cast(30204,add,me),Status(add,me)),ns=>Has(ns,"Self WHM"),"self named when pinned");
++Pull();Case("stack.self",Frame(true,Cast(30224,n,me)),ns=>Has(ns,"自分に頭割り"),"self target");
++Pull();Case("stack.other",Frame(true,Cast(30224,n,friend)),ns=>Has(ns,"Friend Tank")&&Has(ns,"頭割り"),"other target named");
++Pull();Case("spread.self",Frame(true,Cast(30202,helper,me)),ns=>Has(ns,"自分に散開"),"self spread");
++Pull();Case("spread.other",Frame(true,Cast(30202,helper,friend)),Empty,"no self-target prompt");
++actors[0]=actors[0] with{PosX=4};Case("spread.other.overlap",Frame(true,Cast(30202,helper,friend)),ns=>Has(ns,"味方の散開"),"warn only if inside other player's spread");
++actors[0]=actors[0] with{PosX=20};Case("spread.other.moveOut",Frame(true,Cast(30202,helper,friend)),Empty,"clear on leaving other's spread");
++Pull();Case("stack.wrongSource",Frame(true,Cast(30224,r,friend)),Empty,"fail closed by source OID");
++Pull();Case("raidwide.beforeWipe",Frame(true,Cast(31233,g,g)),ns=>Has(ns,"全体攻撃"),"confirm notice exists before reset");
++Case("wipe",Frame(false),Empty,"no calls after wipe");
++Pull();var dynamicCall=Frame(true,Cast(31233,g,g));
++Case("merge.actionKey",dynamicCall,ns=>ns.Length==1&&ns[0].Action==31233,"async spatial lookup must preserve action ID for production merge");
++Frame(false);Frame(true);for(int i=0;i<500;i++)Frame(true);
++var durations=new double[10000];var run=Stopwatch.StartNew();
++for(int i=0;i<durations.Length;i++){var sw=Stopwatch.StartNew();Frame(true);durations[i]=sw.Elapsed.TotalMicroseconds;}
++run.Stop();Array.Sort(durations);metrics["emptyFrames"]=durations.Length;metrics["warmup"]=500;metrics["meanFrameRoundtripUs"]=run.Elapsed.TotalMicroseconds/durations.Length;metrics["p50Us"]=durations[5000];metrics["p95Us"]=durations[9500];metrics["p99Us"]=durations[9900];metrics["rssAfterPerfMiB"]=Rss();metrics["peakWorkingSetMiB"]=Process.GetCurrentProcess().PeakWorkingSet64/1048576d;metrics["zoneZipBytes"]=new FileInfo(arc).Length;metrics["bundleBytes"]=new FileInfo(input).Length;
++Frame(true,Cast(31233,g,g));rt.Clear();Case("zone.clear",rt.Notices(1065,Environment.TickCount64)??[],Empty,"no ghosts");
++var opts=new JsonSerializerOptions{WriteIndented=true,IncludeFields=true,Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping};
++File.WriteAllText(args[1],JsonSerializer.Serialize(new{scope="generated notification projections only; no base-guide/HUD fallback",clock="Submit-to-published-Box using reflection only for test synchronization; 7 actor snapshots; Linux .NET 10 Release, Jint worker",metrics,results,fails},opts));Console.WriteLine(JsonSerializer.Serialize(metrics));}
++finally{dir.Delete(true);}
+diff --git a/experiments/bmr-js/README.md b/experiments/bmr-js/README.md
+new file mode 100644
+index 0000000..6656d7f
+--- /dev/null
++++ b/experiments/bmr-js/README.md
+@@ -0,0 +1,29 @@
++# 方式②: BMR C# → build-time trigger generation → existing Raidboss/Jint
++
++Experimental, read-only combat guidance. No game input, automation, ACT, overlay, Electron or installed BMR plugin. Builds are **not a distributed release**. The current experiment is scoped to one generated zone; do not replace a release's multi-zone manifest with it.
++
++## Reproduce
++
++Start at Fantasia commit `9e784b008b8b42f5537631ce0a6f55c37b66c691` plus this diff. Check out [BossmodReborn](https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/5fba58d03872988513fbb9e96e6d4f7a9c628daa) at `5fba58d03872988513fbb9e96e6d4f7a9c628daa` and [cactbot](https://github.com/OverlayPlugin/cactbot/tree/3b179f895b994fdd7c40fb3643b0b7dd1778b68d) at `3b179f895b994fdd7c40fb3643b0b7dd1778b68d`. Run:
++
++    bash experiments/bmr-js/replay.sh /path/to/BossmodReborn /path/to/cactbot
++
++Uses git, Python 3, Node/npm, .NET 10 SDK and pinned Jint 4.19.0. Raw upstream checkouts, esbuild binaries, complete zone bundles and SDKs are not included. Existing Fantasia build script independently verifies the cactbot revision; the extractor reads immutable BMR git blobs and verifies its revision. `generated/coverage.json` maps rules to source blob IDs. Build-time zone/CFC pairing is explicit, not inferred. Release assets would need both upstream license notices (BMR's BSD-3-Clause, cactbot's Apache-2.0, along with relevant bundled dependencies); the existing root LICENSE retains the BMR notice.
++
++## What gets executed
++
++- Extract only a supported TrivialPhase's *activated* components, not every AID in an enum. Known constructor signatures generate cactbot TriggerSets using numeric event and source IDs. Unknown declarations and comment/source aliases fail closed. These are curated notification projections, not equivalent execution of the complete C# or arena module. Bounds/AI/targeting are not ported wholesale.
++- `guarded_actor.py` recognizes one closed cast-target + status + global-hint idiom in C#; cast ID, status ID, caster OID, actual target and dynamic message template come from the source. An unrecognized predicate/body is rejected. It is deliberately **not** a general C# compiler. Mutated IDs, fields, condition changes and missing translations have tests.
++- The zone is bundled with the real unchanged upstream Raidboss modules, loaded through the pinned-hash archive and production `CactbotNativeRuntime.Submit → worker/RawLine → Jint → Notices` entry point. The harness supplies value snapshots, not raw DLL calls from a running game. The full plugin also built against real Dalamud + Kami references with zero warnings/errors. No live in-game, Windows overlay/HUD rendering, or capture of a real combat has been performed.
++- Without a host extension, asynchronous source/OID validation loses the ActionID and native notices survive until TTL. The opt-in `BMR Projection` bindings track the originating live cast/tether and target ID; the host removes an expired condition immediately and reevaluates simple distance/status predicates on each supplied snapshot. Non-generated upstream triggers retain their original TTL and public API. This also preserves the action join key for existing HUD deduplication. Some minimal native logic is necessary: a pure format conversion does not solve cancellation or movement after cast start.
++- Unknown or unsupported live events emit **nothing**, rather than claiming a mechanic is safe. In particular the pinned native bridge has no MapEffect input: neither a generic first-cast claim for 30181 nor an invented floor-change event is presented as accurate.
++
++## Evidence and maintenance
++
++- `results.json`: assertions, actual notice text, per-run memory, 500+10,000 end-to-end empty snapshot frame timings. Every frame contains 7 actors and a party; the duration is producer submit to worker publish, including synchronization and scheduling, not plugin main-thread cost. Compressed size includes engine+upstream global triggers for **one zone**; do not multiply blindly. Linux shared-host timing/working set is not FPS or client memory. `original-host-results.json` is the initial measurement **before** adding the binding and guarded-status compiler; do not compare the speeds as a controlled benchmark.
++- Aery 19/24 eligible activated components emitted. Closed-state caster/target/status, self/other tether, raidwide/knockback, target-specific stack/spread, cast cancellation, wipe/zone clear and spatial conditions have synthetic cases. The five skipped: ElectricPredation/Cleave; LightningBolt/unresolved naming alias; Electrocution/custom selection of baits; ArenaChange/MapEffect; Touchdown/ability-timed follow-on. Circle/rect hints are generic geometry warnings, not exact real-time safe paths. No AI hints, hitbox fidelity, stacked player counts or predicted knockback endpoint.
++- `holdout.json`: same compiler, **no edits for other duties**, Dusk Vigil 5/26 / Great Gubal Library 9/21 emitted. The latter two are extraction counts only, not execution/gameplay tests. A per-component denominator is not the fraction of all important mechanics handled. Parsing is intentionally narrow and will miss new class signatures, multipart phases and custom code; every upstream revision requires translation diagnostics and replay.
++- Japanese: the existing exact hint dictionary and dynamic localization template transform actor names without replacing numbers or punctuation in the name; unknown dynamic templates fall back to the original English sentence. Generic actions use a finite set of Japanese templates with radii, names and distances derived from parameters. There is no automatic inference of Japanese text from arbitrary C# and no implicit promises about all dungeons.
++- The existing 448/1266 smoke also runs against rebuilt unmodified upstream triggers: timeline, phases, suppression/reset, async spatial getCombatants, native archive/hash/worker. A visual in-game test and authentic MapEffect event capture remain necessary before promoting this strategy. No change was published to production.
++
++今回の実行: 31/33ケース通過。残りは30181外周予告とMapEffect。自己対象散開に加え、他人の6m範囲への出入りも検証した。1ゾーンの圧縮 134399 B、初期化 2.42 秒、10,000フレームの往復平均 0.714 ms・中央値 0.095 ms・p95 2.739 ms。初期化後のプロセスRSS 90.7 MiB、ピーク 98.6 MiB（共有Linuxの合成試験）。
+diff --git a/experiments/bmr-js/Replay.csproj b/experiments/bmr-js/Replay.csproj
+new file mode 100644
+index 0000000..c28cbcc
+--- /dev/null
++++ b/experiments/bmr-js/Replay.csproj
+@@ -0,0 +1 @@
++<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><EmbeddedResource Include="bundle/manifest.json" LogicalName="Fantasia.CactbotRuntimeManifest"/><PackageReference Include="Jint" Version="4.19.0"/><Compile Include="../../FantasiaStandalone/CactbotNativeRuntime.cs;../../FantasiaStandalone/CactbotStaticImport.cs;../../FantasiaStandalone/CactbotRuleEngine.cs"/></ItemGroup></Project>
+diff --git a/experiments/bmr-js/evidence/upstream-regression.txt b/experiments/bmr-js/evidence/upstream-regression.txt
+new file mode 100644
+index 0000000..a5c4905
+--- /dev/null
++++ b/experiments/bmr-js/evidence/upstream-regression.txt
+@@ -0,0 +1,13 @@
++ready
++Init 5494ms; RSS 85 MiB
++PASS actual upstream timeline sync at combat start
++{"notices":[{"id":"ThordanEX Ancient Quaga","action":"1485","text":"全体攻撃","severity":"info","duration":3,"countdown":0,"generation":2}],"errors":[]}
++{"notices":[{"id":"ThordanEX Heavenly Heel","action":"1487","text":"Testに強攻撃","severity":"info","duration":3,"countdown":0,"generation":2}],"errors":[]}
++{"notices":[{"id":"ThordanEX Holy Chains","action":"","text":"線切り: Test","severity":"alert","duration":3,"countdown":0,"generation":2}],"errors":[]}
++{"notices":[{"id":"ThordanEX Dragons Gaze","action":"1489","text":"ボスと目を見ないで","severity":"alert","duration":3,"countdown":0,"generation":2}],"errors":[]}
++{"notices":[{"id":"ThordanEX Dragons Gaze","action":"1489","text":"ボスを見ないで","severity":"alert","duration":3,"countdown":0,"generation":3}],"errors":[]}
++{"notices":[{"id":"ThordanEX Faith Unmoving Off Center","action":"","text":"東 ノックバック","severity":"alert","duration":3,"countdown":0,"generation":3}],"errors":[]}
++PASS upstream stateful JS replay and raw bridge; elapsed 6789 ms
++PASS actual asynchronous native bridge, archive digest, zone reset
++{"notices":[{"id":"Underkeep Soldier S0 Sector Bisector Call","action":"","text":"西 half safe","severity":"alert","duration":3,"countdown":0,"generation":1}],"errors":[]}
++PASS real upstream async getCombatants and position-based decision
+diff --git a/experiments/bmr-js/generate.py b/experiments/bmr-js/generate.py
+new file mode 100644
+index 0000000..8c8b267
+--- /dev/null
++++ b/experiments/bmr-js/generate.py
+@@ -0,0 +1,86 @@
++"""Conservative subset compiler for activated declarations in a BMR TrivialPhase.
++No gameplay IDs are baked into the translators. Refuse unrecognized custom control flow.
++"""
++from pathlib import Path
++from guarded_actor import projected
++import re, sys, json, subprocess, hashlib
++here=Path(__file__).resolve().parent
++root=here.parents[1]
++up=Path(sys.argv[1]); directory=Path(sys.argv[2]); zone=int(sys.argv[3]); cfc=int(sys.argv[4])
++pin="5fba58d03872988513fbb9e96e6d4f7a9c628daa"
++git=lambda *args: subprocess.check_output(["git","-C",str(up),*args])
++assert git("rev-parse","HEAD").decode().strip()==pin
++translations=json.loads((root/"Localization/ja.json").read_text())
++units=[]; rules=[]
++def enum(txt,name):
++    b=re.search(r'enum '+name+r'\s*:\s*uint\s*\{([^}]+)',txt)
++    return {} if not b else {k:(int(v,0),c.strip()) for k,v,c in re.findall(r'^\s*(\w+)\s*=\s*(0x[\da-fA-F]+|\d+),?[^\S\n]*(?://([^\n]*))?',b[1],re.M)}
++def emit(**props): rules.append(dict(component=key,**props))
++def balanced(txt,i):
++    n=1
++    for j in range(i+1,len(txt)):
++        n+= (txt[j]=='{')-(txt[j]=='}')
++        if not n:return txt[i:j+1]
++    raise ValueError("unterminated block")
++def norm(t):return re.sub(r'\s+',' ',t).strip()
++for p in sorted((up/directory).glob("*.cs")):
++    source=git("show",f"{pin}:{(directory/p.name).as_posix()}")
++    s=source.decode("utf-8-sig")
++    if not re.search(r'GroupID\s*=\s*'+str(cfc)+r'\b',s):continue
++    oids=enum(s,"OID"); aids=enum(s,"AID"); tids=enum(s,"TetherID"); sids=enum(s,"SID")
++    stripped=re.sub(r'//[^\n]*','',s)
++    phase=re.search(r'TrivialPhase\(\)\s*((?:\.ActivateOnEnter<\w+>\(\)\s*)+);',stripped)
++    if not phase:raise ValueError('unsupported phase '+p.name)
++    for name in re.findall(r'<(\w+)>',phase[1]):
++        key=p.stem+"/"+name; start=len(rules); note=""
++        h=re.search(r'\bclass\s+'+name+r'\(BossModule module\)\s*:\s*(?:Components\.)?(\w+)\s*\(([^;{]+?)\)\s*([;{])',stripped)
++        def parse():
++            if not h:return "unknown declaration"
++            base,args=h[1],norm(h[2])
++            body=balanced(stripped,h.end()-1) if h[3]=='{' else ''
++            acts=re.findall(r'\(uint\)AID\.(\w+)',args)
++            # Generic self-only tether message: use upstream condition and its actual localized literal.
++            if base=="BaitAwayTethers":
++                t=re.fullmatch(r'module, 0f, \(uint\)TetherID\.(\w+), activationDelay: ([.\d]+)f',args)
++                msg=re.search(r'override void AddHints\(int slot, Actor actor, TextHints hints\)\s*\{\s*if \(IsBaitTarget\(actor\)\)\s*\{\s*hints.Add\("([^"]+)"\);\s*\}\s*\}',body)
++                if not t or not msg:return "unsupported tether override"
++                emit(kind="selfTether",match=tids[t[1]][0],oid=oids["Boss"][0],text=translations.get(msg[1],msg[1]),lang="ja" if msg[1] in translations else "en-fallback")
++                return "target-specific attach only; no detach event in native host"
++            if base=="BossComponent":
++                project=projected(body,aids,sids,oids,(root/"BossMod/Localization/HintTranslation.cs").read_text())
++                if project:
++                    emit(**project)
++                    return "guarded cast victim + snapshot status; actor-name placeholder; no AI"
++                return "unrecognized procedural actor/status conditions; not translated"
++            if not acts or len(acts)!=1 or acts[0] not in aids:return "procedural component or no single cast ID"
++            act=name0=acts[0]; aid,sourcecomment=aids[act]
++            names=sourcecomment.split("->")[0].strip().split("/")
++            if any(o not in oids for o in names):return "unknown source OID; no rule emitted"
++            src=[oids[o][0] for o in names]
++            expected={'SimpleAOEs':'aoe','RaidwideCast':'raidwide','StackWithCastTargets':'stack','SpreadFromCastTargets':'spread','SimpleKnockbacks':'knockback','SingleTargetCast':'tank','SingleTargetDelayableCast':'tank'}.get(base)
++            if not expected:return "unmapped base "+base
++            if body and not re.fullmatch(r'\{\s*(?:public|protected) override void AddAIHints\(.*?\)\s*\{[\s\S]*\}\s*\}',body):return "override changes non-AI behavior"
++            suffix=args.split("AID."+act,1)[1]
++            num=r'(\d+(?:\.\d+)?)f?'
++            out={}
++            if expected=="aoe":
++                shape=None
++                for pat,shape_id in [(r', new AOEShapeDonut\('+num+', '+num+r'\)','donut'),(r', new AOEShapeRect\('+num+', '+num+r'\)','rect'),(r', '+num,'circle')]:
++                    m=re.fullmatch(pat,suffix)
++                    if m:shape=shape_id;out['dims']=[float(v) for v in m.groups()];break
++                if not shape:return "unmapped AOE shape"
++                out['shape']=shape
++                if shape=='circle' and '->location' in sourcecomment:out['location']=True
++            elif expected in ['stack','spread','knockback']:
++                if not re.fullmatch(r', '+num+(r', \d+, \d+' if expected=='stack' else ''),suffix):return "unmapped parameters"
++                out['distance']=float(re.search(num,suffix)[1])
++            elif suffix:return "unmapped parameters"
++            emit(kind=expected,match=aid,src=src,**out)
++            return "notification projection, not continuous geometry"
++        note=parse()
++        units.append(dict(source=p.name,blob=subprocess.check_output(['git','-C',str(up),'rev-parse',pin+':'+(directory/p.name).as_posix()]).decode().strip(),component=name,emitted=len(rules)>start,reason=note))
++if not units:raise SystemExit("No modules; check pin/directory/CFC")
++out=Path(sys.argv[5]) if len(sys.argv)>5 else here/"generated";out.mkdir(parents=True,exist_ok=True)
++(out/"zone.ts").write_text((here/"trigger_template.ts.in").read_text().replace("{{ZONE}}",str(zone)).replace("{{RULES}}",json.dumps(rules,ensure_ascii=False,separators=(',',':'))))
++(out/"coverage.json").write_text(json.dumps(dict(pin=pin,zone=zone,cfc=cfc,activated=len(units),emitted=len(rules),coverage=units,rules=rules),ensure_ascii=False,indent=2)+"\n")
++print(f"{len(rules)}/{len(units)} activated components project to supported notifications")
+diff --git a/experiments/bmr-js/generated/coverage.json b/experiments/bmr-js/generated/coverage.json
+new file mode 100644
+index 0000000..ffc2dde
+--- /dev/null
++++ b/experiments/bmr-js/generated/coverage.json
+@@ -0,0 +1,380 @@
++{
++  "pin": "5fba58d03872988513fbb9e96e6d4f7a9c628daa",
++  "zone": 1065,
++  "cfc": 39,
++  "activated": 24,
++  "emitted": 19,
++  "coverage": [
++    {
++      "source": "D031Rangda.cs",
++      "blob": "ed033e3253e583c8ec4d1baa9a466d176492595b",
++      "component": "ElectricPredation",
++      "emitted": false,
++      "reason": "unmapped base Cleave"
++    },
++    {
++      "source": "D031Rangda.cs",
++      "blob": "ed033e3253e583c8ec4d1baa9a466d176492595b",
++      "component": "LightningBolt",
++      "emitted": false,
++      "reason": "unknown source OID; no rule emitted"
++    },
++    {
++      "source": "D031Rangda.cs",
++      "blob": "ed033e3253e583c8ec4d1baa9a466d176492595b",
++      "component": "IonosphericCharge",
++      "emitted": true,
++      "reason": "target-specific attach only; no detach event in native host"
++    },
++    {
++      "source": "D031Rangda.cs",
++      "blob": "ed033e3253e583c8ec4d1baa9a466d176492595b",
++      "component": "ElectricCachexia",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D031Rangda.cs",
++      "blob": "ed033e3253e583c8ec4d1baa9a466d176492595b",
++      "component": "Electrocution",
++      "emitted": false,
++      "reason": "procedural component or no single cast ID"
++    },
++    {
++      "source": "D032Gyascutus.cs",
++      "blob": "ea142aad5b9ac53928de504302636343eaf60560",
++      "component": "ArenaChange",
++      "emitted": false,
++      "reason": "procedural component or no single cast ID"
++    },
++    {
++      "source": "D032Gyascutus.cs",
++      "blob": "ea142aad5b9ac53928de504302636343eaf60560",
++      "component": "ProximityPyre",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D032Gyascutus.cs",
++      "blob": "ea142aad5b9ac53928de504302636343eaf60560",
++      "component": "Burst",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D032Gyascutus.cs",
++      "blob": "ea142aad5b9ac53928de504302636343eaf60560",
++      "component": "DeafeningBellow",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D032Gyascutus.cs",
++      "blob": "ea142aad5b9ac53928de504302636343eaf60560",
++      "component": "AshenOuroboros",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D032Gyascutus.cs",
++      "blob": "ea142aad5b9ac53928de504302636343eaf60560",
++      "component": "BodySlam",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D032Gyascutus.cs",
++      "blob": "ea142aad5b9ac53928de504302636343eaf60560",
++      "component": "CripplingBlow",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "HotTail",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "HotWing",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "Cauterize",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "HorridRoarSpread",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "HorridRoar",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "HorridBlaze",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "DeafeningBellow",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "Massacre",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "Touchdown",
++      "emitted": false,
++      "reason": "unmapped base RaidwideInstant"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "Fetters",
++      "emitted": true,
++      "reason": "guarded cast victim + snapshot status; actor-name placeholder; no AI"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "TheScarletPrice",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    },
++    {
++      "source": "D033Nidhogg.cs",
++      "blob": "8fb159e1a9d332a143f5d5e76e0fb07e89de5d6a",
++      "component": "Roast",
++      "emitted": true,
++      "reason": "notification projection, not continuous geometry"
++    }
++  ],
++  "rules": [
++    {
++      "component": "D031Rangda/IonosphericCharge",
++      "kind": "selfTether",
++      "match": 6,
++      "oid": 3750,
++      "text": "像に線を渡す！",
++      "lang": "ja"
++    },
++    {
++      "component": "D031Rangda/ElectricCachexia",
++      "kind": "aoe",
++      "match": 3889,
++      "src": [
++        3750
++      ],
++      "dims": [
++        8.0,
++        60.0
++      ],
++      "shape": "donut"
++    },
++    {
++      "component": "D032Gyascutus/ProximityPyre",
++      "kind": "aoe",
++      "match": 30191,
++      "src": [
++        14704
++      ],
++      "dims": [
++        12.0
++      ],
++      "shape": "circle"
++    },
++    {
++      "component": "D032Gyascutus/Burst",
++      "kind": "aoe",
++      "match": 30184,
++      "src": [
++        9020
++      ],
++      "dims": [
++        10.0
++      ],
++      "shape": "circle"
++    },
++    {
++      "component": "D032Gyascutus/DeafeningBellow",
++      "kind": "raidwide",
++      "match": 31233,
++      "src": [
++        14704
++      ]
++    },
++    {
++      "component": "D032Gyascutus/AshenOuroboros",
++      "kind": "aoe",
++      "match": 30190,
++      "src": [
++        14704
++      ],
++      "dims": [
++        11.0,
++        20.0
++      ],
++      "shape": "donut"
++    },
++    {
++      "component": "D032Gyascutus/BodySlam",
++      "kind": "knockback",
++      "match": 31234,
++      "src": [
++        14704
++      ],
++      "distance": 10.0
++    },
++    {
++      "component": "D032Gyascutus/CripplingBlow",
++      "kind": "tank",
++      "match": 30193,
++      "src": [
++        14704
++      ]
++    },
++    {
++      "component": "D033Nidhogg/HotTail",
++      "kind": "aoe",
++      "match": 30197,
++      "src": [
++        9020
++      ],
++      "dims": [
++        68.0,
++        8.0
++      ],
++      "shape": "rect"
++    },
++    {
++      "component": "D033Nidhogg/HotWing",
++      "kind": "aoe",
++      "match": 30195,
++      "src": [
++        9020
++      ],
++      "dims": [
++        30.0,
++        34.0
++      ],
++      "shape": "rect"
++    },
++    {
++      "component": "D033Nidhogg/Cauterize",
++      "kind": "aoe",
++      "match": 30198,
++      "src": [
++        14794
++      ],
++      "dims": [
++        80.0,
++        11.0
++      ],
++      "shape": "rect"
++    },
++    {
++      "component": "D033Nidhogg/HorridRoarSpread",
++      "kind": "spread",
++      "match": 30202,
++      "src": [
++        9020
++      ],
++      "distance": 6.0
++    },
++    {
++      "component": "D033Nidhogg/HorridRoar",
++      "kind": "aoe",
++      "match": 30200,
++      "src": [
++        9020
++      ],
++      "dims": [
++        6.0
++      ],
++      "shape": "circle",
++      "location": true
++    },
++    {
++      "component": "D033Nidhogg/HorridBlaze",
++      "kind": "stack",
++      "match": 30224,
++      "src": [
++        14794
++      ],
++      "distance": 6.0
++    },
++    {
++      "component": "D033Nidhogg/DeafeningBellow",
++      "kind": "raidwide",
++      "match": 30206,
++      "src": [
++        14794
++      ]
++    },
++    {
++      "component": "D033Nidhogg/Massacre",
++      "kind": "raidwide",
++      "match": 30207,
++      "src": [
++        14794
++      ]
++    },
++    {
++      "component": "D033Nidhogg/Fetters",
++      "kind": "victimStatus",
++      "match": 30204,
++      "src": [
++        14795
++      ],
++      "status": 3324,
++      "text": "{name} の拘束具を壊す！",
++      "lang": "ja"
++    },
++    {
++      "component": "D033Nidhogg/TheScarletPrice",
++      "kind": "tank",
++      "match": 30205,
++      "src": [
++        14794
++      ]
++    },
++    {
++      "component": "D033Nidhogg/Roast",
++      "kind": "aoe",
++      "match": 30209,
++      "src": [
++        14796
++      ],
++      "dims": [
++        30.0,
++        4.0
++      ],
++      "shape": "rect"
++    }
++  ]
++}
+diff --git a/experiments/bmr-js/generated/zone.ts b/experiments/bmr-js/generated/zone.ts
+new file mode 100644
+index 0000000..83d68e6
+--- /dev/null
++++ b/experiments/bmr-js/generated/zone.ts
+@@ -0,0 +1,50 @@
++// Generated content only. Uses supported public cactbot trigger API (no CLR/DOM).
++import {callOverlayHandler} from 'upstream/resources/overlay_plugin_api';
++const rules:any[]=[{"component":"D031Rangda/IonosphericCharge","kind":"selfTether","match":6,"oid":3750,"text":"像に線を渡す！","lang":"ja"},{"component":"D031Rangda/ElectricCachexia","kind":"aoe","match":3889,"src":[3750],"dims":[8.0,60.0],"shape":"donut"},{"component":"D032Gyascutus/ProximityPyre","kind":"aoe","match":30191,"src":[14704],"dims":[12.0],"shape":"circle"},{"component":"D032Gyascutus/Burst","kind":"aoe","match":30184,"src":[9020],"dims":[10.0],"shape":"circle"},{"component":"D032Gyascutus/DeafeningBellow","kind":"raidwide","match":31233,"src":[14704]},{"component":"D032Gyascutus/AshenOuroboros","kind":"aoe","match":30190,"src":[14704],"dims":[11.0,20.0],"shape":"donut"},{"component":"D032Gyascutus/BodySlam","kind":"knockback","match":31234,"src":[14704],"distance":10.0},{"component":"D032Gyascutus/CripplingBlow","kind":"tank","match":30193,"src":[14704]},{"component":"D033Nidhogg/HotTail","kind":"aoe","match":30197,"src":[9020],"dims":[68.0,8.0],"shape":"rect"},{"component":"D033Nidhogg/HotWing","kind":"aoe","match":30195,"src":[9020],"dims":[30.0,34.0],"shape":"rect"},{"component":"D033Nidhogg/Cauterize","kind":"aoe","match":30198,"src":[14794],"dims":[80.0,11.0],"shape":"rect"},{"component":"D033Nidhogg/HorridRoarSpread","kind":"spread","match":30202,"src":[9020],"distance":6.0},{"component":"D033Nidhogg/HorridRoar","kind":"aoe","match":30200,"src":[9020],"dims":[6.0],"shape":"circle","location":true},{"component":"D033Nidhogg/HorridBlaze","kind":"stack","match":30224,"src":[14794],"distance":6.0},{"component":"D033Nidhogg/DeafeningBellow","kind":"raidwide","match":30206,"src":[14794]},{"component":"D033Nidhogg/Massacre","kind":"raidwide","match":30207,"src":[14794]},{"component":"D033Nidhogg/Fetters","kind":"victimStatus","match":30204,"src":[14795],"status":3324,"text":"{name} の拘束具を壊す！","lang":"ja"},{"component":"D033Nidhogg/TheScarletPrice","kind":"tank","match":30205,"src":[14794]},{"component":"D033Nidhogg/Roast","kind":"aoe","match":30209,"src":[14796],"dims":[30.0,4.0],"shape":"rect"}];
++const triggers=rules.map(r=>{
++ const tether=r.kind==='selfTether';
++ return {
++  id:'BMR Projection '+r.component,
++  type:tether?'Tether':'StartsUsing',
++  fantasiaBmr:{event:tether?'Tether':'Cast',match:r.match,status:r.status,ring:r.shape==='donut'?r.dims:undefined},
++  netRegex:{id:r.match.toString(16).toUpperCase().padStart(4,'0')},
++  condition:(d:any,m:any)=>{
++    const me=d.party.details.filter((p:any)=>p.inParty&&p.name===d.me);
++    m.selfId=me.length===1 ? me[0].id.toUpperCase() : undefined;
++    m.selfTarget=!!m.selfId && m.targetId.toUpperCase()===m.selfId;
++    return !tether||m.selfTarget;
++  },
++  // Snapshot lookup rather than localized parser names; fail closed on stale/absent actors.
++  promise:async(d:any,m:any)=>{
++    const all=(await callOverlayHandler({call:'getCombatants'})).combatants;
++    m.actor=all.find((a:any)=>a.ID===parseInt(m.sourceId,16));
++    m.self=all.find((a:any)=>a.ID===parseInt(m.selfId,16) && a.Type===1);
++    m.ok=!!m.actor&&(tether?[r.oid]:r.src).includes(m.actor.BNpcID);
++  },
++  durationSeconds:(_d:any,m:any)=>tether?3:Math.max(0.5,Math.min(4,Number(m.castTime)||3)),
++  alertText:(d:any,m:any)=>{
++    if(!m.ok)return;
++    if(tether)return r.text;
++    if(r.kind==='victimStatus'){
++      const eligible=d.party.partyIds.some((id:string)=>id.toUpperCase()===m.targetId.toUpperCase());
++      return eligible&&m.target ? r.text.replace('{name}',()=>m.target) : undefined;
++    }
++    if(r.kind==='raidwide')return '全体攻撃に備える';
++    if(r.kind==='knockback')return 'ノックバック（'+r.distance+'m）に備える';
++    if(r.kind==='tank')return m.selfTarget?'自分に単体強攻撃':'単体強攻撃：'+m.target;
++    if(r.kind==='stack')return m.selfTarget?'自分に頭割り：集まる':'頭割り：'+m.target+'に集合';
++    if(r.kind==='spread'){
++      if(!m.self||!d.party.partyIds.some((id:string)=>id.toUpperCase()===m.targetId.toUpperCase()))return;
++      if(!m.selfTarget)m.projectedTargetRadius=r.distance;
++      return m.selfTarget?'自分に散開：味方から離れる':'味方の散開範囲から離れる';
++    }
++    if(r.shape==='donut'){
++      if(!m.self)return;
++      return 'ドーナツ範囲内：離脱（内側 '+r.dims[0]+'m 未満）';
++    }
++    if(r.shape==='rect')return '直線範囲に注意';
++    if(r.shape==='circle')return r.location?'対象地点の円範囲に注意':'敵中心の円範囲に注意';
++  }
++ };
++});
++export default {id:'Fantasia BMR Generated 1065',zoneId:1065,triggers};
+diff --git a/experiments/bmr-js/guarded_actor.py b/experiments/bmr-js/guarded_actor.py
+new file mode 100644
+index 0000000..7af09e6
+--- /dev/null
++++ b/experiments/bmr-js/guarded_actor.py
+@@ -0,0 +1,31 @@
++"""Recognize a *closed* BMR cast->actor.FindStatus->global hint idiom; no identifier/ID special cases."""
++import re
++def bodyof(body,name):
++    m=re.search(r'\boverride void '+name+r'\([^)]*\)\s*\{',body)
++    if not m:return ''
++    i=m.end();j=i;depth=1
++    while j<len(body) and depth:
++        depth+=(body[j]=='{')-(body[j]=='}');j+=1
++    return re.sub(r'\s+',' ',body[i:j-1]).strip()
++def projected(b,aids,sids,oids,patterns):
++    start=bodyof(b,'OnCastStarted');finish=bodyof(b,'OnCastFinished')
++    a=re.fullmatch(r'if \(spell.Action.ID == \(uint\)AID\.(\w+)\) \{ (\w+) = WorldState.Actors.Find\(spell.TargetID\)!; (\w+) = true; \}',start)
++    if not a:return
++    act,var,casting=a.groups()
++    if finish!=f'if (spell.Action.ID == (uint)AID.{act}) {{ {casting} = false; }}':return
++    m=re.fullmatch(r'if \('+var+r' != null && (\w+)\) \{ hints.Add\(\$"([^"{}]*)\{'+var+r'\.Name\}([^"{}]*)"\); \}',bodyof(b,'AddGlobalHints'))
++    if not m:return
++    active,prefix,suffix=m.groups()
++    u=re.fullmatch(r'var (\w+) = '+var+r'\?\.FindStatus\(\(uint\)SID\.(\w+)\) != null; if \(\1\) \{ '
++       +active+r' = true; \} if \(\1 && !(\w+)\) \{ \3 = true; \} if \('+var+r' != null && !\1 && !'+casting+r'\) \{ \3 = false; '
++       +var+r' = null; '+active+r' = false; \}',bodyof(b,'Update'))
++    if not u:return
++    if set(re.findall(r'override void (\w+)',b))-{'Update','OnCastStarted','OnCastFinished','AddAIHints','AddGlobalHints','DrawArenaForeground'}:return
++    if act not in aids or u[2] not in sids:return
++    sources=aids[act][1].split('->',1)[0].strip().split('/')
++    if any(x not in oids for x in sources):return
++    english=prefix+'{name}'+suffix
++    table=re.findall(r'Rule\(@"([^"]*)", "([^"]*)"\)',patterns)
++    # Restrict substitution to the one dynamic actor-name group. Never substitute a JS expression.
++    japanese=next((repl.replace('$1','{name}') for pattern,repl in table if pattern==prefix+'(.+)'+suffix and repl.count('$1')==1),None)
++    return dict(kind="victimStatus",match=aids[act][0],src=[oids[x][0] for x in sources],status=sids[u[2]][0],text=japanese or english,lang="ja" if japanese else "en-fallback")
+diff --git a/experiments/bmr-js/holdout.json b/experiments/bmr-js/holdout.json
+new file mode 100644
+index 0000000..8b08624
+--- /dev/null
++++ b/experiments/bmr-js/holdout.json
+@@ -0,0 +1,347 @@
++{
++  "dusk": {
++    "zone": 1366,
++    "cfc": 36,
++    "activated": 26,
++    "emitted": 5,
++    "components": [
++      {
++        "source": "D011ToweringOliphant.cs",
++        "blob": "549670eb74ac869f3a085b4e1503f57595d38546",
++        "component": "TrunkTawse",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D011ToweringOliphant.cs",
++        "blob": "549670eb74ac869f3a085b4e1503f57595d38546",
++        "component": "RockOfAges",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D011ToweringOliphant.cs",
++        "blob": "549670eb74ac869f3a085b4e1503f57595d38546",
++        "component": "Rout",
++        "emitted": false,
++        "reason": "unmapped base BaitAwayChargeCast"
++      },
++      {
++        "source": "D011ToweringOliphant.cs",
++        "blob": "549670eb74ac869f3a085b4e1503f57595d38546",
++        "component": "Rear",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D011ToweringOliphant.cs",
++        "blob": "549670eb74ac869f3a085b4e1503f57595d38546",
++        "component": "PrehistoricTrumpet",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D011ToweringOliphant.cs",
++        "blob": "549670eb74ac869f3a085b4e1503f57595d38546",
++        "component": "WoolyInspiration",
++        "emitted": false,
++        "reason": "unmapped AOE shape"
++      },
++      {
++        "source": "D011ToweringOliphant.cs",
++        "blob": "549670eb74ac869f3a085b4e1503f57595d38546",
++        "component": "TuskButt",
++        "emitted": false,
++        "reason": "unmapped base GenericAOEs"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "Skullsplinter",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "Tumulus",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "LifelessWail",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "DeathSpiral",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "Widowmaker",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "Overturn",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "IronTempest",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "BlackEruption",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "DarkBlizzardIII",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "BrainDrain",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "FrozenAdds",
++        "emitted": false,
++        "reason": "procedural component or no single cast ID"
++      },
++      {
++        "source": "D012SerYuhelmeric.cs",
++        "blob": "8e6fa05fcdd7a1f0d381a25248261bc1c2f83a97",
++        "component": "BuffCircles",
++        "emitted": false,
++        "reason": "unrecognized procedural actor/status conditions; not translated"
++      },
++      {
++        "source": "D013Opinicus.cs",
++        "blob": "ae13b125f2ca137acf53ae108bc79e93b6e8ba15",
++        "component": "GoldenTalons",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D013Opinicus.cs",
++        "blob": "ae13b125f2ca137acf53ae108bc79e93b6e8ba15",
++        "component": "Freefall",
++        "emitted": false,
++        "reason": "override changes non-AI behavior"
++      },
++      {
++        "source": "D013Opinicus.cs",
++        "blob": "ae13b125f2ca137acf53ae108bc79e93b6e8ba15",
++        "component": "AlpineDraft",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D013Opinicus.cs",
++        "blob": "ae13b125f2ca137acf53ae108bc79e93b6e8ba15",
++        "component": "FallingRubble",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D013Opinicus.cs",
++        "blob": "ae13b125f2ca137acf53ae108bc79e93b6e8ba15",
++        "component": "WhirlingGaol",
++        "emitted": false,
++        "reason": "procedural component or no single cast ID"
++      },
++      {
++        "source": "D013Opinicus.cs",
++        "blob": "ae13b125f2ca137acf53ae108bc79e93b6e8ba15",
++        "component": "WindsOfWinter",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      },
++      {
++        "source": "D013Opinicus.cs",
++        "blob": "ae13b125f2ca137acf53ae108bc79e93b6e8ba15",
++        "component": "Imprison",
++        "emitted": false,
++        "reason": "unknown source OID; no rule emitted"
++      }
++    ]
++  },
++  "gubal": {
++    "zone": 1109,
++    "cfc": 31,
++    "activated": 21,
++    "emitted": 9,
++    "components": [
++      {
++        "source": "D051DemonTome.cs",
++        "blob": "c23b45fd178be9055004b3a99b37da1c0a15c678",
++        "component": "ThinIce",
++        "emitted": false,
++        "reason": "procedural component or no single cast ID"
++      },
++      {
++        "source": "D051DemonTome.cs",
++        "blob": "c23b45fd178be9055004b3a99b37da1c0a15c678",
++        "component": "LiquefyCenter",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D051DemonTome.cs",
++        "blob": "c23b45fd178be9055004b3a99b37da1c0a15c678",
++        "component": "LiquefySides",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D051DemonTome.cs",
++        "blob": "c23b45fd178be9055004b3a99b37da1c0a15c678",
++        "component": "Repel",
++        "emitted": false,
++        "reason": "unmapped parameters"
++      },
++      {
++        "source": "D051DemonTome.cs",
++        "blob": "c23b45fd178be9055004b3a99b37da1c0a15c678",
++        "component": "Disclosure",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D051DemonTome.cs",
++        "blob": "c23b45fd178be9055004b3a99b37da1c0a15c678",
++        "component": "DisclosureSpin",
++        "emitted": false,
++        "reason": "procedural component or no single cast ID"
++      },
++      {
++        "source": "D051DemonTome.cs",
++        "blob": "c23b45fd178be9055004b3a99b37da1c0a15c678",
++        "component": "WordsOfWinter",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D052Byblos.cs",
++        "blob": "113111e1d2a164d644ee9266e99c2c188918bab9",
++        "component": "PageTear",
++        "emitted": false,
++        "reason": "unmapped base Cleave"
++      },
++      {
++        "source": "D052Byblos.cs",
++        "blob": "113111e1d2a164d644ee9266e99c2c188918bab9",
++        "component": "HeadDown",
++        "emitted": false,
++        "reason": "unmapped base BaitAwayChargeCast"
++      },
++      {
++        "source": "D052Byblos.cs",
++        "blob": "113111e1d2a164d644ee9266e99c2c188918bab9",
++        "component": "TailSmash",
++        "emitted": false,
++        "reason": "unmapped AOE shape"
++      },
++      {
++        "source": "D052Byblos.cs",
++        "blob": "113111e1d2a164d644ee9266e99c2c188918bab9",
++        "component": "DeathRay",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D052Byblos.cs",
++        "blob": "113111e1d2a164d644ee9266e99c2c188918bab9",
++        "component": "Tomewind",
++        "emitted": false,
++        "reason": "procedural component or no single cast ID"
++      },
++      {
++        "source": "D052Byblos.cs",
++        "blob": "113111e1d2a164d644ee9266e99c2c188918bab9",
++        "component": "Bibliocide",
++        "emitted": false,
++        "reason": "unsupported tether override"
++      },
++      {
++        "source": "D053TheEverlivingBibliotaph.cs",
++        "blob": "a5386f3c8b0eebc44718c6595243c2f720b800b6",
++        "component": "VoidSparkBait",
++        "emitted": false,
++        "reason": "procedural component or no single cast ID"
++      },
++      {
++        "source": "D053TheEverlivingBibliotaph.cs",
++        "blob": "a5386f3c8b0eebc44718c6595243c2f720b800b6",
++        "component": "VoidSpark",
++        "emitted": false,
++        "reason": "procedural component or no single cast ID"
++      },
++      {
++        "source": "D053TheEverlivingBibliotaph.cs",
++        "blob": "a5386f3c8b0eebc44718c6595243c2f720b800b6",
++        "component": "DeepDarkness",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D053TheEverlivingBibliotaph.cs",
++        "blob": "a5386f3c8b0eebc44718c6595243c2f720b800b6",
++        "component": "MagicBurst",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D053TheEverlivingBibliotaph.cs",
++        "blob": "a5386f3c8b0eebc44718c6595243c2f720b800b6",
++        "component": "VoidBlizzardIIIAOE",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D053TheEverlivingBibliotaph.cs",
++        "blob": "a5386f3c8b0eebc44718c6595243c2f720b800b6",
++        "component": "AbyssalSwing",
++        "emitted": false,
++        "reason": "unmapped base Cleave"
++      },
++      {
++        "source": "D053TheEverlivingBibliotaph.cs",
++        "blob": "a5386f3c8b0eebc44718c6595243c2f720b800b6",
++        "component": "AbyssalCharge",
++        "emitted": true,
++        "reason": "notification projection, not continuous geometry"
++      },
++      {
++        "source": "D053TheEverlivingBibliotaph.cs",
++        "blob": "a5386f3c8b0eebc44718c6595243c2f720b800b6",
++        "component": "VoidCall",
++        "emitted": false,
++        "reason": "procedural component or no single cast ID"
++      }
++    ]
++  }
++}
+diff --git a/experiments/bmr-js/original-host-results.json b/experiments/bmr-js/original-host-results.json
+new file mode 100644
+index 0000000..cd5afcc
+--- /dev/null
++++ b/experiments/bmr-js/original-host-results.json
+@@ -0,0 +1,280 @@
++{
++  "scope": "generated notification projections only; no base-guide/HUD fallback",
++  "clock": "Submit-to-published-Box using reflection only for test synchronization; 7 actor snapshots; Linux .NET 10 Release, Jint worker",
++  "metrics": {
++    "rssBeforeMiB": 34.78515625,
++    "coldMs": 3484.6446,
++    "rssAfterInitMiB": 101.29296875,
++    "emptyFrames": 10000,
++    "warmup": 500,
++    "meanFrameRoundtripUs": 1215.82638,
++    "p50Us": 198.4,
++    "p95Us": 5684.4,
++    "p99Us": 15345.9,
++    "rssAfterPerfMiB": 108.84375,
++    "peakWorkingSetMiB": 112.265625,
++    "zoneZipBytes": 134082,
++    "bundleBytes": 536607
++  },
++  "results": [
++    {
++      "key": "tether.other",
++      "expected": "no self warning",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "tether.self",
++      "expected": "warn self",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "special",
++          "Text": "像に線を渡す！",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "tether.duplicate",
++      "expected": "exactly one active warning",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "special",
++          "Text": "像に線を渡す！",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "tether.remove",
++      "expected": "immediately clear on detach",
++      "ok": false,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "special",
++          "Text": "像に線を渡す！",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "tether.wrongSource",
++      "expected": "no cross-boss call",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "donut.danger",
++      "expected": "warn within dangerous ring",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "special",
++          "Text": "ドーナツ範囲内：離脱（内側 8m 未満）",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "donut.moveSafeDuringCast",
++      "expected": "clear when moving to hole",
++      "ok": false,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "special",
++          "Text": "ドーナツ範囲内：離脱（内側 8m 未満）",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "donut.startsSafe",
++      "expected": "no danger in hole",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "donut.moveIntoDanger",
++      "expected": "warn on entering ring mid-cast",
++      "ok": false,
++      "actual": []
++    },
++    {
++      "key": "gas.cast",
++      "expected": "new outer ring warning",
++      "ok": false,
++      "actual": []
++    },
++    {
++      "key": "gas.MapEffect",
++      "expected": "clear and resize 00/00020001",
++      "ok": false,
++      "actual": "no native MapEffect event; replay cannot inject"
++    },
++    {
++      "key": "raidwide",
++      "expected": "raidwide",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "raidwide",
++          "Text": "全体攻撃に備える",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "cast.cancel",
++      "expected": "promptly remove on interrupted cast",
++      "ok": false,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "raidwide",
++          "Text": "全体攻撃に備える",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "knockback",
++      "expected": "knockback",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "special",
++          "Text": "ノックバック（10m）に備える",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "price.preCast",
++      "expected": "no rescue before confirmed victim",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "price.waitStatus",
++      "expected": "wait for target status",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "price.friendStatus",
++      "expected": "target-specific rescue",
++      "ok": false,
++      "actual": []
++    },
++    {
++      "key": "price.loss",
++      "expected": "clear rescue (only meaningful if previous displayed)",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "price.selfStatus",
++      "expected": "self named when pinned",
++      "ok": false,
++      "actual": []
++    },
++    {
++      "key": "stack.self",
++      "expected": "self target",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "stack",
++          "Text": "自分に頭割り：集まる",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "stack.other",
++      "expected": "other target named",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "stack",
++          "Text": "頭割り：Friend Tankに集合",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "spread.self",
++      "expected": "self spread",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "spread",
++          "Text": "自分に散開：味方から離れる",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "spread.other",
++      "expected": "no self-target prompt",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "stack.wrongSource",
++      "expected": "fail closed by source OID",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "raidwide.beforeWipe",
++      "expected": "confirm notice exists before reset",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "raidwide",
++          "Text": "全体攻撃に備える",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "wipe",
++      "expected": "no calls after wipe",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "zone.clear",
++      "expected": "no ghosts",
++      "ok": true,
++      "actual": []
++    }
++  ],
++  "fails": 8
++}
+\ No newline at end of file
+diff --git a/experiments/bmr-js/replay.sh b/experiments/bmr-js/replay.sh
+new file mode 100755
+index 0000000..68a04fe
+--- /dev/null
++++ b/experiments/bmr-js/replay.sh
+@@ -0,0 +1,27 @@
++#!/usr/bin/env bash
++set -eu
++# From an isolated checkout. Requires python3, git, npm, Node, .NET 10 SDK.
++root=$(cd "$(dirname "$0")/../.." && pwd)
++cd "$root"
++exp=experiments/bmr-js
++bmr=$(cd "${1:?pass pinned BossmodReborn checkout}" && pwd)
++cact=$(cd "${2:?pass pinned OverlayPlugin/cactbot checkout}" && pwd)
++dotnet=${DOTNET_BIN:-dotnet}
++out=$(mktemp -d)
++trap 'rm -rf "$out"' EXIT
++npm --prefix tools/cactbot-runtime ci --no-audit --no-fund
++python3 "$exp/verify_compiler.py" "$bmr"
++python3 "$exp/generate.py" "$bmr" BossMod/Modules/Heavensward/Dungeon/D03Aery 1065 39
++python3 "$exp/generate.py" "$bmr" BossMod/Modules/Heavensward/Dungeon/D01DuskVigil 1366 36 "$out/dusk"
++python3 "$exp/generate.py" "$bmr" BossMod/Modules/Heavensward/Dungeon/D05GreatGubalLibrary 1109 31 "$out/gubal"
++FANTASIA_BMR_GENERATED="$root/$exp/generated/zone.ts" FANTASIA_BMR_ZONE=1065 node tools/cactbot-runtime/build.mjs "$cact" "$exp/bundle" 1065
++"$dotnet" run -c Release --project "$exp/Replay.csproj" -p:NuGetAudit=false -- "$exp/bundle/1065.js" "$exp/results.json"
++# Known gaps are test results, NOT expected successes. Abort on any extra failure.
++python3 - "$exp/results.json" <<'PY'
++import sys,json
++x=json.load(open(sys.argv[1])); misses={r['key'] for r in x['results'] if not r['ok']}
++assert misses=={'gas.cast','gas.MapEffect'}, misses
++print('PASS: other fixture expectations all met; gas/floor unsupported')
++PY
++node tools/cactbot-runtime/build.mjs "$cact" "$out/regression" 448 1266
++"$dotnet" run -c Release --project tools/cactbot-runtime-smoke -p:NuGetAudit=false "-p:CactbotRuntimeManifest=$out/regression/manifest.json" -- "$out/regression/448.js" "$out/regression/1266.js"
+diff --git a/experiments/bmr-js/results.json b/experiments/bmr-js/results.json
+new file mode 100644
+index 0000000..cffe49b
+--- /dev/null
++++ b/experiments/bmr-js/results.json
+@@ -0,0 +1,340 @@
++{
++  "scope": "generated notification projections only; no base-guide/HUD fallback",
++  "clock": "Submit-to-published-Box using reflection only for test synchronization; 7 actor snapshots; Linux .NET 10 Release, Jint worker",
++  "metrics": {
++    "rssBeforeMiB": 34.83984375,
++    "coldMs": 2418.8565,
++    "rssAfterInitMiB": 90.73828125,
++    "emptyFrames": 10000,
++    "warmup": 500,
++    "meanFrameRoundtripUs": 713.60412,
++    "p50Us": 94.5,
++    "p95Us": 2739.2,
++    "p99Us": 9427.6,
++    "rssAfterPerfMiB": 98.55859375,
++    "peakWorkingSetMiB": 98.55859375,
++    "zoneZipBytes": 134399,
++    "bundleBytes": 537582
++  },
++  "results": [
++    {
++      "key": "tether.other",
++      "expected": "no self warning",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "tether.self",
++      "expected": "warn self",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "special",
++          "Text": "像に線を渡す！",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "tether.duplicate",
++      "expected": "exactly one active warning",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 0,
++          "Type": "special",
++          "Text": "像に線を渡す！",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "tether.remove",
++      "expected": "immediately clear on detach",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "tether.wrongSource",
++      "expected": "no cross-boss call",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "donut.danger",
++      "expected": "warn within dangerous ring",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 3889,
++          "Type": "special",
++          "Text": "ドーナツ範囲内：離脱（内側 8m 未満）",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "donut.moveSafeDuringCast",
++      "expected": "clear when moving to hole",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "donut.startsSafe",
++      "expected": "no danger in hole",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "donut.moveIntoDanger",
++      "expected": "warn on entering ring mid-cast",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 3889,
++          "Type": "special",
++          "Text": "ドーナツ範囲内：離脱（内側 8m 未満）",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "gas.cast",
++      "expected": "new outer ring warning",
++      "ok": false,
++      "actual": []
++    },
++    {
++      "key": "gas.MapEffect",
++      "expected": "clear and resize 00/00020001",
++      "ok": false,
++      "actual": "no native MapEffect event; replay cannot inject"
++    },
++    {
++      "key": "raidwide",
++      "expected": "raidwide",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 31233,
++          "Type": "raidwide",
++          "Text": "全体攻撃に備える",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "cast.cancel",
++      "expected": "promptly remove on interrupted cast",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "knockback",
++      "expected": "knockback",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 31234,
++          "Type": "special",
++          "Text": "ノックバック（10m）に備える",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "price.preCast",
++      "expected": "no rescue before confirmed victim",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "price.waitStatus",
++      "expected": "wait for target status",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "price.friendStatus",
++      "expected": "target-specific rescue",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 30204,
++          "Type": "special",
++          "Text": "Friend Tank の拘束具を壊す！",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "price.statusPersistsAfterCast",
++      "expected": "continue until status ends",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 30204,
++          "Type": "special",
++          "Text": "Friend Tank の拘束具を壊す！",
++          "Priority": 70,
++          "Remaining": null
++        }
++      ]
++    },
++    {
++      "key": "price.loss",
++      "expected": "clear confirmed rescue immediately",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "price.wrongVictim",
++      "expected": "no rescue unless cast target has status",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "price.statusOnly",
++      "expected": "no victim bound without cast",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "price.selfStatus",
++      "expected": "self named when pinned",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 30204,
++          "Type": "special",
++          "Text": "Self WHM の拘束具を壊す！",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "stack.self",
++      "expected": "self target",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 30224,
++          "Type": "stack",
++          "Text": "自分に頭割り：集まる",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "stack.other",
++      "expected": "other target named",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 30224,
++          "Type": "stack",
++          "Text": "頭割り：Friend Tankに集合",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "spread.self",
++      "expected": "self spread",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 30202,
++          "Type": "spread",
++          "Text": "自分に散開：味方から離れる",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "spread.other",
++      "expected": "no self-target prompt",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "spread.other.overlap",
++      "expected": "warn only if inside other player's spread",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 30202,
++          "Type": "spread",
++          "Text": "味方の散開範囲から離れる",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "spread.other.moveOut",
++      "expected": "clear on leaving other's spread",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "stack.wrongSource",
++      "expected": "fail closed by source OID",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "raidwide.beforeWipe",
++      "expected": "confirm notice exists before reset",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 31233,
++          "Type": "raidwide",
++          "Text": "全体攻撃に備える",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "wipe",
++      "expected": "no calls after wipe",
++      "ok": true,
++      "actual": []
++    },
++    {
++      "key": "merge.actionKey",
++      "expected": "async spatial lookup must preserve action ID for production merge",
++      "ok": true,
++      "actual": [
++        {
++          "Action": 31233,
++          "Type": "raidwide",
++          "Text": "全体攻撃に備える",
++          "Priority": 70,
++          "Remaining": 7
++        }
++      ]
++    },
++    {
++      "key": "zone.clear",
++      "expected": "no ghosts",
++      "ok": true,
++      "actual": []
++    }
++  ],
++  "fails": 2
++}
+\ No newline at end of file
+diff --git a/experiments/bmr-js/trigger_template.ts.in b/experiments/bmr-js/trigger_template.ts.in
+new file mode 100644
+index 0000000..4dbfef9
+--- /dev/null
++++ b/experiments/bmr-js/trigger_template.ts.in
+@@ -0,0 +1,50 @@
++// Generated content only. Uses supported public cactbot trigger API (no CLR/DOM).
++import {callOverlayHandler} from 'upstream/resources/overlay_plugin_api';
++const rules:any[]={{RULES}};
++const triggers=rules.map(r=>{
++ const tether=r.kind==='selfTether';
++ return {
++  id:'BMR Projection '+r.component,
++  type:tether?'Tether':'StartsUsing',
++  fantasiaBmr:{event:tether?'Tether':'Cast',match:r.match,status:r.status,ring:r.shape==='donut'?r.dims:undefined},
++  netRegex:{id:r.match.toString(16).toUpperCase().padStart(4,'0')},
++  condition:(d:any,m:any)=>{
++    const me=d.party.details.filter((p:any)=>p.inParty&&p.name===d.me);
++    m.selfId=me.length===1 ? me[0].id.toUpperCase() : undefined;
++    m.selfTarget=!!m.selfId && m.targetId.toUpperCase()===m.selfId;
++    return !tether||m.selfTarget;
++  },
++  // Snapshot lookup rather than localized parser names; fail closed on stale/absent actors.
++  promise:async(d:any,m:any)=>{
++    const all=(await callOverlayHandler({call:'getCombatants'})).combatants;
++    m.actor=all.find((a:any)=>a.ID===parseInt(m.sourceId,16));
++    m.self=all.find((a:any)=>a.ID===parseInt(m.selfId,16) && a.Type===1);
++    m.ok=!!m.actor&&(tether?[r.oid]:r.src).includes(m.actor.BNpcID);
++  },
++  durationSeconds:(_d:any,m:any)=>tether?3:Math.max(0.5,Math.min(4,Number(m.castTime)||3)),
++  alertText:(d:any,m:any)=>{
++    if(!m.ok)return;
++    if(tether)return r.text;
++    if(r.kind==='victimStatus'){
++      const eligible=d.party.partyIds.some((id:string)=>id.toUpperCase()===m.targetId.toUpperCase());
++      return eligible&&m.target ? r.text.replace('{name}',()=>m.target) : undefined;
++    }
++    if(r.kind==='raidwide')return '全体攻撃に備える';
++    if(r.kind==='knockback')return 'ノックバック（'+r.distance+'m）に備える';
++    if(r.kind==='tank')return m.selfTarget?'自分に単体強攻撃':'単体強攻撃：'+m.target;
++    if(r.kind==='stack')return m.selfTarget?'自分に頭割り：集まる':'頭割り：'+m.target+'に集合';
++    if(r.kind==='spread'){
++      if(!m.self||!d.party.partyIds.some((id:string)=>id.toUpperCase()===m.targetId.toUpperCase()))return;
++      if(!m.selfTarget)m.projectedTargetRadius=r.distance;
++      return m.selfTarget?'自分に散開：味方から離れる':'味方の散開範囲から離れる';
++    }
++    if(r.shape==='donut'){
++      if(!m.self)return;
++      return 'ドーナツ範囲内：離脱（内側 '+r.dims[0]+'m 未満）';
++    }
++    if(r.shape==='rect')return '直線範囲に注意';
++    if(r.shape==='circle')return r.location?'対象地点の円範囲に注意':'敵中心の円範囲に注意';
++  }
++ };
++});
++export default {id:'Fantasia BMR Generated {{ZONE}}',zoneId:{{ZONE}},triggers};
+diff --git a/experiments/bmr-js/verify_compiler.py b/experiments/bmr-js/verify_compiler.py
+new file mode 100644
+index 0000000..54962a2
+--- /dev/null
++++ b/experiments/bmr-js/verify_compiler.py
+@@ -0,0 +1,16 @@
++import re,json,sys
++from pathlib import Path
++from guarded_actor import projected
++up=Path(sys.argv[1]);here=Path(__file__).resolve().parent
++s=(up/"BossMod/Modules/Heavensward/Dungeon/D03Aery/D033Nidhogg.cs").read_text(encoding='utf-8-sig')
++body=s.split("class Fetters(",1)[1].split("class DeafeningBellow(",1)[0]
++lang=(here.parents[1]/"BossMod/Localization/HintTranslation.cs").read_text()
++args=({"SableWeave":(12345,"TheSablePrice->player, changed fixture")},{"Fetters":(9876,"")},{"TheSablePrice":(777,"")})
++p=projected(body,*args,lang)
++assert (p["match"],p["status"],p["src"],p["text"])==(12345,9876,[777],"{name} の拘束具を壊す！")
++assert p["text"].replace("{name}","P$1 123")=="P$1 123 の拘束具を壊す！"
++untranslated=projected(body,*args,"")
++assert untranslated["lang"]=="en-fallback" and untranslated["text"]=="Destroy fetters on {name}!"
++assert projected(body.replace("&& chainsactive","|| chainsactive"),*args,lang) is None
++assert projected(body.replace("chained = false;","chainsactive = false;"),*args,lang) is None
++print("PASS build-time ID substitution (cast, actor, status), JP dynamic name/numbers, EN fallback, fail closed on 2 upstream guard changes")
+diff --git a/tools/cactbot-runtime/build.mjs b/tools/cactbot-runtime/build.mjs
+index 3923cfa..e94c1a4 100644
+--- a/tools/cactbot-runtime/build.mjs
++++ b/tools/cactbot-runtime/build.mjs
+@@ -22,6 +22,9 @@ for(const file of all.filter(f=>f.endsWith('.ts'))){
+  if(names.includes('MatchAll')){global.push(file);continue;}
+  for(const name of names){const id=ids[name];if(!id)throw Error('unknown zone '+name);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(file);}
+ }
++// Experimental, trusted local build input only. Never evaluated by the plugin from user downloads.
++const exp=process.env.FANTASIA_BMR_GENERATED, z=Number(process.env.FANTASIA_BMR_ZONE);
++if(exp&&Number.isInteger(z)&&z>0){if(!groups.has(z))groups.set(z,[]);groups.get(z).push(path.resolve(exp));}
+ await fs.mkdir(out,{recursive:true});
+ const hashes={};
+ const zones=[...groups.keys()].filter(z=>!selected.length||selected.includes(String(z))).sort((a,b)=>a-b);
+diff --git a/tools/cactbot-runtime/host.ts b/tools/cactbot-runtime/host.ts
+index 692ef72..b588590 100644
+--- a/tools/cactbot-runtime/host.ts
++++ b/tools/cactbot-runtime/host.ts
+@@ -33,7 +33,13 @@ class NativePopup extends PopupText {
+   override AddDebugInstructions() {}
+   override _createTextFor(helper:any,text:string,severity:any,_key:any,duration:number) {
+     if(!text || notices.length>=64)return;
+-    notices.push({id:helper.trigger?.id??'',action:currentAction||'',text:text.slice(0,500),severity,duration:Math.min(30,Math.max(0.5,duration||3)),countdown:helper.countdown??0,generation});
++    // The optional compiler-only metadata is not inferred from ordinary raidboss notices.
++    const binding=helper.trigger?.fantasiaBmr;
++    const m=helper.matches;
++    const life=binding && m && helper.trigger.id.startsWith('BMR Projection ') ?
++      {event:binding.event,match:binding.match,source:m.sourceId,target:m.targetId,
++       targetRadius:m.projectedTargetRadius??0,status:binding.status??0,ring:binding.ring??null} : undefined;
++    notices.push({life,id:helper.trigger?.id??'',action:currentAction||'',text:text.slice(0,500),severity,duration:Math.min(30,Math.max(0.5,duration||3)),countdown:helper.countdown??0,generation});
+   }
+   override _playAudioFile() {} // native HUD owns sound
+   party(p:any) {this.partyTracker.onPartyChanged({type:'PartyChanged',party:p});}

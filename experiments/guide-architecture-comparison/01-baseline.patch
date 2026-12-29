@@ -1,0 +1,141 @@
+diff --git a/tools/architecture-baseline/ArchitectureBaseline.csproj b/tools/architecture-baseline/ArchitectureBaseline.csproj
+new file mode 100644
+index 0000000..f840905
+--- /dev/null
++++ b/tools/architecture-baseline/ArchitectureBaseline.csproj
+@@ -0,0 +1,13 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
++  <ItemGroup>
++    <Compile Include="../../FantasiaStandalone/DutyEncounterTracker.cs" Link="DutyEncounterTracker.cs"/>
++    <Compile Include="../../FantasiaStandalone/DutyGuideProgress.cs" Link="DutyGuideProgress.cs"/>
++    <Compile Include="../../FantasiaStandalone/DutyGuideCatalog.cs" Link="DutyGuideCatalog.cs"/>
++    <Compile Include="../../FantasiaStandalone/CactbotStaticImport.cs" Link="CactbotStaticImport.cs"/>
++    <Compile Include="../../FantasiaStandalone/CactbotRuleEngine.cs" Link="CactbotRuleEngine.cs"/>
++    <Compile Include="../../FantasiaStandalone/FantasiaCactbotCombat.cs" Link="FantasiaCactbotCombat.cs"/>
++    <Compile Include="../duty-guide/Smoke/Fakes.cs" Link="Fakes.cs"/>
++    <EmbeddedResource Include="../../FantasiaStandalone/GuideData/catalog-ja.json.gz" LogicalName="Fantasia.GuideData.catalog-ja.json.gz"/>
++  </ItemGroup>
++</Project>
+diff --git a/tools/architecture-baseline/Program.cs b/tools/architecture-baseline/Program.cs
+new file mode 100644
+index 0000000..69cb528
+--- /dev/null
++++ b/tools/architecture-baseline/Program.cs
+@@ -0,0 +1,70 @@
++using Fantasia;
++using System.Diagnostics;
++using System.IO.Compression;
++using System.Text.Json;
++
++var time = Stopwatch.StartNew();
++var catalog = new DutyGuideCatalog();
++var stages = catalog.Bosses(39);
++if(stages.Count!=3)throw new Exception("Aery catalog expected exactly 3 bosses");
++var p = new DutyGuideProgress();
++var tracker = new DutyEncounterTracker(p);
++var engine = new CactbotRuleEngine();
++var player = new EncounterPlayer(0x10000001,0x10000001,334,-202,true);
++const ulong Ally=0x10000002;
++long now=0;
++void Reset(){p.Enter(39,stages.Count);tracker.Clear();engine.Clear();engine.SetRules(1065,0,[]);}
++EncounterActor Actor(int stage,uint cast=0,ulong target=0,float remaining=4) => new(0x40000001u+(uint)stage,stages[stage].Oid,stages[stage].NameId,stage==0?334:stage==1?11.978f:0,true,true,false,cast,remaining,false,target,Z:stage==0?-202:stage==1?67.979f:0,Entity:0x40000001u+(uint)stage);
++IReadOnlyList<EncounterCue> Frame(EncounterActor[] a, EncounterTether[]? tethers=null,CactbotSignal[]? snapshots=null,CactbotSignal[]? events=null)
++{
++    now+=100;
++    tracker.Update(stages,[],a,player,tethers??[]);
++    var imported=engine.Update(now,new(player.Entity,4,24),true,snapshots??[],events??[]);
++    return FantasiaCactbotCombat.Merge(tracker.Cues,imported);
++}
++var cases=new List<object>();
++void Record(string name,string expected, string result, IReadOnlyList<EncounterCue> cues,string note="")
++{
++    cases.Add(new {name,expected,result,text=cues.Select(c=>new {c.Action,c.Type,c.Text,c.Remaining}).ToArray(),note});
++}
++Reset();
++var rangda=Actor(0);
++Record("Rangda self tether","本人に像へ渡す指示","missing",Frame([rangda],[new(6,rangda.Id,player.Id)]),"ゲーム観測ブリッジはAeryの線を専用スキャンしない。trackerに明示入力してもルール無し。");
++Record("Rangda other tether","本人への誤警報なし","no-false-alert",Frame([rangda],[new(6,rangda.Id,Ally)]),"本人向け指示自体が未実装のため精度の証明ではない");
++Record("Rangda tether removed","指示解除","untestable-absence",Frame([rangda]),"初めから通知無し");
++var donut=Frame([rangda with{Cast=3889,Remaining=7}]);
++if(!donut.Any(c=>c.Type=="donut"))throw new Exception("expected basic donut");
++Record("Rangda donut","ドーナツ予告","generic",donut,"位置別安全判定なし");
++Record("Rangda cast ends","詠唱終了で消える","pass",Frame([rangda]));
++Reset();
++var gyas=Actor(1);
++Record("Gyascutus arena shrinks","外周危険を指示","missing",Frame([gyas with{Cast=30181}]),"MapEffectも現行ブリッジに存在しない。");
++Record("Gyascutus MapEffect","床変化で予告解除","unsupported",Frame([gyas]),"現行イベントにMapEffect入力なし");
++Record("Gyascutus raidwide","全体攻撃・回復予告","pass",Frame([gyas with{Cast=31233}]));
++Record("Gyascutus body slam","吹き飛ばされ先に注意","generic",Frame([gyas with{Cast=31234}]));
++Reset();
++var nidhogg=Actor(2);
++var fetter=new EncounterActor(0x40000004,0x39CB,0,0,true,true,false,30204,15,false,Ally,Entity:0x40000004);
++Record("Nidhogg fetter ally","拘束解除、対象名","missing",Frame([nidhogg,fetter],snapshots:[new(CactbotEventKind.Gain,3324,0,Ally,"",false,true)]),"Aery専用状態ルールが無い");
++Record("Nidhogg fetter self","拘束時の適切な指示","missing",Frame([nidhogg,fetter with{CastTarget=player.Id}],snapshots:[new(CactbotEventKind.Gain,3324,0,player.Id,"",false,true)]));
++Record("Nidhogg fetter released","拘束指示解除","untestable-absence",Frame([nidhogg]));
++foreach(var (id,label) in new[]{(30224u,"stack"),(30202u,"spread")})
++{
++    foreach(var target in new[]{player.Id,Ally})
++    {
++        var cues=Frame([nidhogg with{Cast=id,CastTarget=target}]);
++        if(!cues.Any(c=>c.Type==label&&c.Text.Contains(target==player.Id?"あなた":"対象者")))throw new Exception("target-specific baseline failed");
++        Record("Nidhogg "+label+(target==player.Id?" self":" ally"),"対象者に合った指示","pass",cues);
++    }
++}
++tracker.Clear();engine.Clear();p.Wipe();
++Record("Wipe clears hints","通知が残らない",tracker.Cues.Count==0?"pass":"fail",tracker.Cues);
++Reset();var initMs=time.Elapsed.TotalMilliseconds;
++var castFrame=new[]{Actor(2,30224,player.Id)};
++for(var i=0;i<500;i++) Frame(castFrame);
++GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
++var before=GC.GetTotalAllocatedBytes(true);
++var bench=Stopwatch.StartNew();for(var i=0;i<10000;i++)Frame(castFrame);bench.Stop();
++var proc=Process.GetCurrentProcess();
++var summary=new {implementation="stock v0.12.41 baseline",synthetic=true,duty=39,zone=1065,initMs,frames=10000,elapsedMs=bench.Elapsed.TotalMilliseconds,meanUsPerFrame=bench.Elapsed.TotalMilliseconds*1000/10000,allocBytesPerFrame=(GC.GetTotalAllocatedBytes(true)-before)/10000.0,workingSetMiB=proc.WorkingSet64/1048576.0,peakWorkingSetMiB=proc.PeakWorkingSet64/1048576.0,scope="catalog + tracker + empty static rules + merge; no native Jint for Aery, no game/IPC",cases};
++Console.WriteLine(JsonSerializer.Serialize(summary,new JsonSerializerOptions{WriteIndented=true}));
+diff --git a/tools/architecture-cactbot-bench/CactbotBench.csproj b/tools/architecture-cactbot-bench/CactbotBench.csproj
+new file mode 100644
+index 0000000..6f04179
+--- /dev/null
++++ b/tools/architecture-cactbot-bench/CactbotBench.csproj
+@@ -0,0 +1 @@
++<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><PackageReference Include="Jint" Version="4.19.0"/><Compile Include="../../FantasiaStandalone/CactbotNativeRuntime.cs" Link="CactbotNativeRuntime.cs"/><Compile Include="../../FantasiaStandalone/CactbotStaticImport.cs" Link="CactbotStaticImport.cs"/><Compile Include="../../FantasiaStandalone/CactbotRuleEngine.cs" Link="CactbotRuleEngine.cs"/></ItemGroup></Project>
+diff --git a/tools/architecture-cactbot-bench/Program.cs b/tools/architecture-cactbot-bench/Program.cs
+new file mode 100644
+index 0000000..3f3338b
+--- /dev/null
++++ b/tools/architecture-cactbot-bench/Program.cs
+@@ -0,0 +1,33 @@
++using Jint;
++using Fantasia;
++using System.Diagnostics;
++using System.Text.Json;
++var sw=Stopwatch.StartNew();
++var e=new Engine(o=>o.LimitMemory(512_000_000).TimeoutInterval(TimeSpan.FromSeconds(20)).MaxStatements(30_000_000).LimitRecursion(128));
++e.Execute("globalThis.console={log(){},warn(){},error(){},assert(){}};globalThis.URLSearchParams=class{get(){return null;}};");
++e.Execute(File.ReadAllText(args[0]));
++var party=new[]{new CactbotNativeRuntime.Member("10000001","Test Healer",0,24,true),new CactbotNativeRuntime.Member("10000002","Test Tank",0,19,true)};
++var actors=new[]{
++ new CactbotNativeRuntime.Actor(0x40000001,"King Thordan",0,1,1,100,100,100,100,0,0,true),
++ new CactbotNativeRuntime.Actor(0x10000001,"Test Healer",24,0,0,100,100,100,100,0,0,true),
++ new CactbotNativeRuntime.Actor(0x10000002,"Test Tank",19,0,0,100,100,100,100,0,0,true)};
++e.Invoke("fantasiaInit",448,"448","Test Healer",24,JsonSerializer.Serialize(party));
++var initMs=sw.Elapsed.TotalMilliseconds;
++e.Invoke("fantasiaCombat",true);
++void Frame(long t)
++{
++    var p=JsonSerializer.Serialize(party);
++    e.Invoke("fantasiaSnapshot",JsonSerializer.Serialize(actors));
++    e.Invoke("fantasiaTick",t);
++    // Mirrors the worker's managed dictionaries and JSON drain on an idle frame.
++    var byId=actors.ToDictionary(a=>a.ID);
++    e.Advanced.ProcessTasks();
++    using var json=JsonDocument.Parse(e.Invoke("fantasiaDrain").AsString());
++    if(json.RootElement.GetProperty("errors").GetArrayLength()>0)throw new Exception("runtime error");
++}
++for(int i=0;i<500;i++)Frame(i*100);
++GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
++var allocated=GC.GetTotalAllocatedBytes(true);
++sw.Restart();for(int i=500;i<10500;i++)Frame(i*100);sw.Stop();
++var proc=Process.GetCurrentProcess();
++Console.WriteLine(JsonSerializer.Serialize(new{mode="real pinned cactbot host, idle snapshot+tick+drain, synthetic actors no gameplay",initMs,frames=10000,elapsedMs=sw.Elapsed.TotalMilliseconds,meanUsPerFrame=sw.Elapsed.TotalMilliseconds*1000/10000,allocBytesPerFrame=(GC.GetTotalAllocatedBytes(true)-allocated)/10000.0,workingSetMiB=proc.WorkingSet64/1048576.0,peakWorkingSetMiB=proc.PeakWorkingSet64/1048576.0},new JsonSerializerOptions{WriteIndented=true}));

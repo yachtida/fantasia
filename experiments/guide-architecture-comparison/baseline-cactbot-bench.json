@@ -1,0 +1,10 @@
+{
+  "mode": "real pinned cactbot host, idle snapshot\u002Btick\u002Bdrain, synthetic actors no gameplay",
+  "initMs": 27003.0349,
+  "frames": 10000,
+  "elapsedMs": 21732.29,
+  "meanUsPerFrame": 2173.229,
+  "allocBytesPerFrame": 26982.132,
+  "workingSetMiB": 99.5703125,
+  "peakWorkingSetMiB": 99.5703125
+}

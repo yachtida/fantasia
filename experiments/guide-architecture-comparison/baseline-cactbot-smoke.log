@@ -1,0 +1,13 @@
+ready
+Init 4936ms; RSS 84 MiB
+PASS actual upstream timeline sync at combat start
+{"notices":[{"id":"ThordanEX Ancient Quaga","action":"1485","text":"全体攻撃","severity":"info","duration":3,"countdown":0,"generation":2}],"errors":[]}
+{"notices":[{"id":"ThordanEX Heavenly Heel","action":"1487","text":"Testに強攻撃","severity":"info","duration":3,"countdown":0,"generation":2}],"errors":[]}
+{"notices":[{"id":"ThordanEX Holy Chains","action":"","text":"線切り: Test","severity":"alert","duration":3,"countdown":0,"generation":2}],"errors":[]}
+{"notices":[{"id":"ThordanEX Dragons Gaze","action":"1489","text":"ボスと目を見ないで","severity":"alert","duration":3,"countdown":0,"generation":2}],"errors":[]}
+{"notices":[{"id":"ThordanEX Dragons Gaze","action":"1489","text":"ボスを見ないで","severity":"alert","duration":3,"countdown":0,"generation":3}],"errors":[]}
+{"notices":[{"id":"ThordanEX Faith Unmoving Off Center","action":"","text":"東 ノックバック","severity":"alert","duration":3,"countdown":0,"generation":3}],"errors":[]}
+PASS upstream stateful JS replay and raw bridge; elapsed 6084 ms
+PASS actual asynchronous native bridge, archive digest, zone reset
+{"notices":[{"id":"Underkeep Soldier S0 Sector Bisector Call","action":"","text":"西 half safe","severity":"alert","duration":3,"countdown":0,"generation":1}],"errors":[]}
+PASS real upstream async getCombatants and position-based decision

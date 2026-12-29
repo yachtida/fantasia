@@ -1,0 +1,1059 @@
+diff --git a/FantasiaStandalone/BmrDalamudReader.cs b/FantasiaStandalone/BmrDalamudReader.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..9b57865d2929d000006f8e75a5bfa4cf2b61f991
+--- /dev/null
++++ b/FantasiaStandalone/BmrDalamudReader.cs
+@@ -0,0 +1,25 @@
++using Dalamud.Plugin.Ipc;
++namespace Fantasia;
++
++// Public API only: no setters, rotation, movement, replay or plugin-management endpoints.
++internal sealed class BmrDalamudReader : IBmrHintReader
++{
++    private const string Prefix="BossModReborn.";
++    private readonly ICallGateSubscriber<(int,int)> version=Service.PluginInterface.GetIpcSubscriber<(int,int)>(Prefix+"ApiVersion");
++    private readonly ICallGateSubscriber<uint,string> duty=Service.PluginInterface.GetIpcSubscriber<uint,string>(Prefix+"Modules.GetForDuty");
++    private readonly ICallGateSubscriber<bool> active=Service.PluginInterface.GetIpcSubscriber<bool>(Prefix+"HasActiveModule");
++    private readonly ICallGateSubscriber<string?> kind=Service.PluginInterface.GetIpcSubscriber<string?>(Prefix+"ActiveModuleType");
++    private readonly ICallGateSubscriber<List<(string Text,bool IsRisk)>> player=Service.PluginInterface.GetIpcSubscriber<List<(string Text,bool IsRisk)>>(Prefix+"Hints.GetPlayerHints");
++    private readonly ICallGateSubscriber<List<string>> global=Service.PluginInterface.GetIpcSubscriber<List<string>>(Prefix+"Hints.GetGlobalHints");
++    private readonly ICallGateSubscriber<float> raid=Service.PluginInterface.GetIpcSubscriber<float>(Prefix+"Hints.NextRaidwideDamageIn");
++    private readonly ICallGateSubscriber<float> tank=Service.PluginInterface.GetIpcSubscriber<float>(Prefix+"Hints.NextTankbusterDamageIn");
++    public bool Available => version.HasFunction && duty.HasFunction && active.HasFunction && kind.HasFunction && player.HasFunction && global.HasFunction && raid.HasFunction && tank.HasFunction;
++    public (int,int) ApiVersion()=>version.InvokeFunc();
++    public string GetForDuty(uint cfc)=>duty.InvokeFunc(cfc);
++    public bool HasActiveModule()=>active.InvokeFunc();
++    public string? ActiveModuleType()=>kind.InvokeFunc();
++    public List<(string Text,bool IsRisk)> PlayerHints()=>player.InvokeFunc();
++    public List<string> GlobalHints()=>global.InvokeFunc();
++    public float RaidwideIn()=>raid.InvokeFunc();
++    public float TankbusterIn()=>tank.InvokeFunc();
++}
+diff --git a/FantasiaStandalone/BmrExternalHints.cs b/FantasiaStandalone/BmrExternalHints.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..809bd7b71d2f5e9e96b9c881a3e90078b88aebb4
+--- /dev/null
++++ b/FantasiaStandalone/BmrExternalHints.cs
+@@ -0,0 +1,117 @@
++using System.IO.Compression;
++using System.Text.Json;
++namespace Fantasia;
++
++internal interface IBmrHintReader
++{
++    bool Available {get;}
++    (int,int) ApiVersion();
++    string GetForDuty(uint cfc);
++    bool HasActiveModule();
++    string? ActiveModuleType();
++    List<(string Text,bool IsRisk)> PlayerHints();
++    List<string> GlobalHints();
++    float RaidwideIn();
++    float TankbusterIn();
++}
++
++// A full snapshot, not a stream of one-shot warnings. Never re-issue a vanished hazard.
++// No calls from the draw path, and no BMR binary is copied or referenced.
++internal sealed class BmrExternalHints(IBmrHintReader reader)
++{
++    public bool Active {get;private set;}
++    public IReadOnlyList<EncounterCue> Cues {get;private set;}=[];
++    public string Status {get;private set;}="戦闘待機中";
++    private long next, probe;
++    private bool waitForCombatEnd;
++    public void Wipe(){waitForCombatEnd=true;next=0;Stop("全滅後：次の戦闘を待機");}
++    private uint zone, duty;
++    private HashSet<string>? modules;
++    private static readonly Lazy<Dictionary<string,string>> translations=new(()=>
++    {
++        using var stream=typeof(BmrExternalHints).Assembly.GetManifestResourceStream("Fantasia.BmrJa");
++        if(stream==null)return [];
++        using var gzip=new GZipStream(stream,CompressionMode.Decompress);
++        return JsonSerializer.Deserialize<Dictionary<string,string>>(gzip)??[];
++    });
++    public void Reset()
++    {
++        zone=duty=0; waitForCombatEnd=false; next=probe=0; modules=null; Stop("戦闘待機中");
++    }
++    private void Stop(string why){Active=false; Cues=Array.Empty<EncounterCue>(); Status=why;}
++    public void Refresh(long now,uint currentZone,uint cfc,bool inCombat,string playerName)
++    {
++        if(currentZone!=zone||cfc!=duty){Reset();zone=currentZone;duty=cfc;}
++        if(waitForCombatEnd){if(inCombat)return;waitForCombatEnd=false;}
++        if(!inCombat||zone==0||duty==0){Stop("戦闘待機中");next=0;return;}
++        if(now<next)return;
++        next=now+100;
++        if(now<probe && modules==null)return;
++        try
++        {
++            if(!reader.Available){Blocked(now,"BMR未接続またはIPC不足：標準通知に戻りました");return;}
++            if(modules==null||now>=probe)
++            {
++                if(reader.ApiVersion().Item1!=1){Blocked(now,"BMR API非互換：標準通知に戻りました");return;}
++                using var doc=JsonDocument.Parse(reader.GetForDuty(duty));
++                HashSet<string> valid=new(StringComparer.Ordinal);
++                foreach(var m in doc.RootElement.EnumerateArray())
++                    if(m.GetProperty("GroupID").GetUInt32()==duty&&m.GetProperty("CanLoad").GetBoolean()
++                        && m.GetProperty("Type").GetString() is {Length:>0} type)valid.Add(type);
++                modules=valid;probe=now+10000;
++            }
++            if(modules.Count==0){Stop("BMR未対応か無効：標準通知を表示");return;}
++            if(!reader.HasActiveModule() || reader.ActiveModuleType() is not string module || !modules.Contains(module))
++            {Stop("この戦闘のBMRモジュールは非アクティブ：標準通知を表示");return;}
++            var collected=new Dictionary<string,EncounterCue>(StringComparer.Ordinal);
++            void Add(string raw,bool risk,bool global,float? seconds=null)
++            {
++                if(string.IsNullOrWhiteSpace(raw))return;
++                var text=raw.Trim();
++                (string category,string ja)=text switch
++                {
++                    "Pass the tether to a statue!"=>("tether","像に線を渡す！"),
++                    "Raidwide" or "Raidwide damage incoming!"=>("raidwide","全体攻撃が来る"),
++                    "Tankbuster"=>("tank","タンク強攻撃"),
++                    "Stack!"=>("stack","頭割り！"), "Spread!"=>("spread","散開！"),
++                    "GTFO from spreads!"=>("spread","散開対象から離れる！"),
++                    "GTFO from aoe!"=>("avoid","攻撃範囲外へ！"),
++                    "About to be knocked into danger!"=>("knockback","危険地帯にノックバックされる！"),
++                    _=>("special",translations.Value.TryGetValue(text,out var value)?value:text)
++                };
++                const string bound="Destroy fetters on ";
++                if(text.StartsWith(bound,StringComparison.Ordinal)&&text.EndsWith('!')&&text.Length>bound.Length+1)
++                {
++                    string target=text[bound.Length..^1];
++                    category="kill";
++                    ja=target==playerName?"自分が拘束中：味方に解除してもらう！":target+" の拘束具を壊す！";
++                }
++                int priority=risk?90:global?60:10;
++                var cue=new EncounterCue(0,category,ja,priority,Remaining:seconds,Contextual:true);
++                if(!collected.TryGetValue(ja,out var prev))collected.Add(ja,cue);
++                else collected[ja]=prev with { Priority=Math.Max(prev.Priority,priority),Remaining=prev.Remaining??seconds };
++            }
++            foreach(var (text,risk) in reader.PlayerHints())Add(text,risk,false);
++            foreach(var text in reader.GlobalHints())Add(text,false,true);
++            var raidwide=reader.RaidwideIn();if(Visible(raidwide))Add("Raidwide",false,true,raidwide);
++            var tank=reader.TankbusterIn();if(Visible(tank))Add("Tankbuster",false,true,tank);
++            // Publish only after every call succeeded; a mid-frame unload never shows partial data.
++            Cues=collected.Values.OrderByDescending(c=>c.Priority).Take(7).ToArray();
++            Active=true;Status="BMRの戦闘判定を使用中（読み取り専用）";
++        }
++        catch(Exception){Blocked(now,"BMRの応答が途切れました：標準通知に戻りました");}
++    }
++    private static bool Visible(float seconds)=>float.IsFinite(seconds)&&seconds>=0&&seconds<=15;
++    private void Blocked(long now,string why){modules=null;probe=now+2000;Stop(why);}
++    public IEnumerable<FantasiaHudLine> HudRows(bool showRaidwide,bool showMechanic)
++    {
++        foreach(var cue in Cues)
++        {
++            bool raid=cue.Type=="raidwide";
++            if(raid?!showRaidwide:!showMechanic)continue;
++            string text=cue.Remaining is float t?$"残り{Math.Ceiling(t)}秒  {cue.Text}":cue.Text;
++            string icon=cue.Type switch {"raidwide"=>"全体攻撃","tank"=>"強攻撃","stack"=>"集合","spread"=>"散開","knockback"=>"ノックバック","avoid"=>"回避","tether"=>"線処理","kill"=>"優先撃破",_=>"ギミック"};
++            yield return new(text,cue.Priority==10?FantasiaHudTone.Normal:raid?FantasiaHudTone.Title:FantasiaHudTone.Warning,cue.Priority==10?"":icon);
++        }
++    }
++}
+diff --git a/FantasiaStandalone/Fantasia.csproj b/FantasiaStandalone/Fantasia.csproj
+index b6ca14d4d669d7e522c6d6892b40162e57a1af32..b8ed3b6a2d69a891299de629a1cd75d337f85aeb 100644
+--- a/FantasiaStandalone/Fantasia.csproj
++++ b/FantasiaStandalone/Fantasia.csproj
+@@ -32,6 +32,7 @@
+     <Reference Include="Lumina.Excel"><HintPath>$(DalamudLibPath)Lumina.Excel.dll</HintPath><Private>false</Private></Reference>
+     <EmbeddedResource Include="$(NavPatchPayload)" LogicalName="Fantasia.NavPatch.Detour.dll" Condition="'$(NavPatchPayload)'!=''"/>
+     <EmbeddedResource Include="$(NavPatchHelper)" LogicalName="Fantasia.NavPatch.Helper.exe" Condition="'$(NavPatchHelper)'!=''"/>
++    <EmbeddedResource Include="GuideData/bmr-ja.json.gz" LogicalName="Fantasia.BmrJa"/>
+     <EmbeddedResource Include="GuideData/catalog-ja.json.gz" LogicalName="Fantasia.GuideData.catalog-ja.json.gz"/>
+   </ItemGroup>
+ </Project>
+diff --git a/FantasiaStandalone/FantasiaCore.cs b/FantasiaStandalone/FantasiaCore.cs
+index 4ad7d217aa37a62199e34f3de071c180c93aaa1e..36ef40a5fae719fd86906f18a8720564e2f4577b 100644
+--- a/FantasiaStandalone/FantasiaCore.cs
++++ b/FantasiaStandalone/FantasiaCore.cs
+@@ -262,6 +262,8 @@ internal sealed class FantasiaSuite : IDisposable
+                 if (ImGui.BeginTabItem("攻略"))
+                 {
+                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
++                    dirty |= ImGui.Checkbox("外部BMRの戦闘通知を優先（読み取り専用）",ref _config.ExternalBmrHints);
++                    if(_config.ExternalBmrHints)ImGui.TextWrapped(_dutyGuide.BmrStatus);
+                     dirty |= ImGui.Checkbox("取得済みcactbot補足を使用",ref _config.CactbotEnabled);
+                     dirty |= ImGui.Checkbox("突入時の攻略メモ（CF選択時は手動）",ref _config.FinderGuide);
+                     dirty |= ImGui.Checkbox("CF攻略メモをネイティブUIで表示",ref _config.FinderNativeWindow);
+@@ -423,7 +425,11 @@ internal sealed class FantasiaSuite : IDisposable
+             List<FantasiaHudLine> rows = [];
+             HashSet<string> seen = [];
+             _present.Clear();
+-            foreach(var cue in _dutyGuide.CombatCues)
++            if(_dutyGuide.BmrPrimary)
++            {
++                foreach(var row in _dutyGuide.BmrRows())Add(row.Text,row.Tone,row.Cue);
++            }
++            else foreach(var cue in _dutyGuide.CombatCues)
+             {
+                 bool raidwide=cue.Type=="raidwide";
+                 if(raidwide&&!_config.ShowGlobalHints || !raidwide&&!_config.ShowMechanicHints)continue;
+diff --git a/FantasiaStandalone/FantasiaDutyGuide.cs b/FantasiaStandalone/FantasiaDutyGuide.cs
+index 272ef2e9af0063e2a2f5e2f79626051e53999c59..3eca5fc33736793f58f97c856f121a61701392e2 100644
+--- a/FantasiaStandalone/FantasiaDutyGuide.cs
++++ b/FantasiaStandalone/FantasiaDutyGuide.cs
+@@ -41,7 +41,11 @@ internal sealed class FantasiaDutyGuide: IDisposable
+     private long _lastLog;
+     private string _search="";
+     private uint _searchDuty, _lastFinderDuty;
+-    internal IReadOnlyList<EncounterCue> CombatCues=>_options.CactbotEnabled?_combinedCues:_tracker.Cues;
++    private readonly BmrExternalHints _external=new(new BmrDalamudReader());
++    internal bool BmrPrimary=>_options.ExternalBmrHints&&_external.Active;
++    internal string BmrStatus=>_external.Status;
++    internal IEnumerable<FantasiaHudLine> BmrRows()=>_external.HudRows(_options.ShowGlobalHints,_options.ShowMechanicHints);
++    internal IReadOnlyList<EncounterCue> CombatCues=>BmrPrimary?_external.Cues:_options.CactbotEnabled?_combinedCues:_tracker.Cues;
+     internal int GuideDataRevision=>_options.CactbotEnabled?_cactbot.Revision:-1;
+     internal FantasiaDutyGuide(FantasiaOptions options,FantasiaHud hud)
+     {
+@@ -54,15 +58,15 @@ internal sealed class FantasiaDutyGuide: IDisposable
+     }
+     private void Reset(uint cfc)
+     {
+-        _cfc=cfc;_progress.Enter(cfc,_catalog.Bosses(cfc).Count);
++        _external.Reset();_cfc=cfc;_progress.Enter(cfc,_catalog.Bosses(cfc).Count);
+         _manual=-1;_tracker.Clear();_cactEngine.Clear();_nativeCactbot.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];_nextScan=0;
+     }
+     private void OnStart(IDutyStateEventArgs _)=>Reset(Service.DutyState.ContentFinderCondition.RowId);
+     private void OnWipe(IDutyStateEventArgs _)
+     {
+-        _progress.Wipe();_tracker.Clear();_cactEngine.Clear();_nativeCactbot.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];
++        _external.Wipe();_progress.Wipe();_tracker.Clear();_cactEngine.Clear();_nativeCactbot.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];
+     }
+-    private void OnComplete(IDutyStateEventArgs _){_progress.Finish();_tracker.Clear();_cactEngine.Clear();_nativeCactbot.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];}
++    private void OnComplete(IDutyStateEventArgs _){_external.Reset();_progress.Finish();_tracker.Clear();_cactEngine.Clear();_nativeCactbot.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];}
+     private string DutyName(uint cfc)
+     {
+         if(!_dutyNames.TryGetValue(cfc,out var name))
+@@ -100,16 +104,26 @@ internal sealed class FantasiaDutyGuide: IDisposable
+         uint cfc=Service.DutyState.ContentFinderCondition.RowId;
+         UpdateEntryMemo(cfc);
+         if(cfc!=_cfc)Reset(cfc);
+-        if(cfc==0 || (!_catalog.Has(cfc)&&Imported(cfc).Count==0&&!_nativeCactbot.Has(Service.ClientState.TerritoryType)) || _progress.Ended || !Service.PlayerState.IsLoaded || Service.ClientState.IsPvP ||
++        if(cfc==0 || (!_options.ExternalBmrHints&&!_catalog.Has(cfc)&&Imported(cfc).Count==0&&!_nativeCactbot.Has(Service.ClientState.TerritoryType)) || _progress.Ended || !Service.PlayerState.IsLoaded || Service.ClientState.IsPvP ||
+             Service.Condition[ConditionFlag.BetweenAreas] || Service.ObjectTable.LocalPlayer is not {} player)
+-        { _tracker.Clear();_cactEngine.Clear();_nativeCactbot.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];return; }
++        { _external.Reset();_tracker.Clear();_cactEngine.Clear();_nativeCactbot.Clear();_entryAttack.ObserveAbilities(false);_markers.Observe(false);_combinedCues=[];return; }
+         long now=Environment.TickCount64;
+         if(now<_nextScan)return;
+         _nextScan=now+100;
+         uint zone=Service.ClientState.TerritoryType;
+-        var hints=_options.CactbotEnabled?_cactbot.Index?.ForZone(zone)??Array.Empty<CactbotHint>():Array.Empty<CactbotHint>();
+-        _cactEngine.SetRules(zone,_options.CactbotEnabled?_cactbot.Revision:-1,hints);
+-        bool native=_options.CactbotEnabled&&_nativeCactbot.Has(zone);
++        if(_options.ExternalBmrHints)
++        {
++            string name=player.Name.ToString();
++            // Global hints carry only a display name. Never call someone else "you" when names collide.
++            bool inOwnDuty=DutyZone(cfc)==zone;
++            if(Service.PartyList.Any(m=>m?.GameObject is IPlayerCharacter pc&&pc.EntityId!=player.EntityId&&pc.Name.ToString()==name))name="";
++            _external.Refresh(now,zone,cfc,inOwnDuty&&!player.IsDead&&Service.Condition[ConditionFlag.InCombat],name);
++        }
++        else _external.Reset();
++        bool useCactbot=!BmrPrimary&&_options.CactbotEnabled;
++        var hints=useCactbot?_cactbot.Index?.ForZone(zone)??Array.Empty<CactbotHint>():Array.Empty<CactbotHint>();
++        _cactEngine.SetRules(zone,useCactbot?_cactbot.Revision:-1,hints);
++        bool native=useCactbot&&_nativeCactbot.Has(zone);
+         if(!native)_nativeCactbot.Clear();
+         bool imported=native||hints.Any(h=>h.Live&&h.Rule!=null);
+         bool wantsAbilities=native||imported&&_cactEngine.Wants(CactbotEventKind.Ability);
+@@ -188,6 +202,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
+         }
+         _tracker.Update(_catalog.Bosses(cfc),_catalog.Trash(cfc),actors,
+             new(player.GameObjectId,player.EntityId,player.Position.X,player.Position.Z,Service.PlayerState.ClassJob.Value.Role==4),tethers);
++        if(BmrPrimary){_combinedCues=[];return;}
+         foreach(var ability in _entryAttack.TakeAbilities())
+         {
+             if(now-ability.Time>1000)continue;
+diff --git a/FantasiaStandalone/FantasiaOptions.cs b/FantasiaStandalone/FantasiaOptions.cs
+index a2028e366a8560ffa52001bad5903868f643cade..effefccee8650ee1ff15c766a2c7f311e400f86d 100644
+--- a/FantasiaStandalone/FantasiaOptions.cs
++++ b/FantasiaStandalone/FantasiaOptions.cs
+@@ -9,6 +9,7 @@ public sealed class FantasiaOptions
+     public int CrossbarY=68;
+     public int CrossbarBackground=45;
+     public bool Hints = true;
++    public bool ExternalBmrHints; // Optional: full BossModReborn must already be installed.
+     public bool CactbotEnabled=true;
+     public bool ShowGlobalHints=true;
+     public bool ShowMechanicHints=true;
+diff --git a/FantasiaStandalone/GuideData/bmr-ja.json.gz b/FantasiaStandalone/GuideData/bmr-ja.json.gz
+new file mode 100644
+index 0000000000000000000000000000000000000000..b6d6036a5839b78dc43b98f6aba0729c276d38c8
+GIT binary patch
+literal 22838
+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
+Z+%e<)Q)Biz`gi=}{{{BZvE@7-0RZ9nYQg{j
+
+literal 0
+HcmV?d00001
+
+diff --git a/tools/bmr-ipc-smoke/BmrIpcSmoke.csproj b/tools/bmr-ipc-smoke/BmrIpcSmoke.csproj
+new file mode 100644
+index 0000000000000000000000000000000000000000..1fff5015d42664a0fceaef41a6c91adce1fa528a
+--- /dev/null
++++ b/tools/bmr-ipc-smoke/BmrIpcSmoke.csproj
+@@ -0,0 +1,9 @@
++<Project Sdk="Microsoft.NET.Sdk">
++ <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
++ <ItemGroup>
++  <Compile Include="../../FantasiaStandalone/BmrExternalHints.cs;../../FantasiaStandalone/BmrDalamudReader.cs;../../FantasiaStandalone/FantasiaHud.cs;../../FantasiaStandalone/DutyEncounterTracker.cs;../../FantasiaStandalone/DutyGuideCatalog.cs;../../FantasiaStandalone/DutyGuideProgress.cs;../hud-smoke/Fakes.cs"/>
++  <Using Include="System.Numerics"/>
++  <None Update="bmr-v7.5.8.39-aery.jsonl" CopyToOutputDirectory="PreserveNewest"/>
++  <EmbeddedResource Include="../../FantasiaStandalone/GuideData/bmr-ja.json.gz" LogicalName="Fantasia.BmrJa"/>
++ </ItemGroup>
++</Project>
+diff --git a/tools/bmr-ipc-smoke/Program.cs b/tools/bmr-ipc-smoke/Program.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..c406db07cfe1cb04123cd119a0b07290dea376fe
+--- /dev/null
++++ b/tools/bmr-ipc-smoke/Program.cs
+@@ -0,0 +1,127 @@
++using System.Diagnostics;
++using System.Text.Json;
++using Fantasia;
++using Dalamud.Bindings.ImGui;
++using Dalamud.Plugin;
++
++const string prefix="BossModReborn.",R="BossMod.Heavensward.Dungeon.D03Aery.D031Rangda.D031Rangda",G="BossMod.Heavensward.Dungeon.D03Aery.D032Gyascutus.D032Gyascutus",N="BossMod.Heavensward.Dungeon.D03Aery.D033Nidhogg.D033Nidhogg";
++string active=R;
++long now=0;
++int major=1,calls=0,checks=0;
++bool enabled=true,throwGlobal=false;
++string localName="Hana Test";
++var fn=Service.PluginInterface.Functions;
++List<(string,bool)> pp=[];
++List<string> gg=[];
++float raid=float.MaxValue, tank=float.MaxValue;
++void Register()
++{
++    fn[prefix+"ApiVersion"]=(Func<(int,int)>)(()=>(major,0));
++    fn[prefix+"HasActiveModule"]=(Func<bool>)(()=>active.Length!=0);
++    fn[prefix+"ActiveModuleType"]=(Func<string?>)(()=>active);
++    fn[prefix+"Modules.GetForDuty"]=(Func<uint,string>)(c=>c==39?JsonSerializer.Serialize(new[]{R,G,N}.Select(t=>new{Type=t,GroupID=c,CanLoad=enabled})):"[]");
++    fn[prefix+"Hints.GetPlayerHints"]=(Func<List<(string Text,bool IsRisk)>>)(()=>{calls++;return [..pp];});
++    fn[prefix+"Hints.GetGlobalHints"]=(Func<List<string>>)(()=>!throwGlobal?[..gg]:throw new InvalidOperationException("simulated mid-frame unload"));
++    fn[prefix+"Hints.NextRaidwideDamageIn"]=(Func<float>)(()=>raid);
++    fn[prefix+"Hints.NextTankbusterDamageIn"]=(Func<float>)(()=>tank);
++}
++Register();
++var source=new BmrExternalHints(new BmrDalamudReader());
++using var hud=new FantasiaHud(new FakePlugin(),new FantasiaOptions{Icons=false});
++void Check(bool ok,string name){if(!ok)throw new Exception(name+"; "+source.Status);Console.WriteLine("OK "+name);checks++;}
++string[] Frame(bool fight=true,uint zone=1065,uint duty=39)
++{
++    source.Refresh(now+=100,zone,duty,fight,localName);
++    var rows=source.HudRows(true,true).ToArray();
++    ImGui.Texts.Clear(); ImGui.Rects.Clear();
++    hud.Combat(rows);
++    foreach(var row in rows)
++        if(!ImGui.Texts.Any(t=>t.Text.Contains(row.Text)))throw new Exception("Missing text in actual FantasiaHud.Combat: "+row.Text);
++    return rows.Select(r=>r.Text).ToArray();
++}
++bool Is(params string[] expected)=>Frame().SequenceEqual(expected);
++Check(Service.PluginInterface.Requested.Count==8&&Service.PluginInterface.Requested.ToHashSet().SetEquals(fn.Keys),"exact main 1.0 allowlist / signatures; no automation or configuration calls");
++pp=[("Pass the tether to a statue!",true)];Check(Is("像に線を渡す！"),"Rangda tether 6 self: provider text to actual FantasiaHud.Combat");
++pp=[];Check(Is()&&source.Active,"tether 6 other player / no borrowed self instruction");
++pp=[("Pass the tether to a statue!",true)];Frame();pp=[];Check(Is(),"tether removed: clear");
++Check(Is(),"3889 inside 8y safe: no extra precast message");
++pp=[("GTFO from aoe!",true)];Check(Is("攻撃範囲外へ！"),"3889 danger: generic published hint, no invented donut direction");
++pp=[];Check(Is(),"3889 cast end clears");
++active=G;pp=[("GTFO from aoe!",true)];Check(Is("攻撃範囲外へ！"),"30181 outside: generic zone warning");
++pp=[];Check(Is(),"MapEffect 0:0x00020001: upstream would clear; no distinct floor announcement");
++gg=["Raidwide"];raid=3.2f;Check(Is("残り4秒  全体攻撃が来る"),"31233 global and prediction semantically deduped");
++Check(!source.HudRows(false,true).Any(),"raidwide display filter");
++raid=float.MaxValue;gg=[];Check(Is(),"raidwide end clears both sources");
++pp=[("About to be knocked into danger!",true)];Check(Is("危険地帯にノックバックされる！"),"31234 dangerous landing");
++pp=[];Check(Is(),"31234 safe landing: no blanket warning");
++active=N;Check(Is(),"30203 cast by itself does not identify a fetter victim");
++gg=["Destroy fetters on Hana Test!"];Check(Is("自分が拘束中：味方に解除してもらう！"),"30204+3324 self name");
++gg=["Destroy fetters on Koh Test!"];Check(Is("Koh Test の拘束具を壊す！"),"30204+3324 other name retained");
++gg=["Destroy fetters on Hana Test!"];localName="";Check(Is("Hana Test の拘束具を壊す！"),"ambiguous duplicate player name stays neutral");localName="Hana Test";
++gg=[];Check(Is(),"3324 removed; global hint no longer reported");
++pp=[("Stack!",true)];Check(Is("頭割り！"),"30224 unsatisfied stack self or party target (public text has no target name)");
++pp=[("Stack!",false)];Check(Is("頭割り！")&&source.HudRows(true,true).Single().Tone==FantasiaHudTone.Normal&&source.HudRows(true,true).Single().Cue=="","30224 satisfied stack is not noisy");
++pp=[("Spread!",true)];Check(Is("散開！"),"30202 self marked");
++pp=[("GTFO from spreads!",true)];Check(Is("散開対象から離れる！"),"30202 other marked, inside radius");
++pp=[];Check(Is(),"30202 other marked, outside radius; end clears");
++pp=[("Do not stack behind Alpha!",true),("Do not stack behind Alpha!",true)];
++Check(Is("Do not stack behind Alpha!"),"unknown English preserved exactly / no wrong category / dedup");
++source.Wipe();Check(Is()&&!source.Active,"wipe blocks stale provider state even while combat flag remains on");
++Frame(false);pp=[];Check(Is()&&source.Active,"fresh pull after wipe");
++pp=[("Spread!",true)];Frame();Check(Frame(zone:7,duty:5).Length==0&&!source.Active,"zone+duty mismatch clears");
++Check(Frame().Length==1&&source.Active,"new instance reacquires matching duty");
++active=R;pp=[("Pass the tether to a statue!",true)];Check(Is("像に線を渡す！"),"module change atomically replaces old boss");
++active="Other.Duty";Check(Is()&&!source.Active,"stale active module from another duty rejected");active=R;
++throwGlobal=true;Check(Is()&&!source.Active,"mid-frame exception never publishes partial snapshot");
++throwGlobal=false;var old=calls;Check(Is()&&calls==old,"failure cooldown, no per-frame exception storm");now+=2500;Check(Is("像に線を渡す！"),"recover after reload");
++fn.Remove(prefix+"Hints.GetPlayerHints");Check(Is()&&!source.Active,"older/released BMR: missing capability -> fallback");
++Register();now+=2200;Check(Is("像に線を渡す！"),"reconnect");
++fn.Clear();Check(Is()&&!source.Active,"full disconnect, no ghost");
++Register();major=2;now+=2100;Check(Is()&&!source.Active,"API major mismatch");major=1;
++enabled=false;now+=2500;Check(Is()&&!source.Active,"disabled duty is not force-enabled");enabled=true;
++now+=11000;pp=[];gg=[];raid=tank=float.NaN;Check(Is()&&source.Active,"NaN filtered; provider available+empty distinct from fallback");
++
++// Produced by experiment ③ invoking actual release BMR boss code with synthetic world events.
++// Replay ONLY the observed public payload shape across the main-branch IPC contract; the
++// stock DLL used for the trace does not publish the required endpoints. Not a live IPC test.
++source.Reset(); float noPrediction=float.MaxValue; raid=tank=noPrediction;
++int replayFrames=0;
++foreach(var line in File.ReadLines(Path.Combine(AppContext.BaseDirectory,"bmr-v7.5.8.39-aery.jsonl")))
++{
++    using var d=JsonDocument.Parse(line);
++    var label=d.RootElement.GetProperty("label").GetString()!;
++    var r=d.RootElement.GetProperty("r");
++    active=r.GetProperty("Module").GetString() switch {"D031Rangda"=>R,"D032Gyascutus"=>G,"D033Nidhogg"=>N,_=>""};
++    pp=r.GetProperty("Raid").EnumerateArray().Select(e=>e.GetString()!.Split('|')).Select(a=>(a[0],a[1]=="risk")).ToList();
++    gg=r.GetProperty("Global").EnumerateArray().Select(e=>e.GetString()!).ToList();
++    localName=label.EndsWith(".viewAsTarget")?"Bob":"Alice";
++    var expected=label switch
++    {
++        "rangda.self" or "rangda.other.local2"=>"像に線を渡す！",
++        "rangda.donut.outside" or "gyascutus.gas" or "gyascutus.gas.castend" or "gyascutus.floor.unsupported"=>"攻撃範囲外へ！",
++        "gyascutus.bellow"=>"全体攻撃が来る",
++        "gyascutus.slam.unsafe"=>"危険地帯にノックバックされる！",
++        "nidhogg.fetters.other"=>"Bob の拘束具を壊す！",
++        "nidhogg.fetters.other.viewAsTarget" or "nidhogg.fetters.self"=>"自分が拘束中：味方に解除してもらう！",
++        "nidhogg.stack" or "nidhogg.stack.target" or "prewipe" or "prezone"=>"頭割り！",
++        "nidhogg.spread.self"=>"散開！","nidhogg.spread.other"=>"散開対象から離れる！",_=>""
++    };
++    if(label=="wipe")source.Wipe();
++    if(label=="zone")source.Reset();
++    var actual=Frame(fight:label!="wipe"&&label!="zone");
++    if(!actual.SequenceEqual(expected==""?Array.Empty<string>():[expected]))throw new Exception("real BMR synthetic trace→contract→HUD mismatch: "+label);
++    replayFrames++;
++}
++Check(replayFrames==35,"cross-check 35/35: actual BMR decision trace from artificial events → mock IPC → real adapter/HUD");
++active=N;source.Reset(); localName="Hana Test";
++
++pp=[("Spread!",true)];raid=3.2f;gg=["Raidwide"];Frame();
++void Iterate(){source.Refresh(now+=100,1065,39,true,"Hana Test");ImGui.Texts.Clear();ImGui.Rects.Clear();hud.Combat(source.HudRows(true,true).ToArray());}
++for(var i=0;i<500;i++)Iterate();
++GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
++long[] samples=new long[10000];var before=GC.GetAllocatedBytesForCurrentThread();var sw=Stopwatch.StartNew();
++for(var i=0;i<10000;i++){var t=Stopwatch.GetTimestamp();Iterate();samples[i]=Stopwatch.GetTimestamp()-t;}
++sw.Stop();Array.Sort(samples);
++double Us(int i)=>samples[i]*1e6/Stopwatch.Frequency;
++using var proc=Process.GetCurrentProcess();
++Console.WriteLine($"RESULT {checks} checks via fake Dalamud wire + real reader/adapter/HUD + fake ImGui; NOT in-game or actual BMR replay. Benchmark: iterations=10000 warmup=500 elapsed_ms={sw.Elapsed.TotalMilliseconds:F2} us_per_snapshot={sw.Elapsed.TotalMicroseconds/10000:F2} median_us={Us(5000):F2} p95_us={Us(9500):F2} p99_us={Us(9900):F2} allocated_bytes_per_snapshot={(GC.GetAllocatedBytesForCurrentThread()-before)/10000} process_peak_rss_bytes={proc.PeakWorkingSet64}");
+diff --git a/tools/bmr-ipc-smoke/README.md b/tools/bmr-ipc-smoke/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..210a18e87eae9c3bf1119b5ccb0600aef2cd7db3
+--- /dev/null
++++ b/tools/bmr-ipc-smoke/README.md
+@@ -0,0 +1,45 @@
++# ④ フルBMR → 読み取り専用IPC → Fantasia HUD
++
++比較用。設定「攻略 → 外部BMRの戦闘通知を優先（読み取り専用）」で有効化する。初期設定は従来通り。戦闘の判定は別プラグインのBMRに任せ、Fantasiaは翻訳とHUDだけを担う。BMRのインストールや設定・有効化・移動・戦闘を制御するコードはない。ACT、Electron、外部オーバーレイは不要。ただしBMR自身のUIと起動負荷はBMR側のまま。
++
++**そのまま採用できない理由**：[公式配信マニフェスト](https://github.com/FFXIV-CombatReborn/CombatRebornRepo/blob/e95361b5f9304cdf41a9cea5f36fd94bfce1ea64/pluginmaster.json)の安定版7.5.8.39にヒント読み出しIPCが存在しない。[安定タグのIPCソース](https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/2851935a97a0774b7a75a91376ec883aa4c65d36/BossMod/Integrations)と実配布DLLで `ApiVersion`, `Modules.GetForDuty`, `Hints.GetPlayerHints`, `Hints.GetGlobalHints` の欠落を照合。一方、[開発版 5fba58d](https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/5fba58d03872988513fbb9e96e6d4f7a9c628daa/BossMod/Integrations)は全ての型と機能が揃う。安定版の利用者は従来のFantasia通知へのフォールバックになる。公式リリースを待つか、互換ビルドを別途配布する必要がある。
++
++[安定版公式ZIP](https://github.com/FFXIV-CombatReborn/BossmodReborn/releases/download/7.5.8.39/latest.zip)は23,283,140 bytes (22.20 MiB)、展開122,343,933 bytes (116.68 MiB) / 5ファイル、DLL本体114,779,136 bytes。ZIP SHA256 b1b3a44f51158e291f5dc0471b915ee112b910d25e4ad9735445d301224532a8。ディスク容量であってRAMではない。[フルBMR](https://github.com/FFXIV-CombatReborn/BossmodReborn/blob/5fba58d03872988513fbb9e96e6d4f7a9c628daa/BossMod/Plugin/Plugin.cs)はワールド状態、独自描画・UI、プランナー、AI・移動・アクション監視等も初期化する。Fantasiaから変更はしないが、ロードコストは取り除けない。実ゲーム中の追加CPUとRSSは未測定。
++
++## 実装
++
++|購読する読み取り専用IPC（接頭辞 BossModReborn.）|シグネチャ|
++|---|---|
++|ApiVersion|( ) → (int,int)|
++|Modules.GetForDuty|CFC:uint → JSON:string（Type / GroupID / CanLoad）|
++|HasActiveModule、ActiveModuleType|( ) → bool、string?|
++|Hints.GetPlayerHints、Hints.GetGlobalHints|( ) → List&lt;(string Text,bool IsRisk)&gt;、List&lt;string&gt;|
++|Hints.NextRaidwideDamageIn、Hints.NextTankbusterDamageIn|( ) → float秒（float.MaxValueは予測なし）|
++
++100msごとに更新。CFC・ゾーン・アクティブなボス型が一致したときだけBMR優先。ヒントが空なら空とみなし、重複するエンジンから推測で補わない。全部正常に読み終わって初めて一括表示する。欠落・旧版・例外時は状態をクリアし、通常経路へ戻す。例外のリトライは2秒おき。フェーズ変更・全滅・エリア変更に注意。現在の判断で要対応でない個人ヒントは通常色、SEなし。既存日本語辞書と拘束された人の名前の動的テンプレートを用い、知らない英文は誤訳せず原文のまま。同名がいたら「自分」と特定しない。
++
++## ドラゴンズエアリー（zone 1065 / CFC 39）
++
++|状況|表示の強み／限界|
++|---|---|
++|ランダ：自分の線6 / 他人の線 / 解除|「像に線を渡す！」 / 無表示 / 消える。|
++|雷放射3889：ドーナツ範囲内 / ボス足元|「攻撃範囲外へ！」 / 無表示。技名や「内側へ」、全員への事前予告はテキストIPCからは得られない。|
++|グヤスクトゥス：30181外周 / 詠唱終了 / 床変化|外周は「攻撃範囲外へ！」。詠唱終了だけでは警告継続、MapEffect 0x00=0x00020001後に消える。床の変化説明は出ない。|
++|全体31233 / 吹き飛ばし31234|全体攻撃 / 危険地点に着地する人だけ「危険地帯にノックバックされる！」。|
++|ニーズヘッグ：30203だけ / 30204のみ / 3324のみ|拘束ヒントは出ない。30204で対象が決まり3324がついて初めて自分の拘束／他人の名前入り救出案内を出せる。解除で消える。|
++|頭割り30224 / 散開30202|頭割りは対象名までは出ない。散開は自分がマークされた場合／他人のマーク範囲にいる場合／他人の範囲外で表示を区別する。|
++|詠唱終了、全滅、エリア変更|消えることを試験。|
++
++[上流ボス判定コード](https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/5fba58d03872988513fbb9e96e6d4f7a9c628daa/BossMod/Modules/Heavensward/Dungeon/D03Aery)および該当する共通危険域・ノックバック・避けられない攻撃・頭割り/散開のソースは安定タグから調査mainまで同一。
++
++## 再現・証拠の境界
++
++.NET 10: `dotnet run --project tools/bmr-ipc-smoke -c Release`。
++- 読み取り専用購読8個・型・例外/接続消失/再接続/旧版/リセット/危険時以外の表示・重複等を、手作りの応答で試験。
++- さらに案③が**実BMR 7.5.8.39 DLL**に人工のゲームイベントを入れた35フレームの出力から取得した `bmr-v7.5.8.39-aery.jsonl` を、モックのIPC輸送に載せて実アダプタ・本物のFantasiaHud.Combatを通し、描画された文字を疑似ImGuiで比較。英語ヒントは変造せず公開型へ詰め替え、視点・稼働モジュール型を復元。予測秒数は別の契約テスト。これは**実際のBMR判定＋模擬輸送**であり、安定版にIPCがある証拠ではない。Windowsゲーム上で二つのプラグインを接続したテストはしていない。
++- `pack-ja.py` がリポジトリに既存の `Localization/ja.json` から原文と違う訳のみを採用し、時刻固定のGZip辞書を生成する（22,838 bytes）。既存の著作権表記は維持する。
++
++### 検証結果 (Release, 2026-12-29)
++40の独立契約チェックと35フレーム全一致チェック1件、計41件通過。ファイル `last-results.txt` を参照。100ms相当ごとに2通知をポーリングする単一プロセスで、500回ウォームアップ後10,000回（模擬IPC + 本物の変換・HUD + 模擬描画）。中央値6.15µs、p95 20.31µs、p99 436.46µs、総時間746.57ms、テスト全体ピークRSS 55,308,288 bytes、割当1,724 bytes/回。共有環境での一測定であり、実BMR本体/Dalamud/ゲームの時間・メモリ、またはFPSではない。対応するSDK参照でFantasiaStandalone Releaseコンパイルも行った。同じベース/ビルド条件・任意の別機能の埋込なしで試算したFantasia.dllは550,912→583,680 bytes（+32,768 bytes、既存訳辞書の圧縮分を含む）。配布はしていない。
++
++同じツリーの回帰テスト: duty-guide/Smoke、hud-smoke（32件）、config-smoke（78件）も通過。
+diff --git a/tools/bmr-ipc-smoke/Wire.cs b/tools/bmr-ipc-smoke/Wire.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..548468df60eed12aa0866fe4b5ce8840aa7d4cf7
+--- /dev/null
++++ b/tools/bmr-ipc-smoke/Wire.cs
+@@ -0,0 +1,22 @@
++using Dalamud.Plugin.Ipc;
++namespace Dalamud.Plugin.Ipc
++{
++    interface ICallGateSubscriber<T>{bool HasFunction{get;}T InvokeFunc();}
++    interface ICallGateSubscriber<A,T>{bool HasFunction{get;}T InvokeFunc(A arg);}
++}
++namespace Fantasia
++{
++    sealed class Log {public void Error(Exception error,string msg)=>Console.Error.WriteLine(msg+": "+error.Message);}
++    static class Service {public static readonly Log Logger=new(); public static readonly FakeWire PluginInterface=new();}
++    sealed class FakeWire
++    {
++        public readonly Dictionary<string,Delegate> Functions=[];
++        public readonly List<string> Requested=[];
++        public ICallGateSubscriber<T> GetIpcSubscriber<T>(string name){Requested.Add(name);return new NoArg<T>(this,name);}
++        public ICallGateSubscriber<A,T> GetIpcSubscriber<A,T>(string name){Requested.Add(name);return new Arg<A,T>(this,name);}
++        private sealed class NoArg<T>(FakeWire wire,string name):ICallGateSubscriber<T>
++        {public bool HasFunction=>wire.Functions.TryGetValue(name,out var f)&&f is Func<T>;public T InvokeFunc()=>((Func<T>)wire.Functions[name])();}
++        private sealed class Arg<A,T>(FakeWire wire,string name):ICallGateSubscriber<A,T>
++        {public bool HasFunction=>wire.Functions.TryGetValue(name,out var f)&&f is Func<A,T>;public T InvokeFunc(A arg)=>((Func<A,T>)wire.Functions[name])(arg);}
++    }
++}
+diff --git a/tools/bmr-ipc-smoke/bmr-v7.5.8.39-aery.jsonl b/tools/bmr-ipc-smoke/bmr-v7.5.8.39-aery.jsonl
+new file mode 100644
+index 0000000000000000000000000000000000000000..29e5d02bc2f685a5a9a8d6b2c79e334495cacc0f
+--- /dev/null
++++ b/tools/bmr-ipc-smoke/bmr-v7.5.8.39-aery.jsonl
+@@ -0,0 +1,35 @@
++{"label":"rangda.self","r":{"Module":"D031Rangda","Raid":["Pass the tether to a statue!|risk"],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":["Pass the tether to a statue!|risk"],"Global":[]},"jaRaid":[{"text":"\u50CF\u306B\u7DDA\u3092\u6E21\u3059\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"rangda.other","r":{"Module":"D031Rangda","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"rangda.other.local2","r":{"Module":"D031Rangda","Raid":["Pass the tether to a statue!|risk"],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":["Pass the tether to a statue!|risk"],"Global":[]},"jaRaid":[{"text":"\u50CF\u306B\u7DDA\u3092\u6E21\u3059\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"rangda.clear","r":{"Module":"D031Rangda","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"rangda.donut.outside","r":{"Module":"D031Rangda","Raid":["GTFO from aoe!|risk"],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":["GTFO from aoe!|risk"],"Global":[]},"jaRaid":[{"text":"\u653B\u6483\u7BC4\u56F2\u5916\u3078\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"rangda.donut.inside","r":{"Module":"D031Rangda","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"rangda.castend","r":{"Module":"D031Rangda","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"gyascutus.gas","r":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"jaRaid":[{"text":"\u653B\u6483\u7BC4\u56F2\u5916\u3078\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"gyascutus.gas.castend","r":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"jaRaid":[{"text":"\u653B\u6483\u7BC4\u56F2\u5916\u3078\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"gyascutus.floor.unsupported","r":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"jaRaid":[{"text":"\u653B\u6483\u7BC4\u56F2\u5916\u3078\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"gyascutus.floor.extended","r":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"gyascutus.nowshrunk","r":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"gyascutus.bellow","r":{"Module":"D032Gyascutus","Raid":[],"Global":["Raidwide"]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":[],"Global":["Raidwide"]},"jaRaid":[],"jaGlobal":["\u5168\u4F53\u653B\u6483"]}}
++{"label":"gyascutus.slam.unsafe","r":{"Module":"D032Gyascutus","Raid":["About to be knocked into danger!|risk"],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":["About to be knocked into danger!|risk"],"Global":[]},"jaRaid":[{"text":"\u5371\u967A\u5730\u5E2F\u306B\u30CE\u30C3\u30AF\u30D0\u30C3\u30AF\u3055\u308C\u308B\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"gyascutus.slam.safe","r":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"gyascutus.castend","r":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.30203","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.status.only","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.cast.only","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.fetters.other","r":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Bob!"]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Bob!"]},"jaRaid":[],"jaGlobal":["Bob \u306E\u62D8\u675F\u5177\u3092\u58CA\u3059\uFF01"]}}
++{"label":"nidhogg.fetters.other.viewAsTarget","r":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Bob!"]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Bob!"]},"jaRaid":[],"jaGlobal":["Bob \u306E\u62D8\u675F\u5177\u3092\u58CA\u3059\uFF01"]}}
++{"label":"nidhogg.fetters.clear","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.fetters.self","r":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Alice!"]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Alice!"]},"jaRaid":[],"jaGlobal":["Alice \u306E\u62D8\u675F\u5177\u3092\u58CA\u3059\uFF01"]}}
++{"label":"nidhogg.fetters.clear2","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.stack","r":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"jaRaid":[{"text":"\u982D\u5272\u308A\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"nidhogg.stack.target","r":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"jaRaid":[{"text":"\u982D\u5272\u308A\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"nidhogg.spread.self","r":{"Module":"D033Nidhogg","Raid":["Spread!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["Spread!|risk"],"Global":[]},"jaRaid":[{"text":"\u6563\u958B\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"nidhogg.spread.other","r":{"Module":"D033Nidhogg","Raid":["GTFO from spreads!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["GTFO from spreads!|risk"],"Global":[]},"jaRaid":[{"text":"\u6563\u958B\u5BFE\u8C61\u304B\u3089\u96E2\u308C\u308B\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"nidhogg.spread.other.safe","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.castend","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"prewipe","r":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"jaRaid":[{"text":"\u982D\u5272\u308A\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"wipe","r":{"Module":"","Raid":[],"Global":[]},"ja":{"raw":{"Module":"","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"repull","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"prezone","r":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"jaRaid":[{"text":"\u982D\u5272\u308A\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"zone","r":{"Module":"","Raid":[],"Global":[]},"ja":{"raw":{"Module":"","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
+diff --git a/tools/bmr-ipc-smoke/last-results.txt b/tools/bmr-ipc-smoke/last-results.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..a5c32cfa2c5d729fae7c73db97babe61b67ace5b
+--- /dev/null
++++ b/tools/bmr-ipc-smoke/last-results.txt
+@@ -0,0 +1,42 @@
++OK exact main 1.0 allowlist / signatures; no automation or configuration calls
++OK Rangda tether 6 self: provider text to actual FantasiaHud.Combat
++OK tether 6 other player / no borrowed self instruction
++OK tether removed: clear
++OK 3889 inside 8y safe: no extra precast message
++OK 3889 danger: generic published hint, no invented donut direction
++OK 3889 cast end clears
++OK 30181 outside: generic zone warning
++OK MapEffect 0:0x00020001: upstream would clear; no distinct floor announcement
++OK 31233 global and prediction semantically deduped
++OK raidwide display filter
++OK raidwide end clears both sources
++OK 31234 dangerous landing
++OK 31234 safe landing: no blanket warning
++OK 30203 cast by itself does not identify a fetter victim
++OK 30204+3324 self name
++OK 30204+3324 other name retained
++OK ambiguous duplicate player name stays neutral
++OK 3324 removed; global hint no longer reported
++OK 30224 unsatisfied stack self or party target (public text has no target name)
++OK 30224 satisfied stack is not noisy
++OK 30202 self marked
++OK 30202 other marked, inside radius
++OK 30202 other marked, outside radius; end clears
++OK unknown English preserved exactly / no wrong category / dedup
++OK wipe blocks stale provider state even while combat flag remains on
++OK fresh pull after wipe
++OK zone+duty mismatch clears
++OK new instance reacquires matching duty
++OK module change atomically replaces old boss
++OK stale active module from another duty rejected
++OK mid-frame exception never publishes partial snapshot
++OK failure cooldown, no per-frame exception storm
++OK recover after reload
++OK older/released BMR: missing capability -> fallback
++OK reconnect
++OK full disconnect, no ghost
++OK API major mismatch
++OK disabled duty is not force-enabled
++OK NaN filtered; provider available+empty distinct from fallback
++OK cross-check 35/35: actual BMR decision trace from artificial events → mock IPC → real adapter/HUD
++RESULT 41 checks via fake Dalamud wire + real reader/adapter/HUD + fake ImGui; NOT in-game or actual BMR replay. Benchmark: iterations=10000 warmup=500 elapsed_ms=746.57 us_per_snapshot=74.66 median_us=6.15 p95_us=20.31 p99_us=436.46 allocated_bytes_per_snapshot=1724 process_peak_rss_bytes=55308288
+diff --git a/tools/bmr-ipc-smoke/pack-ja.py b/tools/bmr-ipc-smoke/pack-ja.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..46b7792d8b72615b2c6f3a37f631166e04817b18
+--- /dev/null
++++ b/tools/bmr-ipc-smoke/pack-ja.py
+@@ -0,0 +1,8 @@
++"""Reproduce the optional embedded dictionary from this repo's authored Japanese translations."""
++from pathlib import Path
++import gzip,json
++root=Path(__file__).resolve().parents[2]
++source=json.loads((root/'Localization/ja.json').read_text())
++text=json.dumps({k:v for k,v in source.items() if k!=v}, ensure_ascii=False, sort_keys=True, separators=(',',':')).encode()
++with (root/'FantasiaStandalone/GuideData/bmr-ja.json.gz').open('wb') as out:
++ with gzip.GzipFile(fileobj=out,filename='',mode='wb',mtime=0) as z: z.write(text)

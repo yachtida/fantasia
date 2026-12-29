@@ -1,0 +1,1745 @@
+diff --git a/experiments/rules-localization/.gitignore b/experiments/rules-localization/.gitignore
+new file mode 100644
+index 0000000..c94194b
+--- /dev/null
++++ b/experiments/rules-localization/.gitignore
+@@ -0,0 +1,3 @@
++bin/
++obj/
++node_modules/
+diff --git a/experiments/rules-localization/BmrReplay.cs b/experiments/rules-localization/BmrReplay.cs
+new file mode 100644
+index 0000000..6cdb464
+--- /dev/null
++++ b/experiments/rules-localization/BmrReplay.cs
+@@ -0,0 +1,20 @@
++using System.Text.Json;
++namespace BossMod;
++internal static class BmrReplay{
++ public static void Verify(string path){
++  var rows=File.ReadAllLines(path).Select(line=>JsonDocument.Parse(line).RootElement.Clone()).Where(row=>row.TryGetProperty("label",out _)).ToDictionary(row=>row.GetProperty("label").GetString()!);
++  int present=0,absent=0;void Positive(string label,string channel,string expected,bool? risk=null){
++   var arr=rows[label].GetProperty("r").GetProperty(channel).EnumerateArray();var yes=false;
++   foreach(var i in arr){var str=i.GetString()!;int sep=str.LastIndexOf('|');bool? actual=sep<0?null:str[(sep+1)..]=="risk";
++   string ja=Ja.Render(sep<0?str:str[..sep]);if(ja==expected&&actual==risk)yes=true;}
++   if(!yes)throw new Exception(label);present++;
++  }
++  void Empty(string label){var r=rows[label].GetProperty("r");if(r.GetProperty("Raid").GetArrayLength()!=0||r.GetProperty("Global").GetArrayLength()!=0)throw new Exception(label);absent++;}
++  Positive("rangda.self","Raid","像に線を渡す！",true);Empty("rangda.other");Empty("rangda.clear");
++  Positive("rangda.donut.outside","Raid","攻撃範囲外へ！",true);Empty("rangda.donut.inside");
++  Positive("gyascutus.bellow","Global","全体攻撃");Positive("gyascutus.slam.unsafe","Raid","危険地帯にノックバックされる！",true);Empty("gyascutus.slam.safe");
++  Positive("nidhogg.fetters.other","Global","Bob の拘束具を壊す！");Positive("nidhogg.fetters.self","Global","Alice の拘束具を壊す！");Empty("nidhogg.status.only");Empty("nidhogg.cast.only");Empty("nidhogg.fetters.clear");
++  Positive("nidhogg.stack","Raid","頭割り！",true);Positive("nidhogg.spread.self","Raid","散開！",true);Positive("nidhogg.spread.other","Raid","散開対象から離れる！",true);Empty("nidhogg.spread.other.safe");Empty("wipe");Empty("zone");
++  Console.WriteLine($"PASS {present} actual BMR human-text outputs and {absent} silent cases through localization boundary (offline third-option replay, not in-game).");
++ }
++}
+diff --git a/experiments/rules-localization/CACTBOT-LICENSE.txt b/experiments/rules-localization/CACTBOT-LICENSE.txt
+new file mode 100644
+index 0000000..8c4e94d
+--- /dev/null
++++ b/experiments/rules-localization/CACTBOT-LICENSE.txt
+@@ -0,0 +1,216 @@
++
++                                 Apache License
++                           Version 2.0, January 2004
++                        http://www.apache.org/licenses/
++
++   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
++
++   1. Definitions.
++
++      "License" shall mean the terms and conditions for use, reproduction,
++      and distribution as defined by Sections 1 through 9 of this document.
++
++      "Licensor" shall mean the copyright owner or entity authorized by
++      the copyright owner that is granting the License.
++
++      "Legal Entity" shall mean the union of the acting entity and all
++      other entities that control, are controlled by, or are under common
++      control with that entity. For the purposes of this definition,
++      "control" means (i) the power, direct or indirect, to cause the
++      direction or management of such entity, whether by contract or
++      otherwise, or (ii) ownership of fifty percent (50%) or more of the
++      outstanding shares, or (iii) beneficial ownership of such entity.
++
++      "You" (or "Your") shall mean an individual or Legal Entity
++      exercising permissions granted by this License.
++
++      "Source" form shall mean the preferred form for making modifications,
++      including but not limited to software source code, documentation
++      source, and configuration files.
++
++      "Object" form shall mean any form resulting from mechanical
++      transformation or translation of a Source form, including but
++      not limited to compiled object code, generated documentation,
++      and conversions to other media types.
++
++      "Work" shall mean the work of authorship, whether in Source or
++      Object form, made available under the License, as indicated by a
++      copyright notice that is included in or attached to the work
++      (an example is provided in the Appendix below).
++
++      "Derivative Works" shall mean any work, whether in Source or Object
++      form, that is based on (or derived from) the Work and for which the
++      editorial revisions, annotations, elaborations, or other modifications
++      represent, as a whole, an original work of authorship. For the purposes
++      of this License, Derivative Works shall not include works that remain
++      separable from, or merely link (or bind by name) to the interfaces of,
++      the Work and Derivative Works thereof.
++
++      "Contribution" shall mean any work of authorship, including
++      the original version of the Work and any modifications or additions
++      to that Work or Derivative Works thereof, that is intentionally
++      submitted to Licensor for inclusion in the Work by the copyright owner
++      or by an individual or Legal Entity authorized to submit on behalf of
++      the copyright owner. For the purposes of this definition, "submitted"
++      means any form of electronic, verbal, or written communication sent
++      to the Licensor or its representatives, including but not limited to
++      communication on electronic mailing lists, source code control systems,
++      and issue tracking systems that are managed by, or on behalf of, the
++      Licensor for the purpose of discussing and improving the Work, but
++      excluding communication that is conspicuously marked or otherwise
++      designated in writing by the copyright owner as "Not a Contribution."
++
++      "Contributor" shall mean Licensor and any individual or Legal Entity
++      on behalf of whom a Contribution has been received by Licensor and
++      subsequently incorporated within the Work.
++
++   2. Grant of Copyright License. Subject to the terms and conditions of
++      this License, each Contributor hereby grants to You a perpetual,
++      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++      copyright license to reproduce, prepare Derivative Works of,
++      publicly display, publicly perform, sublicense, and distribute the
++      Work and such Derivative Works in Source or Object form.
++
++   3. Grant of Patent License. Subject to the terms and conditions of
++      this License, each Contributor hereby grants to You a perpetual,
++      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++      (except as stated in this section) patent license to make, have made,
++      use, offer to sell, sell, import, and otherwise transfer the Work,
++      where such license applies only to those patent claims licensable
++      by such Contributor that are necessarily infringed by their
++      Contribution(s) alone or by combination of their Contribution(s)
++      with the Work to which such Contribution(s) was submitted. If You
++      institute patent litigation against any entity (including a
++      cross-claim or counterclaim in a lawsuit) alleging that the Work
++      or a Contribution incorporated within the Work constitutes direct
++      or contributory patent infringement, then any patent licenses
++      granted to You under this License for that Work shall terminate
++      as of the date such litigation is filed.
++
++   4. Redistribution. You may reproduce and distribute copies of the
++      Work or Derivative Works thereof in any medium, with or without
++      modifications, and in Source or Object form, provided that You
++      meet the following conditions:
++
++      (a) You must give any other recipients of the Work or
++          Derivative Works a copy of this License; and
++
++      (b) You must cause any modified files to carry prominent notices
++          stating that You changed the files; and
++
++      (c) You must retain, in the Source form of any Derivative Works
++          that You distribute, all copyright, patent, trademark, and
++          attribution notices from the Source form of the Work,
++          excluding those notices that do not pertain to any part of
++          the Derivative Works; and
++
++      (d) If the Work includes a "NOTICE" text file as part of its
++          distribution, then any Derivative Works that You distribute must
++          include a readable copy of the attribution notices contained
++          within such NOTICE file, excluding those notices that do not
++          pertain to any part of the Derivative Works, in at least one
++          of the following places: within a NOTICE text file distributed
++          as part of the Derivative Works; within the Source form or
++          documentation, if provided along with the Derivative Works; or,
++          within a display generated by the Derivative Works, if and
++          wherever such third-party notices normally appear. The contents
++          of the NOTICE file are for informational purposes only and
++          do not modify the License. You may add Your own attribution
++          notices within Derivative Works that You distribute, alongside
++          or as an addendum to the NOTICE text from the Work, provided
++          that such additional attribution notices cannot be construed
++          as modifying the License.
++
++      You may add Your own copyright statement to Your modifications and
++      may provide additional or different license terms and conditions
++      for use, reproduction, or distribution of Your modifications, or
++      for any such Derivative Works as a whole, provided Your use,
++      reproduction, and distribution of the Work otherwise complies with
++      the conditions stated in this License.
++
++   5. Submission of Contributions. Unless You explicitly state otherwise,
++      any Contribution intentionally submitted for inclusion in the Work
++      by You to the Licensor shall be under the terms and conditions of
++      this License, without any additional terms or conditions.
++      Notwithstanding the above, nothing herein shall supersede or modify
++      the terms of any separate license agreement you may have executed
++      with Licensor regarding such Contributions.
++
++   6. Trademarks. This License does not grant permission to use the trade
++      names, trademarks, service marks, or product names of the Licensor,
++      except as required for reasonable and customary use in describing the
++      origin of the Work and reproducing the content of the NOTICE file.
++
++   7. Disclaimer of Warranty. Unless required by applicable law or
++      agreed to in writing, Licensor provides the Work (and each
++      Contributor provides its Contributions) on an "AS IS" BASIS,
++      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
++      implied, including, without limitation, any warranties or conditions
++      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
++      PARTICULAR PURPOSE. You are solely responsible for determining the
++      appropriateness of using or redistributing the Work and assume any
++      risks associated with Your exercise of permissions under this License.
++
++   8. Limitation of Liability. In no event and under no legal theory,
++      whether in tort (including negligence), contract, or otherwise,
++      unless required by applicable law (such as deliberate and grossly
++      negligent acts) or agreed to in writing, shall any Contributor be
++      liable to You for damages, including any direct, indirect, special,
++      incidental, or consequential damages of any character arising as a
++      result of this License or out of the use or inability to use the
++      Work (including but not limited to damages for loss of goodwill,
++      work stoppage, computer failure or malfunction, or any and all
++      other commercial damages or losses), even if such Contributor
++      has been advised of the possibility of such damages.
++
++   9. Accepting Warranty or Additional Liability. While redistributing
++      the Work or Derivative Works thereof, You may choose to offer,
++      and charge a fee for, acceptance of support, warranty, indemnity,
++      or other liability obligations and/or rights consistent with this
++      License. However, in accepting such obligations, You may act only
++      on Your own behalf and on Your sole responsibility, not on behalf
++      of any other Contributor, and only if You agree to indemnify,
++      defend, and hold each Contributor harmless for any liability
++      incurred by, or claims asserted against, such Contributor by reason
++      of your accepting any such warranty or additional liability.
++
++   END OF TERMS AND CONDITIONS
++
++   APPENDIX: How to apply the Apache License to your work.
++
++      To apply the Apache License to your work, attach the following
++      boilerplate notice, with the fields enclosed by brackets "[]"
++      replaced with your own identifying information. (Don't include
++      the brackets!)  The text should be enclosed in the appropriate
++      comment syntax for the file format. We also recommend that a
++      file or class name and description of purpose be included on the
++      same "printed page" as the copyright notice for easier
++      identification within third-party archives.
++
++   Copyright 2017-2024 https://github.com/OverlayPlugin/cactbot
++
++   Licensed under the Apache License, Version 2.0 (the "License");
++   you may not use this file except in compliance with the License.
++   You may obtain a copy of the License at
++
++       http://www.apache.org/licenses/LICENSE-2.0
++
++   Unless required by applicable law or agreed to in writing, software
++   distributed under the License is distributed on an "AS IS" BASIS,
++   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++   See the License for the specific language governing permissions and
++   limitations under the License.
++
++
++Bundled projects with different licenses:
++    * FFXIVPluginHelper.cs (custom license allowing sublicensing)
++        https://github.com/xtuaok/ACT_EnmityPlugin/
++    * resources/ffxiv: art from Final Fantasy XIV (FINAL FANTASY® XIV Materials Usage License)
++        reused non-commercially via https://support.na.square-enix.com/rule.php?id=5382
++        FINAL FANTASY is a registered trademark of Square Enix Holdings Co., Ltd.
++    * resources/sounds/BigWigs: sounds from BigWigs WoW mod (CreativeCommons)
++        see: resources/sounds/BigWigs/LICENSE.txt
++    * resources/sounds/freesound: sounds from freesound.org (Creative Commons)
++        see: resources/sounds/freesound/LICENSE.txt
++    * resources/sounds/Overwatch: sounds from OverWatch (Creative Commons)
++        see: resources/sounds/Overwatch/LICENSE.txt
+diff --git a/experiments/rules-localization/Probe.csproj b/experiments/rules-localization/Probe.csproj
+new file mode 100644
+index 0000000..49efca2
+--- /dev/null
++++ b/experiments/rules-localization/Probe.csproj
+@@ -0,0 +1,9 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
++  <ItemGroup>
++    <Compile Include="../../BossMod/Localization/HintTranslation.cs" Link="ExistingHintTranslation.cs" />
++    <None Include="../../Localization/ja.json" Link="ja.json" CopyToOutputDirectory="Always" />
++    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
++    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
++  </ItemGroup>
++</Project>
+diff --git a/experiments/rules-localization/Program.cs b/experiments/rules-localization/Program.cs
+new file mode 100644
+index 0000000..a9bbb8c
+--- /dev/null
++++ b/experiments/rules-localization/Program.cs
+@@ -0,0 +1,80 @@
++using System.Text;
++using System.Text.Json;
++using System.Text.RegularExpressions;
++using Microsoft.CodeAnalysis.CSharp;
++using Microsoft.CodeAnalysis.CSharp.Syntax;
++namespace BossMod;
++internal enum UILanguage { Japanese, English }
++internal static class Loc {
++    internal static readonly Dictionary<string,string> Table = JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"ja.json")))!;
++    internal static UILanguage Current = UILanguage.Japanese;
++    internal static string T(string s) => Current == UILanguage.Japanese ? Table.GetValueOrDefault(s,s) : s;
++}
++// Output boundary only; preserve unknown text, names, decimal separators and severity metadata outside the string.
++internal static class Ja {
++    internal static readonly IReadOnlyDictionary<string,string> MissingFixed = new Dictionary<string,string>{
++      ["Drop your meteor away from the others!"]="自分の隕石は他の隕石から離して置く！",
++      ["Raidwides"]="全体攻撃が複数回",
++      ["Spread and avoid the cone!"]="散開して、扇範囲を避ける！",
++      ["Spread and get hit by the cone!"]="散開して、扇範囲を受ける！",
++      ["Stack middle for chains!"]="鎖に備えて中央に集合！",
++      ["Stack with partner!"]="相方と頭割り！",
++      ["Your tower misses the platforms!"]="自分の塔が足場に重なっていない！"
++    };
++    public static string Render(string t) {
++        if(Loc.Current==UILanguage.Japanese && MissingFixed.TryGetValue(t,out var fixedText))return fixedText;
++        var translated=HintTranslation.Translate(t);
++        if(locChanged(t,translated)||Loc.Current!=UILanguage.Japanese||t.Length>4096) return translated;
++        var m=Regex.Match(t,@"\A(?<stem>[^\n]+) (?<seconds>[0-9]{1,3}(?:[.,][0-9]{1,3})?)s left\z",RegexOptions.CultureInvariant|RegexOptions.NonBacktracking);
++        if(!m.Success) return t;
++        var stem=m.Groups["stem"].Value; var ja=HintTranslation.Translate(stem);
++        return locChanged(stem,ja)?$"{ja}（残り{m.Groups["seconds"].Value}秒）":t;
++    }
++    static bool locChanged(string a,string b)=>a!=b;
++}
++internal static class Program {
++    static void Assert(bool v,string label){if(!v)throw new Exception(label);}
++    static void Main(string[] args){
++        if(args[0]=="replay"){Replay.Verify(args[1]);return;}
++        if(args[0]=="bmr"){BmrReplay.Verify(args[1]);return;}
++        string up=args[0],outFile=args[1];
++        var root=Path.Combine(up,"BossMod");var latestJa=JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(Path.Combine(up,"Localization","ja.json")))!;
++        Dictionary<string,int> counts=new();Dictionary<string,HashSet<string>> classes=new();
++        HashSet<string> literals=[],dynamic=[];var misses=new List<string>();int files=0;
++        foreach(var file in Directory.EnumerateFiles(root,"*.cs",SearchOption.AllDirectories)){
++            var src=File.ReadAllText(file);if(!src.Contains("hints.Add("))continue;
++            files++;var tree=CSharpSyntaxTree.ParseText(src);
++            foreach(var inv in tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>()){
++                if(inv.Expression.ToString()!="hints.Add"||inv.ArgumentList.Arguments.Count==0)continue;
++                // Distinguish human TextHints/GlobalHints from AIHints/similarly named containers.
++                var method=inv.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
++                if(method==null||!method.ParameterList.Parameters.Any(p=>p.Identifier.Text=="hints"&&(p.Type?.ToString() is "TextHints" or "GlobalHints")))continue;
++                var arg=inv.ArgumentList.Arguments[0].Expression;
++                var cat=arg is LiteralExpressionSyntax l&&l.Token.Value is string?"literal":arg is InterpolatedStringExpressionSyntax?"interpolation":arg is ConditionalExpressionSyntax or SwitchExpressionSyntax?"branch":"identifier/call/other";
++                counts[cat]=counts.GetValueOrDefault(cat)+1;
++                if(!classes.TryGetValue(cat,out var c))classes[cat]=c=[];c.Add(arg.ToString());
++                if(cat=="literal")literals.Add(((LiteralExpressionSyntax)arg).Token.ValueText);
++                if(cat=="interpolation")dynamic.Add(arg.ToString());
++            }
++        }
++        int stock=literals.Count(k=>latestJa.GetValueOrDefault(k,k)!=k), adapted=literals.Count(k=>HintTranslation.Translate(k)!=k), patched=literals.Count(k=>Ja.Render(k)!=k);
++        var examples=new Dictionary<string,string>{
++            ["Pass the tether to a statue!"]="像に線を渡す！",["Destroy fetters on Riku A'ra-Tia!"]="Riku A'ra-Tia の拘束具を壊す！",["Stack!"]="頭割り！",["Spread!"]="散開！",["GTFO from aoe!"]="攻撃範囲外へ！",["Raidwide"]="全体攻撃",["Raidwide 2.7s left"]="全体攻撃（残り2.7秒）",["Raidwide 3,2s left"]="全体攻撃（残り3,2秒）",["Unmapped skill 1.2s left"]="Unmapped skill 1.2s left",["? new mechanism: Riku"]="? new mechanism: Riku",["Leave unsafe area! 3.1s until activation."]="危険範囲から離れる！発動まで3.1秒"};
++        foreach(var(k,val) in examples)Assert(Ja.Render(k)==val,k+":"+Ja.Render(k));
++        var required=new (string file,string frag)[]{
++            ("Modules/Heavensward/Dungeon/D03Aery/D031Rangda.cs","hints.Add(\"Pass the tether to a statue!\")"),
++            ("Modules/Heavensward/Dungeon/D03Aery/D033Nidhogg.cs","hints.Add($\"Destroy fetters on {chaintarget.Name}!\")"),
++            ("Modules/Heavensward/Dungeon/D03Aery/D033Nidhogg.cs","class HorridBlaze(BossModule module) : Components.StackWithCastTargets"),
++            ("Modules/Heavensward/Dungeon/D03Aery/D033Nidhogg.cs","class HotTail(BossModule module) : Components.SimpleAOEs"),
++            ("Modules/Heavensward/Dungeon/D03Aery/D033Nidhogg.cs","class DeafeningBellow(BossModule module) : Components.RaidwideCast"),
++            ("Encounters/Components/GenericAOEs.cs","warningText = \"GTFO from aoe!\""),
++            ("Encounters/Components/StackSpread.cs","StackHint = \"Stack!\""),
++            ("Encounters/Components/UnavoidableDamage.cs","string hint = \"Raidwide\""),
++            ("Encounters/Components/CastHint.cs","NPCRemainingTime ?? 0:f1}s left")};
++        foreach(var (file,frag) in required)Assert(File.ReadAllText(Path.Combine(root,file)).Contains(frag),file+frag);
++        Loc.Current=UILanguage.English;Assert(Ja.Render("Raidwide 3.2s left")=="Raidwide 3.2s left","English fallback");Loc.Current=UILanguage.Japanese;
++        var data=new {scope="Roslyn: direct first argument of hints.Add in methods taking TextHints/GlobalHints hints; unique literals, NOT all live instructions",files,counts,unique=classes.ToDictionary(x=>x.Key,x=>x.Value.Count),upstreamDictionary=new{entries=latestJa.Count,notIdentity=latestJa.Count(p=>p.Key!=p.Value)},localDictionary=new{entries=Loc.Table.Count,notIdentity=Loc.Table.Count(p=>p.Key!=p.Value)},literalKeys=literals.Count,translatedUpstream=stock,translatedWithArchive=adapted,translatedWithThisPatch=patched,archiveMissing=literals.Where(k=>HintTranslation.Translate(k)==k).Order().ToArray(),examples,sourceAssertions=required.Length,directInterpolationExpressionsNotIncludedInLiteralDenominator=dynamic.Order().ToArray()};
++        var json=JsonSerializer.Serialize(data,new JsonSerializerOptions{WriteIndented=true,Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping});File.WriteAllText(outFile,json+"\n");
++        Console.WriteLine($"literal coverage {stock}/{literals.Count} upstream; {adapted}/{literals.Count} with archive; {patched}/{literals.Count} with separate 7-key patch. {examples.Count} Japanese/fallback + English-mode checks; {required.Length} upstream source checks. Runtime dynamic coverage not inferred.");
++    }
++}
+diff --git a/experiments/rules-localization/README.md b/experiments/rules-localization/README.md
+new file mode 100644
+index 0000000..1b66ca5
+--- /dev/null
++++ b/experiments/rules-localization/README.md
+@@ -0,0 +1,46 @@
++# BMRを日本語で表示するか、cactbotからルールを生成するか
++
++Fantasia v0.12.41.0 (9e784b0) 用の**独立した比較実験**。どちらの処理も製品版には接続・配布していない。入力はオフライン再生で、FFXIVクライアントでの実戦テストではない。
++
++## 結論
++
++BMRを判定に選ぶなら、**判定には手を入れず、日本語化は表示直前に行う**。上流の変更点は差分辞書と回帰テストで追う。対象者名・秒数は入力値を保持し、未対応文を英語のまま表示する。cactbot独自の戦術を生かすこととBMRの出力を翻訳することは別問題。複雑なJSをBMRに変換して保守したり、似た文言を根拠に異なる判定を接ぎ木したりしない。
++
++## A. BMR → 既存辞書・テンプレート → 日本語
++
++[upstream BMR](https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/5fba58d03872988513fbb9e96e6d4f7a9c628daa) の ja.json は1,808項目すべてが英語キーと同一。Fantasiaアーカイブの `Localization/ja.json` は2,677項目、うち1,096項目はキーと値が異なる（UIを含む）。元の `BossMod/Localization/HintTranslation.cs` をこのツールから直接リンクし、標準の言語選択・辞書検索だけをスタブ化した。UIや戦闘エンジン全体のビルドは不要。
++
++|Roslynで抽出した入力|上流jaだけ|Fantasia既存|試作差分込み|
++|---|---:|---:|---:|
++|人間向け `TextHints/GlobalHints hints` を引数にもつメソッドで `hints.Add("直書き")` される**異なる文字列870件**（1,197箇所）|0/870|863/870 (99.2%)|870/870|
++|補間式（305箇所・260形式）、分岐（142箇所）、変数・関数等（116箇所）|対象外|対象外|対象外|
++
++これを**全通知99.2%**とは読めない。定数を経由する頭割り、ロール・座標・対象への分岐、上流が出さない通知も固定文分母に入らない。7件には「散開して扇を避ける」と逆の「散開して扇を受ける」も含むため、類似度で推測せず別の日本語にした。7件の差分辞書は `Program.cs / Ja.MissingFixed`、残り秒数の追加処理は `Ja.Render`。機械生成訳やライブ翻訳サービスは使わない。英語のままの入力・日本語モード以外・小数点・カンマ小数・対象者名の保持もテスト。
++
++ドラゴンズエアリーでは、他案の実BMRコアが疑似戦闘フレームで生成した生の英語と危険フラグを再入力し、日本語表示を照合した（`aery-replay-input.jsonl`, `BmrReplay.cs`）。本人にだけ像の線、ドーナツ範囲の内外、全体、危険ノックバック、Alice/Bobの拘束、頭割りと散開、解除／全滅／エリア離脱で出ないケースを含む。BMRが全体攻撃について “Raidwide” だけを出したときは**秒数を捏造しない**。共通コンポーネントが “Raidwide 2.7s left” を出した場合だけ「全体攻撃（残り2.7秒）」へ変換する。秒数はその書式での入力テストで、同IDの実出力ではない。
++
++## B. cactbotのTSトリガー → 読み取り専用の共通ルール → C#再生
++
++[極ナイツ定義](https://github.com/OverlayPlugin/cactbot/blob/3b179f895b994fdd7c40fb3643b0b7dd1778b68d/ui/raidboss/data/03-hw/trial/thordan-ex.ts) と [禁忌都市マハ定義](https://github.com/OverlayPlugin/cactbot/blob/3b179f895b994fdd7c40fb3643b0b7dd1778b68d/ui/raidboss/data/03-hw/alliance/weeping_city.ts) をTypeScript構文木から解析。入力スクリプトを実行せず、既知の形だけをJSON中間形式へ変換し、.NETで再生する。定型レスポンスの日本語は `resources/responses.ts` の staticResponse の実装と `outputs.ts` をたどり、独自メッセージは `outputStrings.ja` を読む。これらを手訳したC#モジュールではない。既存のFantasiaにも限定的な静的importはあるが、ここは状態変更・条件付きの日本語まで扱えるかの独立試作。
++
++|ゾーン|変換できたイベントルール|スキップ|別枠のtimelineTrigger|
++|---|---:|---:|---:|
++|極ナイツ（448）|11/25|14|7|
++|禁忌都市マハ（556）|17/31|14|6|
++
++型、アクションID、EN/JAの該当source、自分対象、数字のphaseセット／加算、抑止、遅延、役割分岐、日本語とseverityが扱える。対象外の構文・複雑なresponseはトリガーごと不採用。採用レコードと**各除外理由**は `rules.json`。逆変換はBMRにない攻略を補う用途にはなり得るが、**BMRプラグイン用のモジュールを自動生成したことでも、全トリガーを意味保存できたことでもない**。持続状態を持つのは限定IR側。任意JS、非同期getCombatants、実装のないフェーズ遷移、集合／幾何計算、全体のタイムライン・優先度調停は対象外。手で対応パターンを追加すると上流更新時に二重保守になる。BMRの既存ロジックと連携するなら、別途イベント入力・actor/party同期・リセット・ヒントの重複抑止などが必要。
++
++### 何をテストしたか
++
++- `Replay.cs` の22検査：誤source、日英source、全体攻撃、極ナイツの視線がphase1/2で変わる、phaseのセット／加算、線の本人以外／本人、5秒の抑止境界、リセット、未変換通知不可、オズマ登場後は3.999秒で未通知・4.000秒でタンク「タンクレーザー - 外に」／ヒーラー「タンクから離れる」、再発しない、退出で予約消去（2ロール）。
++- `verify-oracle.cjs` は既存Fantasiaの開発用cactbotホストを正解系として、実イベントの日本語を別実装と比べる任意テスト。正解系はENログ／JA出力、追加したC#のJA sourceも別途検証する。
++- `BmrReplay.cs` は他案で生成した実BMR出力から、危険フラグ・人名を含む「出る／出ない」を確認。Dalamudでの目視や入力操作はしていない。
++- `Program.cs` は9件の上流ソース接点、11件の表示文字列と英語モード、固定文集合を検査。結果は `localization-audit.json`, `localization.log`, `replay.log`, `bmr-replay.log`, `oracle.log`。
++
++## 再生成
++
++1. Fantasiaの上記コミットで本実験ディレクトリを開き、.NET SDK 10、Node.js、Gitを用意。`npm ci --ignore-scripts` で**開発時だけ**TypeScript 5.1.6を入れる。BMRとcactbotの上記コミットのクリーンなcheckoutを別途用意する。
++2. `CACTBOT_SRC` と `BMR_SRC` にそのcheckoutを指定して `./run.sh`。システム外のSDKなら `DOTNET` に実行ファイルを指定可能。任意で `BMR_REPLAY` に③で再生成したJSONLを指定。
++3. 正解系も比較する場合、Fantasiaの `tools/cactbot-runtime` で `npm ci`、`node build.mjs "$CACTBOT_SRC" "$ORACLE_BUNDLES" 448 556` を実行。絶対パスを入れた `ORACLE_BUNDLES` を設定して `./run.sh`。製品にNode、Electron、ACTを追加する手順ではない。
++
++ファイルは実験用。SDK、node_modules、上流リポジトリは同梱しない。ライセンス・由来は THIRD-PARTY.md を参照。
+diff --git a/experiments/rules-localization/Replay.cs b/experiments/rules-localization/Replay.cs
+new file mode 100644
+index 0000000..e60a9f3
+--- /dev/null
++++ b/experiments/rules-localization/Replay.cs
+@@ -0,0 +1,58 @@
++using System.Text.Json;
++namespace BossMod;
++internal static class Replay {
++ record Condition(bool Self, string? Field, JsonElement Value);
++ record Write(string Field,string Op,int Value);
++ record Output(string Severity,Condition? When,string? Yes,string Otherwise);
++ record Rule(string Trigger,string Kind,string Id,string[] Sources,Condition? Condition,Write? Write,Output? Output,double Delay,double Suppress);
++ record Zone(int Id,int? InitPhase,Rule[] Rules);
++ record Event(string Kind,string Id,string Source="",string Target="");
++ record Hint(string Id,string Text,string Severity,double At);
++ sealed class Engine(Zone zone,string me,string role) {
++  public int phase=zone.InitPhase??0;
++  readonly PriorityQueue<Rule,(double At,long Seq)> due=new();long seq;
++  readonly Dictionary<string,double> suppressed=[]; public readonly List<Hint> received=[];
++  public void Reset(){phase=zone.InitPhase??0;due.Clear();suppressed.Clear();received.Clear();seq=0;}
++  bool Match(Condition? c, Event e)=>c==null||(c.Self?me==e.Target:c.Field switch{"phase"=>c.Value.GetInt32()==phase,"role"=>c.Value.GetString()==role,_=>throw new NotSupportedException(c.Field)});
++  public void EventAt(Event e,double now){Tick(now);foreach(var r in zone.Rules){
++   if(r.Kind!=e.Kind||r.Id!=e.Id||(r.Sources.Length>0&&!r.Sources.Contains(e.Source))||!Match(r.Condition,e))continue;
++   if(suppressed.GetValueOrDefault(r.Trigger,double.NegativeInfinity)>now)continue;
++   if(r.Suppress>0)suppressed[r.Trigger]=now+r.Suppress;
++   due.Enqueue(r,(now+r.Delay,seq++));
++  }Tick(now);}
++  public void Tick(double now){while(due.TryPeek(out var r,out var p)&&p.At<=now){due.Dequeue();if(r.Output is { } o){string msg=o.When!=null&&Match(o.When,new Event("",""))?o.Yes!:o.Otherwise;
++    received.Add(new(r.Trigger,msg,o.Severity,p.At));}
++   if(r.Write is {} w){if(w.Field!="phase")throw new Exception(); phase=w.Op=="set"?w.Value:w.Op=="add"?phase+w.Value:throw new Exception();}
++  }}
++ }
++ public static void Verify(string path){
++  int checks=0;void Check(bool yes,string msg){if(!yes)throw new Exception(msg);checks++;}
++  var zones=JsonSerializer.Deserialize<Zone[]>(File.ReadAllText(path),new JsonSerializerOptions{PropertyNameCaseInsensitive=true})!;
++  var z=zones.Single(z=>z.Id==448);var engine=new Engine(z,"Rin","healer");
++  void On(string kind,string id,string source,double at,string target="")=>engine.EventAt(new(kind,id,source,target),at);
++  On("StartsUsing","1485","Wrong source",0);Check(engine.received.Count==0,"source filter");
++  On("StartsUsing","1485","騎神トールダン",1);Check(engine.received.Last()==new Hint("ThordanEX Ancient Quaga","全体攻撃","info",1),"JA cast + JA response");
++  On("StartsUsing","1489","King Thordan",2);Check(engine.received.Last().Text=="ボスを見ないで","phase 1");
++  On("Ability","105A","騎神トールダン",3);Check(engine.phase==2,"intermission phase set");
++  On("StartsUsing","1489","騎神トールダン",4);Check(engine.received.Last().Text=="ボスと目を見ないで","phase 2");
++  On("Ability","148C","King Thordan",5);Check(engine.phase==3,"phase increment derived");
++  var count=engine.received.Count;On("Tether","0005","Knight",7,"Other");Check(engine.received.Count==count,"personal conditions");On("Tether","0005","Knight",8,"Rin");Check(engine.received.Last().Text=="自分に直線AOE","tether alert");
++  count=engine.received.Count;On("Tether","0005","Knight",11,"Rin");Check(engine.received.Count==count,"suppress in 5s");On("Tether","0005","Knight",13,"Rin");Check(engine.received.Count==count+1,"allow again at limit");
++  engine.Reset();Check(engine.phase==1&&engine.received.Count==0,"reset");
++  // No source event can trigger skipped triple-thrust or caster-data rules.
++  On("Ability","1018","Ser Grinnaux",0);engine.Tick(8);Check(engine.received.Count==0,"unsupported remains silent");
++  var oz=zones.Single(z=>z.Id==556);
++  var ozResult=new List<object>();foreach(string role in new[]{"tank","healer"}){
++   var e=new Engine(oz,"Rin",role);e.EventAt(new("Ability","1803","オズマ"),10);
++   Check(e.received.All(h=>h.Id!="Weeping City Tank Lasers"),"not early");
++   e.Tick(13.999);Check(e.received.All(h=>h.Id!="Weeping City Tank Lasers"),"delay boundary");
++   e.Tick(14);var hint=e.received.Single(h=>h.Id=="Weeping City Tank Lasers");
++   Check(hint.At==14&&hint.Text==(role=="tank"?"タンクレーザー - 外に":"タンクから離れる")&&hint.Severity=="alert","exact delay, role and output");
++   e.Tick(26);Check(e.received.Count(h=>h.Id=="Weeping City Tank Lasers")==1,"no repeat");
++   e.EventAt(new("Ability","1803","オズマ"),27);e.Reset();e.Tick(32);Check(e.received.Count==0,"cancel delayed on reset");
++   ozResult.Add(new{role,hint});
++  }
++  Console.WriteLine($"PASS {checks} C# replay assertions. Thordan EX phase/guard/suppression/reset, Ozma actual 4s role-dependent JA output. No BMR runtime integration.");
++  Console.WriteLine(JsonSerializer.Serialize(ozResult,new JsonSerializerOptions{Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping}));
++ }
++}
+diff --git a/experiments/rules-localization/THIRD-PARTY.md b/experiments/rules-localization/THIRD-PARTY.md
+new file mode 100644
+index 0000000..03bb1a7
+--- /dev/null
++++ b/experiments/rules-localization/THIRD-PARTY.md
+@@ -0,0 +1,6 @@
++rules.json contains Japanese output strings and a derived subset of trigger behavior from
++[cactbot](https://github.com/OverlayPlugin/cactbot/tree/3b179f895b994fdd7c40fb3643b0b7dd1778b68d);
++the source has been transformed and filtered by this experiment, not published by cactbot.
++See CACTBOT-LICENSE.txt (Apache-2.0).
++Localization auditor links Fantasia's existing translation module and dictionary; upstream BMR is BSD-3-Clause (see repository LICENSE and THIRD_PARTY_NOTICES.md).
++No game binaries, vendor SDK, full upstream checkout or node_modules are distributed with this experiment.
+diff --git a/experiments/rules-localization/aery-replay-input.jsonl b/experiments/rules-localization/aery-replay-input.jsonl
+new file mode 100644
+index 0000000..2546af1
+--- /dev/null
++++ b/experiments/rules-localization/aery-replay-input.jsonl
+@@ -0,0 +1,36 @@
++{"label":"rangda.self","r":{"Module":"D031Rangda","Raid":["Pass the tether to a statue!|risk"],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":["Pass the tether to a statue!|risk"],"Global":[]},"jaRaid":[{"text":"\u50CF\u306B\u7DDA\u3092\u6E21\u3059\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"rangda.other","r":{"Module":"D031Rangda","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"rangda.other.local2","r":{"Module":"D031Rangda","Raid":["Pass the tether to a statue!|risk"],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":["Pass the tether to a statue!|risk"],"Global":[]},"jaRaid":[{"text":"\u50CF\u306B\u7DDA\u3092\u6E21\u3059\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"rangda.clear","r":{"Module":"D031Rangda","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"rangda.donut.outside","r":{"Module":"D031Rangda","Raid":["GTFO from aoe!|risk"],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":["GTFO from aoe!|risk"],"Global":[]},"jaRaid":[{"text":"\u653B\u6483\u7BC4\u56F2\u5916\u3078\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"rangda.donut.inside","r":{"Module":"D031Rangda","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"rangda.castend","r":{"Module":"D031Rangda","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D031Rangda","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"gyascutus.gas","r":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"jaRaid":[{"text":"\u653B\u6483\u7BC4\u56F2\u5916\u3078\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"gyascutus.gas.castend","r":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"jaRaid":[{"text":"\u653B\u6483\u7BC4\u56F2\u5916\u3078\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"gyascutus.floor.unsupported","r":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":["GTFO from aoe!|risk"],"Global":[]},"jaRaid":[{"text":"\u653B\u6483\u7BC4\u56F2\u5916\u3078\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"gyascutus.floor.extended","r":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"gyascutus.nowshrunk","r":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"gyascutus.bellow","r":{"Module":"D032Gyascutus","Raid":[],"Global":["Raidwide"]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":[],"Global":["Raidwide"]},"jaRaid":[],"jaGlobal":["\u5168\u4F53\u653B\u6483"]}}
++{"label":"gyascutus.slam.unsafe","r":{"Module":"D032Gyascutus","Raid":["About to be knocked into danger!|risk"],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":["About to be knocked into danger!|risk"],"Global":[]},"jaRaid":[{"text":"\u5371\u967A\u5730\u5E2F\u306B\u30CE\u30C3\u30AF\u30D0\u30C3\u30AF\u3055\u308C\u308B\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"gyascutus.slam.safe","r":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"gyascutus.castend","r":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D032Gyascutus","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.30203","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.status.only","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.cast.only","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.fetters.other","r":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Bob!"]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Bob!"]},"jaRaid":[],"jaGlobal":["Bob \u306E\u62D8\u675F\u5177\u3092\u58CA\u3059\uFF01"]}}
++{"label":"nidhogg.fetters.other.viewAsTarget","r":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Bob!"]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Bob!"]},"jaRaid":[],"jaGlobal":["Bob \u306E\u62D8\u675F\u5177\u3092\u58CA\u3059\uFF01"]}}
++{"label":"nidhogg.fetters.clear","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.fetters.self","r":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Alice!"]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":["Destroy fetters on Alice!"]},"jaRaid":[],"jaGlobal":["Alice \u306E\u62D8\u675F\u5177\u3092\u58CA\u3059\uFF01"]}}
++{"label":"nidhogg.fetters.clear2","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.stack","r":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"jaRaid":[{"text":"\u982D\u5272\u308A\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"nidhogg.stack.target","r":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"jaRaid":[{"text":"\u982D\u5272\u308A\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"nidhogg.spread.self","r":{"Module":"D033Nidhogg","Raid":["Spread!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["Spread!|risk"],"Global":[]},"jaRaid":[{"text":"\u6563\u958B\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"nidhogg.spread.other","r":{"Module":"D033Nidhogg","Raid":["GTFO from spreads!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["GTFO from spreads!|risk"],"Global":[]},"jaRaid":[{"text":"\u6563\u958B\u5BFE\u8C61\u304B\u3089\u96E2\u308C\u308B\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"nidhogg.spread.other.safe","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"nidhogg.castend","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"prewipe","r":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"jaRaid":[{"text":"\u982D\u5272\u308A\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"wipe","r":{"Module":"","Raid":[],"Global":[]},"ja":{"raw":{"Module":"","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"repull","r":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"label":"prezone","r":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"ja":{"raw":{"Module":"D033Nidhogg","Raid":["Stack!|risk"],"Global":[]},"jaRaid":[{"text":"\u982D\u5272\u308A\uFF01","risk":true}],"jaGlobal":[]}}
++{"label":"zone","r":{"Module":"","Raid":[],"Global":[]},"ja":{"raw":{"Module":"","Raid":[],"Global":[]},"jaRaid":[],"jaGlobal":[]}}
++{"count":35,"Faults":[],"init_ms":1237.3487,"frames":10000,"warmup":500,"ms":1187.0352,"median_us":19.399,"p95_us":119.79,"p99_us":376.184,"rss":159281152,"peak":159281152,"bytesPerFrame":4920,"sum":10000}
+diff --git a/experiments/rules-localization/bmr-replay.log b/experiments/rules-localization/bmr-replay.log
+new file mode 100644
+index 0000000..af3b065
+--- /dev/null
++++ b/experiments/rules-localization/bmr-replay.log
+@@ -0,0 +1 @@
++PASS 9 actual BMR human-text outputs and 10 silent cases through localization boundary (offline third-option replay, not in-game).
+diff --git a/experiments/rules-localization/compile.cjs b/experiments/rules-localization/compile.cjs
+new file mode 100644
+index 0000000..fc59824
+--- /dev/null
++++ b/experiments/rules-localization/compile.cjs
+@@ -0,0 +1,63 @@
++// A small fail-closed compiler, not a JS interpreter. The checked input and output texts are upstream.
++// Uses the TypeScript parser at build time only. Nothing from the TS file is executed.
++const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),ts=require(process.env.TS_MODULE||'typescript');
++const [repo,out]=process.argv.slice(2);
++const fail=m=>{throw Error(m)}, has=(o,k)=>Object.hasOwn(o,k);
++function ast(f){const file=path.join(repo,f), root=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);if(root.parseDiagnostics.length)fail('TS parse failed');return root;}
++function getVar(root,name){let found;function visit(n){if(ts.isVariableDeclaration(n)&&n.name.getText()===name)found=n.initializer;ts.forEachChild(n,visit)}visit(root);return found??fail('missing '+name)}
++function map(n){while(n&&(ts.isAsExpression(n)||ts.isSatisfiesExpression(n)))n=n.expression;if(!n||!ts.isObjectLiteralExpression(n))fail('expected plain object');const obj=Object.create(null);for(const p of n.properties){if(!ts.isPropertyAssignment(p))fail('spread/method object not allowed');let key=p.name.text??fail('computed key');if(has(obj,key))fail('duplicate key');obj[key]=p.initializer;}return obj;}
++const s=n=>n&&ts.isStringLiteral(n)?n.text:fail('expected literal text');
++const num=n=>n&&ts.isNumericLiteral(n)?Number(n.text):fail('expected numeric constant');
++function subset(o,ks){for(const k in o)if(!ks.includes(k))fail('unsupported property: '+k);}
++const raw=n=>n?.getText()??'';
++function ref(n){if(!n||!ts.isPropertyAccessExpression(n)||!ts.isIdentifier(n.expression))fail('expected field');return [n.expression.text,n.name.text];}
++function filter(n,ks){if(!n)return null;if(raw(n)==='Conditions.targetIsYou()')return{self:true};if(!ts.isArrowFunction(n)||ts.isBlock(n.body))fail('predicate not simple');const b=n.body;if(!ts.isBinaryExpression(b)||b.operatorToken.kind!==ts.SyntaxKind.EqualsEqualsEqualsToken)fail('predicate not equality');const [root,field]=ref(b.left);if(root!==n.parameters[0].name.text||!ks.includes(field))fail('unsupported guard field');return {field,value:ts.isStringLiteral(b.right)?s(b.right):num(b.right)};}
++function assignment(n){if(!n)return null;if(!ts.isArrowFunction(n)||!ts.isBinaryExpression(n.body))fail('unsupported mutation');const b=n.body,[root,field]=ref(b.left);if(root!==n.parameters[0].name.text||field!=='phase')fail('unsupported state write');const op=b.operatorToken.kind;if(![ts.SyntaxKind.EqualsToken,ts.SyntaxKind.PlusEqualsToken].includes(op))fail('state operator');return{field,op:op===ts.SyntaxKind.EqualsToken?'set':'add',value:num(b.right)};}
++function japanese(n){return s(map(n).ja);}
++const outputsRoot=ast('resources/outputs.ts');
++const outputProps=map(outputsRoot.statements.find(ts.isExportAssignment).expression);
++const responsesRoot=ast('resources/responses.ts');
++const responses=map(getVar(responsesRoot,'Responses'));
++function simpleResponse(node){if(!ts.isCallExpression(node)||node.arguments.length)fail('response with options');const [owner,k]=ref(node.expression);if(owner!=='Responses')fail('response helper');const helper=responses[k];if(!helper||!ts.isArrowFunction(helper)||!ts.isCallExpression(helper.body)||raw(helper.body.expression)!=='staticResponse'||helper.body.arguments.length!==2)fail('dynamic response helper');const [severity,output]=helper.body.arguments;const sev={ 'defaultInfoText(sev)':'info','defaultAlertText(sev)':'alert','defaultAlarmText(sev)':'alarm'}[raw(severity)];if(!sev)fail('helper severity');const [o,key]=ref(output);if(o!=='Outputs')fail('helper output');return{severity:sev,otherwise:japanese(outputProps[key])};}
++function render(node,m,sev){
++ const local=map(m.outputStrings);const f=node;if(!ts.isArrowFunction(f)||f.parameters.length!==3)fail('unrecognized text callback');
++ const outputName=f.parameters[2].name.text,dataName=f.parameters[0].name.text;
++ const val=n=>{if(!n||!ts.isCallExpression(n)||n.arguments.length)fail('not a no-arg output');let a=n.expression;if(ts.isNonNullExpression(a))a=a.expression;const [owner,k]=ref(a);if(owner!==outputName)fail('not outputStrings');return japanese(local[k]);};
++ if(!ts.isBlock(f.body))return{severity:sev,otherwise:val(f.body)};
++ const st=f.body.statements;if(st.length!==2||!ts.isIfStatement(st[0])||st[0].elseStatement||!ts.isReturnStatement(st[0].thenStatement)||!ts.isReturnStatement(st[1]))fail('callback block is outside IR');
++ const q=st[0].expression;if(!ts.isBinaryExpression(q)||q.operatorToken.kind!==ts.SyntaxKind.EqualsEqualsEqualsToken)fail('not equality');
++ const [owner,field]=ref(q.left);if(owner!==dataName||!['phase','role'].includes(field))fail('unsupported switch variable');
++ return{severity:sev,when:{field,value:ts.isStringLiteral(q.right)?s(q.right):num(q.right)},yes:val(st[0].thenStatement.expression),otherwise:val(st[1].expression)};
++}
++const sets=[
++ ['ui/raidboss/data/03-hw/trial/thordan-ex.ts','TheMinstrelsBalladThordansReign',448],
++ ['ui/raidboss/data/03-hw/alliance/weeping_city.ts','TheWeepingCityOfMhach',null]
++];
++const zoneRoot=ast('resources/zone_id.ts');
++const zoneIds=map(getVar(zoneRoot,"data"));
++function getProp(n,k){return n.properties.find(p=>p.name?.text===k)?.initializer;}
++function translateSources(set){
++ const j=set.timelineReplace?.elements.find(e=>s(map(e).locale)==='ja');if(!j)return{};let sync=map(j).replaceSync;if(!sync)return{};return Object.fromEntries(Object.entries(map(sync)).map(([k,v])=>[k,s(v)]));
++}
++function compile(n,translations){
++ const m=map(n);subset(m,['id','type','netRegex','condition','run','response','infoText','alertText','alarmText','outputStrings','delaySeconds','suppressSeconds']);
++ const kind=s(m.type);if(!['Ability','StartsUsing','HeadMarker','Tether'].includes(kind))fail('event kind');
++ const net=map(m.netRegex);subset(net,['id','source','capture']);const id=s(net.id);if(!/^[0-9A-Fa-f]{1,8}$/.test(id))fail('nonliteral net id');if(net.capture&&!['true','false'].includes(raw(net.capture)))fail('dynamic capture');
++ let sources=net.source?ts.isArrayLiteralExpression(net.source)?net.source.elements.map(s):[s(net.source)]:[];
++ if(sources.some(k=>/[^A-Za-z' -]/.test(k)))fail('source is a regex, not an exact name');
++ // Negative suffix guards on a complete event source: 'Ozma(?!shade)' matches precisely 'Ozma'.
++ const alias=k=>translations[k]??Object.entries(translations).find(([pat])=>{const m=/^([A-Za-z' -]+)\(\?![a-zA-Z]+\)$/.exec(pat);return m&&m[1]===k;})?.[1];
++ sources=[...new Set(sources.flatMap(k=>alias(k)?[k,alias(k)]:[k]))];
++ const cond=filter(m.condition,['phase','role']),mut=assignment(m.run);
++ let texts=[['response',m.response],['info',m.infoText],['alert',m.alertText],['alarm',m.alarmText]].filter(x=>x[1]);
++ if(texts.length>1)fail('multiple severity callbacks');
++ const [sev,act]=texts[0]||[],output=act?(sev==='response'?simpleResponse(act):render(act,m,sev)):null;
++ if(!mut&&!output)fail('no instruction');return{trigger:s(m.id),kind,id:id.toUpperCase(),sources,condition:cond,write:mut,output,delay:m.delaySeconds?num(m.delaySeconds):0,suppress:m.suppressSeconds?num(m.suppressSeconds):0};
++}
++let result=[];for(const [f,key,expect] of sets){const tree=ast(f),set=map(getVar(tree,'triggerSet'));const [owner,idKey]=ref(set.zoneId);if(owner!=='ZoneId'||idKey!==key)fail('zone name');const id=num(zoneIds[key]);if(expect&&expect!==id)fail('zone id');
++const init=set.initData;let initPhase;if(init&&ts.isArrowFunction(init)){const block=init.body;let expr=ts.isBlock(block)?block.statements[0]?.expression:block;if(expr&&ts.isParenthesizedExpression(expr))expr=expr.expression;const phase=expr&&ts.isObjectLiteralExpression(expr)&&getProp(expr,'phase');if(phase)initPhase=num(phase);}
++const translations=translateSources(set),rules=[],skipped=[];for(const n of set.triggers.elements){const m=map(n);try{rules.push(compile(n,translations));}catch(e){skipped.push({id:s(m.id),why:e.message,maybeWritesPhase:/\bdata\.phase\s*(?:\+=|=(?!=)|\+\+)/.test(raw(m.run))});}}
++if(skipped.some(x=>x.maybeWritesPhase))fail('a skipped writer invalidates the phase assumptions');
++result.push({id,source:f,sha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(repo,f))).digest('hex'),initPhase,timelinesOutOfScope:set.timelineTriggers?.elements.length??0,rules,skipped});}
++fs.writeFileSync(out,JSON.stringify(result,null,2)+'\n');
++console.log(result.map(x=>({zone:x.id,rules:x.rules.length,skipped:x.skipped.length,timelineExcluded:x.timelinesOutOfScope})));
+diff --git a/experiments/rules-localization/localization-audit.json b/experiments/rules-localization/localization-audit.json
+new file mode 100644
+index 0000000..2339e27
+--- /dev/null
++++ b/experiments/rules-localization/localization-audit.json
+@@ -0,0 +1,313 @@
++{
++  "scope": "Roslyn: direct first argument of hints.Add in methods taking TextHints/GlobalHints hints; unique literals, NOT all live instructions",
++  "files": 817,
++  "counts": {
++    "literal": 1197,
++    "identifier/call/other": 116,
++    "interpolation": 305,
++    "branch": 142
++  },
++  "unique": {
++    "literal": 870,
++    "identifier/call/other": 38,
++    "interpolation": 260,
++    "branch": 134
++  },
++  "upstreamDictionary": {
++    "entries": 1808,
++    "notIdentity": 0
++  },
++  "localDictionary": {
++    "entries": 2677,
++    "notIdentity": 1096
++  },
++  "literalKeys": 870,
++  "translatedUpstream": 0,
++  "translatedWithArchive": 863,
++  "translatedWithThisPatch": 870,
++  "archiveMissing": [
++    "Drop your meteor away from the others!",
++    "Raidwides",
++    "Spread and avoid the cone!",
++    "Spread and get hit by the cone!",
++    "Stack middle for chains!",
++    "Stack with partner!",
++    "Your tower misses the platforms!"
++  ],
++  "examples": {
++    "Pass the tether to a statue!": "像に線を渡す！",
++    "Destroy fetters on Riku A'ra-Tia!": "Riku A'ra-Tia の拘束具を壊す！",
++    "Stack!": "頭割り！",
++    "Spread!": "散開！",
++    "GTFO from aoe!": "攻撃範囲外へ！",
++    "Raidwide": "全体攻撃",
++    "Raidwide 2.7s left": "全体攻撃（残り2.7秒）",
++    "Raidwide 3,2s left": "全体攻撃（残り3,2秒）",
++    "Unmapped skill 1.2s left": "Unmapped skill 1.2s left",
++    "? new mechanism: Riku": "? new mechanism: Riku",
++    "Leave unsafe area! 3.1s until activation.": "危険範囲から離れる！発動まで3.1秒"
++  },
++  "sourceAssertions": 9,
++  "directInterpolationExpressionsNotIncludedInLiteralDenominator": [
++    "$\"{_mechanic} after jumps\"",
++    "$\"{(CurrentKnockbackDistance > 0 ? \"Knockback\" : \"Hit\")} in {Math.Max(default, (CurrentDeadline - WorldState.CurrentTime).TotalSeconds):f1}s\"",
++    "$\"{(i == pair ? \"Next\" : \"Then\")}: {Describe(Orbs[i])}, {Describe(Orbs[i + 1])}\"",
++    "$\"{chaintarget.Name} is about to be fettered!\"",
++    "$\"{clawL.Name} counters magical damage!\"",
++    "$\"{clawR.Name} counters physical damage!\"",
++    "$\"{CurMechanic} {(FirstOffsetX < 0 ? \"L->R\" : \"R->L\")}\"",
++    "$\"{left.Name} will drain all your MP, kill it fast!\"",
++    "$\"{magus.Name} is immune to magical damage!\"",
++    "$\"{Module.PrimaryActor.Name} is immune to magic damage! (Destroy crystal to remove buff)\"",
++    "$\"{Module.PrimaryActor.Name} will cast Trounce (Cone AOE) from the East and West wall. \\nMake sure to stay near him to dodge the AOE. \\n{Module.PrimaryActor.Name} will also cast Ecliptic Meteor at 10% HP, plan accordingly!\"",
++    "$\"{Module.PrimaryActor.Name} will cast Trounce (Cone AOE) from the South and North wall. \\nMake sure to stay near him to dodge the AOE. \\n{Module.PrimaryActor.Name} will also cast Ecliptic Meteor at 15% HP, plan accordingly!\"",
++    "$\"{Module.PrimaryActor.Name} will reflect all magic damage!\"",
++    "$\"{Module.PrimaryActor.Name} will reflect all physical damage!\"",
++    "$\"{Module.PrimaryActor.Name} will spawn 4 zombies, you can either kite them or kill them. The BloodRain raidwide will also kill them if they're still alive. \\nThe boss will also life-steal however much HP is left of the Succubus, you're choice if you want to kill it or not.\"",
++    "$\"{name} in {left:f1}s\"",
++    "$\"{primary.Name} counters magical damage!\"",
++    "$\"{primary.Name} is immune to magical damage!\"",
++    "$\"{right.Name} will do multiple raidwides, kill it fast!\"",
++    "$\"{rightclaw.Name} counters physical damage!\"",
++    "$\"{state.Tether} tether\"",
++    "$\"{swapPrefix}Tower {currentTowerSet}/8: HELPER ({job})\"",
++    "$\"{swapPrefix}Tower {currentTowerSet}/8: TAKER ({side}, {shapes[slot]}){flexSuffix}\"",
++    "$\"{viking.Name} is immune to physical damage!\"",
++    "$\"A {explosive.Name} spawned, destroy it asap.\"",
++    "$\"Activate the {converter.Name} or wipe!\"",
++    "$\"Aim the cone at your {_sides[side]} away!\"",
++    "$\"Allies in radius: {count}\"",
++    "$\"Arrows for: {(_ordersWithArrows.Any() ? string.Join(\", \", _ordersWithArrows.SetBits()) : \"none\")}\"",
++    "$\"Assignment: {assignment}\"",
++    "$\"Avoid orbs\"",
++    "$\"Bait {BaitOrder[slot].Order}\"",
++    "$\"Bait {BaitOrder[slot]}\"",
++    "$\"Bait {mech}\"",
++    "$\"Bait a {conduits[0].Name}\"",
++    "$\"Bait CLOSE ({side})!\"",
++    "$\"Bait order: {BaitOrder[slot]}\"",
++    "$\"Bait order: {order}\"",
++    "$\"Bait order: {OrderPerSlot[slot]}\"",
++    "$\"Bait the boss away from the middle of the arena. \\n{Module.PrimaryActor.Name} will cast x2 Fire Puddles & x2 Ice Puddles. \\nAfter the 4th puddle is dropped, run to the middle.\"",
++    "$\"Big hit on {t.target.Name}!\"",
++    "$\"Bitter Hate x{own}: pass aggro to co-tank!\"",
++    "$\"Boiling on you in {remaining:f1}s. (Pyretic!)\"",
++    "$\"Break order: {order}\"",
++    "$\"Carry {inside} totem(s) out of the purple circle!\"",
++    "$\"Cat stacks: {max}\"",
++    "$\"Cell breaks in {remaining:f1}s\"",
++    "$\"Chain {Order[slot]} {(alpha ? \"outside\" : \"inside\")}, {(alpha ? \"blob\" : \"chain\")} tower {TowerOrder(Order[slot])}\"",
++    "$\"Charge #{_charges[own].Order}: go to the edge, away from the raid!\"",
++    "$\"Charge #{order + 1}: go to the edge, away from the raid!\"",
++    "$\"Cleanse {_affected[i].Name}! ({Noun})\"",
++    "$\"Cleanse {member.Name}!\"",
++    "$\"Cleanse {t.Name}!\"",
++    "$\"Cleanse {target.Name}!\"",
++    "$\"Cleanse debuffs!\"",
++    "$\"Cleanse Electrocution!\"",
++    "$\"Cleanse yourself fast (poison).\"",
++    "$\"Cleanse yourself! ({Noun}).\"",
++    "$\"Clone HP: {(hpDiff > 0 ? \"+\" : \"\")}{hpDiff:f1}%, distance: {(clone.Position - Module.PrimaryActor.Position).Length():f2}, check in {checkIn:f1}s\"",
++    "$\"Cold Sweats on you in {remaining:f1}s. (Freezing!)\"",
++    "$\"Color: {_playerColors[slot]}\"",
++    "$\"Crystal pulse in {(_next - WorldState.CurrentTime).TotalSeconds:f1}s\"",
++    "$\"Dark order: {sb}\"",
++    "$\"Debuff order: {orderHint}\"",
++    "$\"Debuff: {_playerAssignments[slot].L}\"",
++    "$\"Debuff: {(_debuffs[slot] == Debuff.BubbleWeave ? \"bubble\" : \"bind\")}\"",
++    "$\"Defamation color: {_defamationTowerColor}\"",
++    "$\"Delayed {(_delayed == Kind.TowardsOrigin ? \"attract\" : \"knockback\")}\"",
++    "$\"Destroy fetters on {chaintarget.Name}!\"",
++    "$\"Destroy fetters on Kuiyki!\"",
++    "$\"Destroy the {c.Name}s, tanks infront!\"",
++    "$\"Dispel {Module.PrimaryActor.Name} with Eerie Soundwave!\"",
++    "$\"Dispel {Targets[0].Name}!\"",
++    "$\"Do no damage!\"",
++    "$\"Dodge {(s.Shape == _shapeForward ? \"backward\" : \"forward\")} in {Math.Max(0d, (s.Activation - WorldState.CurrentTime).TotalSeconds):f1}s\"",
++    "$\"Don't let the {badOrb} orb catch the {goodWolf} wolf\"",
++    "$\"Doom {d.Order + 1}\"",
++    "$\"Eater HP: {(hpDifference > 0f ? \"+\" : \"\")}{hpDifference:f1}%\"",
++    "$\"Element: {crystals?.nextElement}\"",
++    "$\"Enrage in {(_enrage - WorldState.CurrentTime).TotalSeconds:f1}s\"",
++    "$\"Enter more aoes ({_playerAOECount[slot]}/{_playerDeathTollStacks[slot]})!\"",
++    "$\"Explosion in ca.: {Math.Max(35d - (WorldState.CurrentTime - _activation).TotalSeconds, 0d):f1}s\"",
++    "$\"Fetch {delta} more coin{(delta == 1 ? \"\" : \"s\")}!\"",
++    "$\"Fire #{_order[slot]}: get darkened fires into your circle!\"",
++    "$\"Fire #{_order[slot]}: stand between two darkened fires!\"",
++    "$\"Focus on {focus.actor.Name}!\"",
++    "$\"Focus on {focus.Name}!\"",
++    "$\"Get closer to {conduit!.Name}!!\"",
++    "$\"Get hit by {Duelers.Count} Duel or Die Taste Of Blood\"",
++    "$\"Get to correct position {_playerOrder[slot]}!\"",
++    "$\"Glitch: {ActiveGlitch}\"",
++    "$\"Go {(side < 0f ? \"west\" : \"east\")}!\"",
++    "$\"Go to {meteor.Element} tower!\"",
++    "$\"Go to assigned position!\"",
++    "$\"Grab {string.Join(\" & \", colors)} orb{(colors.Count > 1 ? \"s\" : \"\")}!\"",
++    "$\"Group: {state.AssignedGroup}\"",
++    "$\"GTFO from {conduit!.Name}!\"",
++    "$\"GTFO from eyes ({_playerAOECount[slot]}/{_playerDeathTollStacks[slot]})!\"",
++    "$\"GTFO from incorrect stacks!\"",
++    "$\"Hand HP: {(diff > 0f ? \"+\" : \"\")}{diff:f1}%\"",
++    "$\"Heal to full {_doomed[i].Name}! (Doom)\"",
++    "$\"Heart enrage in: {Math.Max(62 - (WorldState.CurrentTime - _heartSpawn).TotalSeconds, 0.0f):f1}s\"",
++    "$\"Heatstroke on you in {remaining:f1}s. (Pyretic!)\"",
++    "$\"Help group {(order < 7 ? 1 : 2)}\"",
++    "$\"Hit by {numHitBy} monitors!\"",
++    "$\"Imbued: {string.Join(\" + \", _elements)}\"",
++    "$\"Interact with {clive.Name} and solve a QTE!\"",
++    "$\"Intercept: {(forbidden.Role is Role.Tank or Role.Healer ? \"DD\" : \"Tanks/Healers\")}\"",
++    "$\"Jammer the focus!\"",
++    "$\"Keep using duty action on the {Module.Enemies((uint)OID.Monolith)[0].Name}s to stay out of the AOE!\"",
++    "$\"Kill {angon.Name}! Use physical attacks except fire aspected.\"",
++    "$\"Kill {magus.Name} fast or wipe!\\nUse ranged physical attacks.\"",
++    "$\"Kill all adds before Flaming Sword enrage in {Math.Max(0d, (_enrage - WorldState.CurrentTime).TotalSeconds):f1}s\"",
++    "$\"Limit Cut #{orbNumbers[slot] + 1}: Stand on green spot\"",
++    "$\"Matching patterns: {(_possiblePatterns.Any() ? string.Join(\", \", _possiblePatterns.SetBits()) : \"none\")}\"",
++    "$\"Minimize movement! {stacks}/8 stacks\"",
++    "$\"Moonlit x{l.Extra & 0xFF}: move to the dark side!\"",
++    "$\"Moonshadowed x{s.Extra & 0xFF}: move to the light side!\"",
++    "$\"Move {(_spreading[slot] ? \"into\" : \"out of\")} spread cone!\"",
++    "$\"Move {(DiveOrder < 0 ? \"CW\" : \"CCW\")}\"",
++    "$\"Move: {(_flares.ChargeAngle.Rad < 0f ? \"clockwise\" : \"counterclockwise\")} {(_chargeEarly ? \"early\" : \"late\")}\"",
++    "$\"Movement: {_first} -> {(_second != Requirement.None ? _second.ToString() : \"???\")}\"",
++    "$\"Nail enrage in: {Math.Max(35 - (WorldState.CurrentTime - _nailSpawn).TotalSeconds, 0.0f):f1}s\"",
++    "$\"Nail enrage in: {Math.Max(55 - (WorldState.CurrentTime - _nailSpawn).TotalSeconds, 0.0f):f1}s\"",
++    "$\"NAUR: {(_spreadStack?.Stacks.Count > 0 ? \"light party stack\" : \"spread\")} at {FRUNaur.Direction(FinalSpot(assignment) - Arena.Center)}\"",
++    "$\"NAUR: {(baitCone ? \"bait cone\" : \"drop ice\")} {FRUNaur.Direction(_safeOffs[slot])}, {movement}\"",
++    "$\"NAUR: {(role is >= 2 and <= 4 ? \"fixed\" : \"fill\")} {(index == 0 ? \"N\" : index == 1 ? \"middle\" : \"S\")} tower{(_isWideLine ? \"\" : \", get knocked into it\")}\"",
++    "$\"NAUR: {(Stacks.Count > 0 ? \"partner stack\" : \"spread\")} at {FRUNaur.Direction(pos - Arena.Center)}\"",
++    "$\"NAUR: {(Stacks.Count > 0 ? \"partner stack\" : \"spread\")} on your {(_leftSide[slot] ? \"left\" : \"right\")} side at the {(_aroundRanged[slot] ? \"ranged\" : \"melee\")} group\"",
++    "$\"NAUR: {(state.AssignedGroup == 1 ? \"west\" : \"east\")} box{(swapped ? \" (swapped)\" : \"\")}; eruption spreads stay static\"",
++    "$\"NAUR: {FRUNaur.ClockSpot(clockspot)} edge; move in if your clone or the opposite player moves in{(assignment is PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.OT ? \", stay near other tank for buster\" : \"\")}\"",
++    "$\"NAUR: {s.hint}\"",
++    "$\"NAUR: {text}\"",
++    "$\"NAUR: Akh Morn, {(_leftSoakers[slot] ? \"G1 left\" : \"G2 right\")} facing the boss\"",
++    "$\"NAUR: bait {target}, {side} {spot} spot (facing out)\"",
++    "$\"NAUR: bait cone {FRUNaur.ClockSpot(clockspot)}, then {(_spreadStack.Stacks.Count > 0 ? \"pair up\" : \"spread\")} {(actor.Class.IsSupport() ? \"CCW\" : \"CW\")}\"",
++    "$\"NAUR: dodge {(actor.Class.IsSupport() ? \"CCW\" : \"CW\")}{(_spreadStack.Stacks.Count > 0 ? \" into partner\" : \"\")}\"",
++    "$\"NAUR: eruption spread {FRUNaur.Direction(offset)}, {(front ? \"in front\" : \"behind, near the wall\")}\"",
++    "$\"NAUR: get knocked {FRUNaur.Direction(_safeDirs[slot])} (where the first circles were), then rotate away from Shiva\"",
++    "$\"NAUR: hug the sides of the first tower, then soak the {(FRUNaur.IsGroup1(assignment) ? \"left\" : \"right\")} tower\"",
++    "$\"NAUR: make the star, soak {FRUNaur.Direction(_towers.Towers[index].Position - Arena.Center)} tower\"",
++    "$\"NAUR: meet up {(actor.PosRot.Z < Arena.Center.Z ? \"north\" : \"south\")} in 4-stacks\"",
++    "$\"NAUR: puddles, drop {_puddles.BaitsPerPlayer[slot] + 1} at {FRUNaur.Direction(spot - Arena.Center)}, then meet your {(_puddles.NAURSide[slot] < 0 ? \"north\" : \"south\")} group\"",
++    "$\"NAUR: puddles, drop {_puddles.BaitsPerPlayer[slot] + 1} at {FRUNaur.Direction(spot - Arena.Center)}: walk out from the middle, then turn left (facing the middle) after the 3rd drop\"",
++    "$\"NAUR: rewind at {FRUNaur.Direction(_exalines.StartingOffsetSum)} corner, {(FRUNaur.IsGroup1(assignment) ? \"left\" : \"right\")} group{(actor.Role == Role.Tank ? \", tank in front\" : \"\")}\"",
++    "$\"NAUR: take the tether from the add first {(mt ? \"CCW\" : \"CW\")} from north, drag it clockwise along the wall\"",
++    "$\"NAUR: tank {(role == 0 ? \"N\" : \"S\")}, away from towers\"",
++    "$\"NAUR: your spot is relative {names[rel]} (top of the yellow Y is north)\"",
++    "$\"Next bait: {CurMechanic}\"",
++    "$\"Next cleave in ~{SecondsUntilNextCast():f1}s\"",
++    "$\"Next conflagrate in ~{(NextAt - WorldState.CurrentTime).TotalSeconds:f1}s\"",
++    "$\"Next death sentence in ~{(NextCastStart - WorldState.CurrentTime).TotalSeconds:f1}s\"",
++    "$\"Next fireball in ~{(NextAt - WorldState.CurrentTime).TotalSeconds:f1}s\"",
++    "$\"Next mechanic: {(CurMechanic == Mechanic.CircleStack ? \"out -> stack\" : \"in -> spread\")}\"",
++    "$\"Next NA: {hint}\"",
++    "$\"Next role: {RoleForNextTowers(slot)}\"",
++    "$\"Next: {CurMechanic}\"",
++    "$\"Nidhogg HP: {(diff > 0 ? \"+\" : \"\")}{diff:f1}%\"",
++    "$\"Order: {_curState}, pattern: {_pattern}.\"",
++    "$\"Order: {_order[slot] + 1}\"",
++    "$\"Order: {_order[slot]}\"",
++    "$\"Order: {_orders[slot]}, side: {(_vulnSnake[slot] ? \"wing\" : _vulnWing[slot] ? \"snake\" : \"???\")}\"",
++    "$\"Order: {_orders[slot]}\"",
++    "$\"Order: {(_players[slot].IsExplode ? \"explode\" : \"petrify\")} {_players[slot].Order + 1}\"",
++    "$\"Order: {(FirstStack ? \"stack\" : \"spread\")} -> ???\"",
++    "$\"Order: {(FirstStack ? \"stack\" : \"spread\")} -> {SafeSlice} -> {(FirstStack ? \"spread\" : \"stack\")}\"",
++    "$\"Order: {(IsMonitor(slot) != default ? \"M\" : \"N\")}{_playerOrder[slot]}\"",
++    "$\"Order: {order + 1}\"",
++    "$\"Order: {Order[slot]}, position: {_gleams[slot] + Order[slot] - 1}\"",
++    "$\"Order: {Order[slot]}\"",
++    "$\"Order: {order}\"",
++    "$\"Order: {player.Order} - {(player.wind ? \"wind\" : \"earth\")}\"",
++    "$\"Order: {player.Order} -\"",
++    "$\"Order: {PlayerOrder[slot]}\"",
++    "$\"Order: {ps.Order}, group: {ps.Group}\"",
++    "$\"Order: {ps.Order}\"",
++    "$\"Order: {sb}\"",
++    "$\"Order: {state.JumpOrder}\"",
++    "$\"Order: {state.Order}\"",
++    "$\"Order: {string.Join(\" -> \", _sides.GetRange(NumCasts, _sides.Count - NumCasts))}\"",
++    "$\"Order: {string.Join(\" -> \", _sides)}\"",
++    "$\"Partner: {partner.Name} in {remaining:f0}s\"",
++    "$\"Pattern: {_pattern}\"",
++    "$\"Pattern: {(CurPattern == Pattern.InOut ? \"in -> out\" : \"out -> in\")}\"",
++    "$\"Petrify order: {(state.LongPetrify ? 2 : 1)}, {(state.HasCrown ? \"hide behind snake\" : \"stack between snakes\")}\"",
++    "$\"Pinax order: {order}\"",
++    "$\"Pop next orb {ruinCount + 1}/2!\"",
++    "$\"Prey distance: {dist}deg\"",
++    "$\"Prey: {(_preyOnTH ? \"T/H\" : \"DD\")}, swap {_preySwap}, prey towers {_preyHint}\"",
++    "$\"Proximity shared tankbuster\"",
++    "$\"Proximity tankbusters\"",
++    "$\"Pull {bossmod.BossHansel?.Name} & {Module.PrimaryActor.Name} further apart!\"",
++    "$\"Pull {Module.PrimaryActor.Name} & {bossmod.BossDawon?.Name} further apart!\"",
++    "$\"Push to 45% for Dark Matter (now {pct:f1}%)\"",
++    "$\"Raidwide x{_remaining}\"",
++    "$\"Raidwide x5\"",
++    "$\"Raidwide\"",
++    "$\"Reload: {pattern} (X = safe)\"",
++    "$\"Remaining stacks: {_remainingStacks[slot]}\"",
++    "$\"Rose of Hate: aim it through a gap ({gates.OpenSlots()})\"",
++    "$\"Rot: {(_rotExpiration[_rotHolderSlot] - WorldState.CurrentTime).TotalSeconds:f1}s\"",
++    "$\"Rotation: {(_rotation[slot].Rad < 0 ? \"CW\" : \"CCW\")}\"",
++    "$\"Roulette: kill hourglasses ({left} left)!\"",
++    "$\"Run through the web to free {held.Name}\"",
++    "$\"Run to the middle of the arena! \\n{Module.PrimaryActor.Name} is about to cast a donut AOE!\"",
++    "$\"Safe count ({count}) - stay\"",
++    "$\"Safe square: {_safeElement}\"",
++    "$\"Safespot for third: {safeWaymark}\"",
++    "$\"Safespot: {Instances[0].Hints[0]}\"",
++    "$\"Safespots: {string.Join(\" > \", _hints)}\"",
++    "$\"Second safespots: {safespots}\"",
++    "$\"Slippery floor. Careful!\"",
++    "$\"Soak {targetElement} tower (1st CW if doubled)\"",
++    "$\"Soak assigned tower ({(side == TowerSide.LEFT ? \"Left\" : \"Right\")})!\"",
++    "$\"Soak order: {(_secondOrder[slot] ? \"2\" : \"1\")}\"",
++    "$\"Spot: {state.AssignedSpot switch\r\n            {\r\n                1 => _config.P3DiveFromGraceLookWest ? \"W\" : \"E\",\r\n                2 => \"S\",\r\n                3 => _config.P3DiveFromGraceLookWest ? \"E\" : \"W\",\r\n                _ => \"flex\"\r\n            }}\"",
++    "$\"Spotlight order: {_orders[slot]}\"",
++    "$\"Spread! (debuff: {(_greenTargets[slot] ? \"green\" : _purpleTargets[slot] ? \"purple\" : \"none\")})\"",
++    "$\"Stack by: {_curMechanic}\"",
++    "$\"Stack with {ally.Name}!\"",
++    "$\"Stack with {label}!\"",
++    "$\"Stack: {(forbidden.Role is Role.Tank or Role.Healer ? \"Tanks/Healers\" : \"DD\")}\"",
++    "$\"Stored: {(LightParty ? \"Light party\" : \"Role\")} stack\"",
++    "$\"Stored: {(stack ? \"Partner stack\" : \"Spread\")}\"",
++    "$\"Stored: {(stack ? \"Partner\" : \"Light party\")} stack\"",
++    "$\"Suggestion: Move {(westWeight > eastWeight ? \"east\" : \"west\")!} (Total weight west: {westWeight}, total weight east: {eastWeight})\"",
++    "$\"Suggestion: Stay! (Total weight west: {westWeight}, total weight east: {eastWeight})\"",
++    "$\"Swap: {_groupSwapHints}\"",
++    "$\"Swaps: {_swaps}\"",
++    "$\"TAIL MARKER: drop at {name} ({left:f0}s)\"",
++    "$\"Tail on {_target.Name}: stay off {name} tile\"",
++    "$\"Tankbuster {(_far ? \"far\" : \"near\")}\"",
++    "$\"Tankbuster on {sb}\"",
++    "$\"Tankbuster x{NumExpectedCasts()}\"",
++    "$\"Target {(darkBuff[slot] ? bossmod.BossEater?.Name : Module.PrimaryActor.Name)}!\"",
++    "$\"Target {(darkBuff[slot] ? module.BossEater?.Name : Module.PrimaryActor.Name)}!\"",
++    "$\"Target {assignedSlot?.Name}!\"",
++    "$\"Target: {tether} wolf\"",
++    "$\"Targets closest and farthest player per square!\"",
++    "$\"Targets two {target} players per square!\"",
++    "$\"Tether break order: {relOrder}\"",
++    "$\"Tether: {(add.OID is (uint)OID.NSurprisingMissile or (uint)OID.SSurprisingMissile ? \"missile\" : \"claw\")}\"",
++    "$\"The next {numMirrorStacks} interments will be mirrored!\"",
++    "$\"Too many targets, mechanic potentially unsolveable!\"",
++    "$\"Top: {Module.PrimaryActor.HPRatio * 100f:f1}%, Bottom: {module.BossHellDiver?.HPRatio * 100f:f1}%\"",
++    "$\"Trinity: {hint}\"",
++    "$\"Untethered bait: {_curMechanic}\"",
++    "$\"Use duty action to teleport to the {Module.Enemies((uint)OID.Monolith)[0].Name} at the opposite side of Garuda!\"",
++    "$\"Use Esuna on {loashkana.Name}!\"",
++    "$\"Usurper HP: {(diff > 0 ? \"+\" : \"\")}{diff:f1}%\"",
++    "$\"Vedrfolnir HP: {ved.PendingHPRatio * 100f:f1}% (minimum 20)\"",
++    "$\"Water in {((southTower & Stacks).Any() ? \"S\" : \"N\")} tower\"",
++    "$\"Wave Cannon conga spot #{order + 1} (W->E)\"",
++    "$\"Wicked wheel in ~{Math.Max((_expectedNext - WorldState.CurrentTime).TotalSeconds, 0)}s\"",
++    "$\"WTFDIG: {Describe(mechanic)}{(note.Length != 0 ? mechanic == Mechanic.Pairs ? $\" with {note}\" : $\" ({note})\" : \"\")}\"",
++    "$\"WTFDIG: {hint}\"",
++    "$\"You were {Adjective}! Get cleansed fast.\"",
++    "$\"Younger Tablitaur HP difference: {difference:f1}%\"",
++    "$\"Your order: {order[slot]}, current order: {NumCasts + 1}\"",
++    "$\"Your tower flies {Name(direction)}\""
++  ]
++}
+diff --git a/experiments/rules-localization/localization.log b/experiments/rules-localization/localization.log
+new file mode 100644
+index 0000000..2afacae
+--- /dev/null
++++ b/experiments/rules-localization/localization.log
+@@ -0,0 +1 @@
++literal coverage 0/870 upstream; 863/870 with archive; 870/870 with separate 7-key patch. 11 Japanese/fallback + English-mode checks; 9 upstream source checks. Runtime dynamic coverage not inferred.
+diff --git a/experiments/rules-localization/oracle.log b/experiments/rules-localization/oracle.log
+new file mode 100644
+index 0000000..52a0339
+--- /dev/null
++++ b/experiments/rules-localization/oracle.log
+@@ -0,0 +1 @@
++PASS pinned cactbot host differential: AOE, 2 phase-sensitive texts, Ozma tank/healer before and at 4 seconds.
+diff --git a/experiments/rules-localization/package-lock.json b/experiments/rules-localization/package-lock.json
+new file mode 100644
+index 0000000..f4038f1
+--- /dev/null
++++ b/experiments/rules-localization/package-lock.json
+@@ -0,0 +1,29 @@
++{
++  "name": "fantasia-rule-compat-probe",
++  "version": "0.0.0",
++  "lockfileVersion": 3,
++  "requires": true,
++  "packages": {
++    "": {
++      "name": "fantasia-rule-compat-probe",
++      "version": "0.0.0",
++      "devDependencies": {
++        "typescript": "5.1.6"
++      }
++    },
++    "node_modules/typescript": {
++      "version": "5.1.6",
++      "resolved": "https://registry.npmjs.org/typescript/-/typescript-5.1.6.tgz",
++      "integrity": "sha512-zaWCozRZ6DLEWAWFrVDz1H6FVXzUSfTy5FUMWsQlU8Ym5JP9eO4xkTIROFCQvhQf61z6O/G6ugw3SgAnvvm+HA==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "bin": {
++        "tsc": "bin/tsc",
++        "tsserver": "bin/tsserver"
++      },
++      "engines": {
++        "node": ">=14.17"
++      }
++    }
++  }
++}
+diff --git a/experiments/rules-localization/package.json b/experiments/rules-localization/package.json
+new file mode 100644
+index 0000000..fa13b75
+--- /dev/null
++++ b/experiments/rules-localization/package.json
+@@ -0,0 +1 @@
++{"name":"fantasia-rule-compat-probe","version":"0.0.0","private":true,"description":"Development-only TypeScript parser for a pinned, limited reverse compiler","devDependencies":{"typescript":"5.1.6"}}
+diff --git a/experiments/rules-localization/replay.log b/experiments/rules-localization/replay.log
+new file mode 100644
+index 0000000..a591ea9
+--- /dev/null
++++ b/experiments/rules-localization/replay.log
+@@ -0,0 +1,2 @@
++PASS 22 C# replay assertions. Thordan EX phase/guard/suppression/reset, Ozma actual 4s role-dependent JA output. No BMR runtime integration.
++[{"role":"tank","hint":{"Id":"Weeping City Tank Lasers","Text":"タンクレーザー - 外に","Severity":"alert","At":14}},{"role":"healer","hint":{"Id":"Weeping City Tank Lasers","Text":"タンクから離れる","Severity":"alert","At":14}}]
+diff --git a/experiments/rules-localization/results.json b/experiments/rules-localization/results.json
+new file mode 100644
+index 0000000..e2a1a3c
+--- /dev/null
++++ b/experiments/rules-localization/results.json
+@@ -0,0 +1,52 @@
++{
++  "bmrUpstream": "5fba58d03872988513fbb9e96e6d4f7a9c628daa",
++  "cactbotUpstream": "3b179f895b994fdd7c40fb3643b0b7dd1778b68d",
++  "fixed": {
++    "scope": "Roslyn: direct first argument of hints.Add in methods taking TextHints/GlobalHints hints; unique literals, NOT all live instructions",
++    "literalKeys": 870,
++    "translatedUpstream": 0,
++    "translatedWithArchive": 863,
++    "translatedWithThisPatch": 870,
++    "archiveMissing": [
++      "Drop your meteor away from the others!",
++      "Raidwides",
++      "Spread and avoid the cone!",
++      "Spread and get hit by the cone!",
++      "Stack middle for chains!",
++      "Stack with partner!",
++      "Your tower misses the platforms!"
++    ],
++    "counts": {
++      "literal": 1197,
++      "identifier/call/other": 116,
++      "interpolation": 305,
++      "branch": 142
++    },
++    "unique": {
++      "literal": 870,
++      "identifier/call/other": 38,
++      "interpolation": 260,
++      "branch": 134
++    }
++  },
++  "reverse": [
++    {
++      "zone": 448,
++      "converted": 11,
++      "rejected": 14,
++      "timelineTriggersExcluded": 7
++    },
++    {
++      "zone": 556,
++      "converted": 17,
++      "rejected": 14,
++      "timelineTriggersExcluded": 6
++    }
++  ],
++  "tests": {
++    "replay.log": "PASS 22 C# replay assertions. Thordan EX phase/guard/suppression/reset, Ozma actual 4s role-dependent JA output. No BMR runtime integration.",
++    "bmr-replay.log": "PASS 9 actual BMR human-text outputs and 10 silent cases through localization boundary (offline third-option replay, not in-game).",
++    "localization.log": "literal coverage 0/870 upstream; 863/870 with archive; 870/870 with separate 7-key patch. 11 Japanese/fallback + English-mode checks; 9 upstream source checks. Runtime dynamic coverage not inferred.",
++    "oracle.log": "PASS pinned cactbot host differential: AOE, 2 phase-sensitive texts, Ozma tank/healer before and at 4 seconds."
++  }
++}
+diff --git a/experiments/rules-localization/rules.json b/experiments/rules-localization/rules.json
+new file mode 100644
+index 0000000..0a88e99
+--- /dev/null
++++ b/experiments/rules-localization/rules.json
+@@ -0,0 +1,643 @@
++[
++  {
++    "id": 448,
++    "source": "ui/raidboss/data/03-hw/trial/thordan-ex.ts",
++    "sha256": "81ae502233e66220a38a65cfc0bf1e7e47edbdf951b2fc811b22f1b8f7bc9008",
++    "initPhase": 1,
++    "timelinesOutOfScope": 7,
++    "rules": [
++      {
++        "trigger": "ThordanEX Intermission Phase",
++        "kind": "Ability",
++        "id": "105A",
++        "sources": [
++          "King Thordan",
++          "騎神トールダン"
++        ],
++        "condition": null,
++        "write": {
++          "field": "phase",
++          "op": "set",
++          "value": 2
++        },
++        "output": null,
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "ThordanEX Post-Intermission Phase Tracker",
++        "kind": "Ability",
++        "id": "148C",
++        "sources": [
++          "King Thordan",
++          "騎神トールダン"
++        ],
++        "condition": null,
++        "write": {
++          "field": "phase",
++          "op": "add",
++          "value": 1
++        },
++        "output": null,
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "ThordanEX Lightning Storm",
++        "kind": "HeadMarker",
++        "id": "0018",
++        "sources": [],
++        "condition": {
++          "self": true
++        },
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "さんかい"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "ThordanEX Ancient Quaga",
++        "kind": "StartsUsing",
++        "id": "1485",
++        "sources": [
++          "King Thordan",
++          "騎神トールダン"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "全体攻撃"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "ThordanEX Conviction",
++        "kind": "StartsUsing",
++        "id": "149D",
++        "sources": [
++          "Ser Hermenost",
++          "聖騎士エルムノスト"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "塔を踏む"
++        },
++        "delay": 0,
++        "suppress": 5
++      },
++      {
++        "trigger": "ThordanEX Dragons Gaze",
++        "kind": "StartsUsing",
++        "id": "1489",
++        "sources": [
++          "King Thordan",
++          "騎神トールダン"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "when": {
++            "field": "phase",
++            "value": 1
++          },
++          "yes": "ボスを見ないで",
++          "otherwise": "ボスと目を見ないで"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "ThordanEX Holiest Of Holy",
++        "kind": "StartsUsing",
++        "id": "1495",
++        "sources": [
++          "Ser Adelphel",
++          "聖騎士アデルフェル",
++          "Ser Janlenoux",
++          "聖騎士ジャンルヌ"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "全体攻撃"
++        },
++        "delay": 0,
++        "suppress": 5
++      },
++      {
++        "trigger": "ThordanEX Spiral Pierce",
++        "kind": "Tether",
++        "id": "0005",
++        "sources": [],
++        "condition": {
++          "self": true
++        },
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "自分に直線AOE"
++        },
++        "delay": 0,
++        "suppress": 5
++      },
++      {
++        "trigger": "ThordanEX Hiemal Storm",
++        "kind": "HeadMarker",
++        "id": "001D",
++        "sources": [],
++        "condition": {
++          "self": true
++        },
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "自分にAOE"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "ThordanEX Comet Puddles",
++        "kind": "HeadMarker",
++        "id": "000B",
++        "sources": [],
++        "condition": {
++          "self": true
++        },
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "自分に4xメテオ"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "ThordanEX Pure Of Soul",
++        "kind": "StartsUsing",
++        "id": "14B1",
++        "sources": [
++          "Ser Charibert",
++          "聖騎士シャリベル"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "全体攻撃"
++        },
++        "delay": 0,
++        "suppress": 0
++      }
++    ],
++    "skipped": [
++      {
++        "id": "ThordanEX Main Tank Tracker",
++        "why": "predicate not equality",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Dragons Rage",
++        "why": "dynamic response helper",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Heavenly Heel",
++        "why": "dynamic response helper",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Holy Chains",
++        "why": "predicate not equality",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Triple Spiral Thrust Collect",
++        "why": "predicate not equality",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Triple Spiral Thrust Call",
++        "why": "predicate not equality",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Sword Of The Heavens",
++        "why": "event kind",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Shield Of The Heavens",
++        "why": "event kind",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Holy Bladedance Collect",
++        "why": "unsupported mutation",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Holy Bladedance Call",
++        "why": "unsupported mutation",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Skyward Leap",
++        "why": "unsupported state write",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Fury Spear",
++        "why": "multiple severity callbacks",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Single Spiral Thrust",
++        "why": "spread/method object not allowed",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "ThordanEX Faith Unmoving Off Center",
++        "why": "spread/method object not allowed",
++        "maybeWritesPhase": false
++      }
++    ]
++  },
++  {
++    "id": 556,
++    "source": "ui/raidboss/data/03-hw/alliance/weeping_city.ts",
++    "sha256": "25283701e5d364ebf8265e744fdbebaa0ad7625157e7fa81ae829e7b3880f949",
++    "timelinesOutOfScope": 6,
++    "rules": [
++      {
++        "trigger": "Weeping City Sticky Wicket",
++        "kind": "HeadMarker",
++        "id": "003C",
++        "sources": [],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "さんかい"
++        },
++        "delay": 0,
++        "suppress": 10
++      },
++      {
++        "trigger": "Weeping City Frond Affeared",
++        "kind": "StartsUsing",
++        "id": "183A",
++        "sources": [
++          "Arachne Eve",
++          "アルケニー"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "ボスを見ない"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Brand Of The Fallen",
++        "kind": "HeadMarker",
++        "id": "0037",
++        "sources": [],
++        "condition": {
++          "self": true
++        },
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "マーカー同士で頭割り"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Dark Eruption",
++        "kind": "HeadMarker",
++        "id": "0019",
++        "sources": [],
++        "condition": {
++          "self": true
++        },
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "自分に床範囲"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Hell Wind",
++        "kind": "StartsUsing",
++        "id": "17CB",
++        "sources": [
++          "Forgall",
++          "フォルガル"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "体力１!"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Mega Death",
++        "kind": "StartsUsing",
++        "id": "17CA",
++        "sources": [
++          "Forgall",
++          "フォルガル"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "範囲に入る"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Meteor Impact",
++        "kind": "HeadMarker",
++        "id": "0039",
++        "sources": [],
++        "condition": {
++          "self": true
++        },
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "メテオ、後ろや左に置く"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Execration",
++        "kind": "Ability",
++        "id": "1826",
++        "sources": [
++          "Ozma",
++          "オズマ"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "通路で回避"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Flare Star Ring",
++        "kind": "Ability",
++        "id": "1803",
++        "sources": [
++          "Ozma",
++          "オズマ"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "中へ"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Tank Lasers",
++        "kind": "Ability",
++        "id": "1803",
++        "sources": [
++          "Ozma",
++          "オズマ"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "when": {
++            "field": "role",
++            "value": "tank"
++          },
++          "yes": "タンクレーザー - 外に",
++          "otherwise": "タンクから離れる"
++        },
++        "delay": 4,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Assimilation",
++        "kind": "StartsUsing",
++        "id": "1802",
++        "sources": [
++          "Ozmashade",
++          "オズマの影"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "ボスを見ない"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Coif Change Left",
++        "kind": "Ability",
++        "id": "180A",
++        "sources": [
++          "Calofisteri",
++          "カロフィステリ"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "右へ"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Coif Change Right",
++        "kind": "Ability",
++        "id": "180E",
++        "sources": [
++          "Calofisteri",
++          "カロフィステリ"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "左へ"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Garrotte",
++        "kind": "Ability",
++        "id": "181D",
++        "sources": [
++          "Entanglement",
++          "魔髪の縛め"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "雑魚から倒して"
++        },
++        "delay": 0,
++        "suppress": 5
++      },
++      {
++        "trigger": "Weeping City Dancing Mad",
++        "kind": "Ability",
++        "id": "1819",
++        "sources": [
++          "Calofisteri",
++          "カロフィステリ"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "全体攻撃"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Penetration",
++        "kind": "StartsUsing",
++        "id": "1822",
++        "sources": [
++          "Calofisteri",
++          "カロフィステリ"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "info",
++          "otherwise": "ボスを見ない"
++        },
++        "delay": 0,
++        "suppress": 0
++      },
++      {
++        "trigger": "Weeping City Depth Charge",
++        "kind": "StartsUsing",
++        "id": "1820",
++        "sources": [
++          "Calofisteri",
++          "カロフィステリ"
++        ],
++        "condition": null,
++        "write": null,
++        "output": {
++          "severity": "alert",
++          "otherwise": "前方から離れる"
++        },
++        "delay": 0,
++        "suppress": 0
++      }
++    ],
++    "skipped": [
++      {
++        "id": "Weeping City HeadMarker Arachne",
++        "why": "event kind",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City HeadMarker Ozma",
++        "why": "event kind",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City HeadMarker Calofisteri",
++        "why": "event kind",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Shadow Burst",
++        "why": "predicate not equality",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Arachne Web",
++        "why": "predicate not equality",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Beguiling Mist",
++        "why": "predicate not equality",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Mortal Ray",
++        "why": "dynamic response helper",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Flare Star Orbs",
++        "why": "event kind",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Acceleration Bomb",
++        "why": "event kind",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Meteor Stack",
++        "why": "predicate not equality",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Living Lock Axes",
++        "why": "event kind",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Living Lock Scythes",
++        "why": "event kind",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Entanglement",
++        "why": "event kind",
++        "maybeWritesPhase": false
++      },
++      {
++        "id": "Weeping City Particle Beam",
++        "why": "predicate not equality",
++        "maybeWritesPhase": false
++      }
++    ]
++  }
++]
+diff --git a/experiments/rules-localization/run.sh b/experiments/rules-localization/run.sh
+new file mode 100755
+index 0000000..df2a84e
+--- /dev/null
++++ b/experiments/rules-localization/run.sh
+@@ -0,0 +1,18 @@
++#!/usr/bin/env bash
++set -euo pipefail
++here=$(cd "$(dirname "$0")" && pwd)
++: "${CACTBOT_SRC:?set to the pinned cactbot checkout}"
++: "${BMR_SRC:?set to the pinned BMR checkout}"
++export CACTBOT_SRC=$(cd "$CACTBOT_SRC" && pwd)
++export BMR_SRC=$(cd "$BMR_SRC" && pwd)
++DOTNET=${DOTNET:-dotnet}
++test "$(git -C "$CACTBOT_SRC" rev-parse HEAD)" = 3b179f895b994fdd7c40fb3643b0b7dd1778b68d
++test "$(git -C "$BMR_SRC" rev-parse HEAD)" = 5fba58d03872988513fbb9e96e6d4f7a9c628daa
++cd "$here"
++node compile.cjs "$CACTBOT_SRC" rules.json
++"$DOTNET" build Probe.csproj --nologo -v:q -p:UseSharedCompilation=false
++probe=bin/Debug/net10.0/Probe.dll
++"$DOTNET" "$probe" replay rules.json | tee replay.log
++"$DOTNET" "$probe" bmr "${BMR_REPLAY:-aery-replay-input.jsonl}" | tee bmr-replay.log
++"$DOTNET" "$probe" "$BMR_SRC" localization-audit.json | tee localization.log
++if [[ -n "${ORACLE_BUNDLES:-}" ]]; then node verify-oracle.cjs "$ORACLE_BUNDLES" | tee oracle.log; fi
+diff --git a/experiments/rules-localization/verify-oracle.cjs b/experiments/rules-localization/verify-oracle.cjs
+new file mode 100644
+index 0000000..53c71a4
+--- /dev/null
++++ b/experiments/rules-localization/verify-oracle.cjs
+@@ -0,0 +1,21 @@
++// Development oracle: compare the pinned real cactbot JS via Fantasia's headless host.
++// No JS execution in the C# implementation. Never load untrusted bundles here.
++const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
++const dir=process.argv[2],cpp=JSON.parse(fs.readFileSync('replay.log','utf8').trimEnd().split('\n').at(-1));
++function init(z,job){const ctx=vm.createContext({console:{log(){},error(){},assert(){},warn(){}},URLSearchParams});
++vm.runInContext(fs.readFileSync(path.join(dir,z+'.js'),'utf8'),ctx,{timeout:8000});
++ctx.fantasiaInit(z,'Oracle','Rin Test',job,JSON.stringify([{id:'10000001',name:'Rin Test',worldId:0,job,inParty:true}]));ctx.fantasiaCombat(true);ctx.fantasiaTick(0);return ctx;}
++const ts='2026-12-29T00:00:00.0000000+00:00';
++function raw(kind,id,s){if(kind==='cast')return ['20',ts,'40000001',s,id,'Cast','10000001','Rin Test','5.0','100','100','0','0',''].join('|');
++const line=Array(55).fill('');Object.assign(line,{0:'21',1:ts,2:'40000001',3:s,4:id,5:'Action',6:'10000001',7:'Rin Test',24:'100',25:'100',26:'10000',27:'10000',30:'0.000',31:'0.000',32:'0.000',33:'0.000',34:'100',35:'100',36:'10000',37:'10000',40:'10.000',41:'0.000',42:'0.000',43:'0.000'});return line.join('|');}
++function eq(a,b){if(JSON.stringify(a)!==JSON.stringify(b))throw Error(JSON.stringify({a,b}));}
++const drain=c=>{const d=JSON.parse(c.fantasiaDrain());if(d.errors.length)throw Error(d.errors.join('\n'));return d.notices;};
++const th=init(448,24);
++for(const [kind,id,name,expected] of [['cast','1485','ThordanEX Ancient Quaga','全体攻撃'],['cast','1489','ThordanEX Dragons Gaze','ボスを見ないで'],['ability','105A',null,null],['cast','1489','ThordanEX Dragons Gaze','ボスと目を見ないで']]){
++ th.fantasiaLog(raw(kind,id,'King Thordan'));const notices=drain(th);if(name)eq(notices.find(h=>h.id===name)?.text,expected);
++}
++(async()=>{for(const {role,hint} of cpp){const c=init(556,role==='tank'?19:24);c.fantasiaTick(10000);c.fantasiaLog(raw('ability','1803','Ozma'));drain(c);
++c.fantasiaTick(13999);await new Promise(resolve=>setImmediate(resolve));eq(drain(c).filter(h=>h.id===hint.Id).length,0);
++c.fantasiaTick(14000);await new Promise(resolve=>setImmediate(resolve));const a=drain(c).find(h=>h.id===hint.Id);eq([a?.text,a?.severity,hint.At],[hint.Text,hint.Severity,14]);}
++console.log('PASS pinned cactbot host differential: AOE, 2 phase-sensitive texts, Ozma tank/healer before and at 4 seconds.');
++})().catch(e=>{console.error(e);process.exitCode=1});
