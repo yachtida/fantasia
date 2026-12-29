@@ -39,7 +39,7 @@ internal sealed class CactbotRuleEngine
         foreach(var signal in snapshots)current[Identity(signal)]=signal;
         if(!combat)
         {
-            _pending.Clear();_suppressed.Clear();_previous=current;_baseline=true;return [];
+            _pending.Clear();_suppressed.Clear();_previous=current.Where(x=>x.Key.Event!=CactbotEventKind.Cast).ToDictionary(x=>x.Key,x=>x.Value);_baseline=true;return [];
         }
         foreach(var (key,signal) in current)
             if((!_previous.TryGetValue(key,out var last)||signal.Event==CactbotEventKind.Cast&&signal.Remaining>last.Remaining+0.5f)&&(_baseline||signal.Event==CactbotEventKind.Cast))

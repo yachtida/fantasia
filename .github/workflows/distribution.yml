@@ -1,5 +1,5 @@
 name: Fantasia Release
-# Pinned payload and native navigation UI.
+# Pinned payload, native UI and validated cactbot event rules.
 on:
   push:
     branches: [main]
