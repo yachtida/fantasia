@@ -103,15 +103,31 @@ var objectStep=FantasiaQuestCoordinates.RefineJson("""{"QuestSequence":[{"Sequen
 Check(objectStep.EventObjectBaseId==2005536&&objectStep.NpcBaseId==0&&!objectStep.AutoInteractBlocked);
 var pos=new Vector3(4,0,7);
 ArrivalObject candidate=new(2005536,true,true,pos);
-Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate])==0);
-Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{Id=9}])==-1);
-Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{CorrectKind=false}])==-1);
-Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{Targetable=false}])==-1);
-Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{Position=pos+new Vector3(0,8,0)}])==-1);
-Check(FantasiaArrivalTarget.Pick(2005536,pos,pos+new Vector3(8,0,0),[candidate])==-1);
-Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate,candidate with{Position=pos+new Vector3(1,0,0)}])==-2);
-Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate,candidate with{Position=pos+new Vector3(0,8,0)}])==0);
-Check(FantasiaArrivalTarget.Pick(0,pos,pos,[candidate])==-1);
+bool NativeRange(int i)=>true;
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate],NativeRange)==0);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{Id=9}],NativeRange)==-1);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{CorrectKind=false}],NativeRange)==-1);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{Targetable=false}],NativeRange)==-1);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate with{Position=pos+new Vector3(0,8,0)}],NativeRange)==-1);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos+new Vector3(8,0,0),[candidate],_=>false)==-3);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate,candidate with{Position=pos+new Vector3(1,0,0)}],NativeRange)==-2);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate,candidate with{Position=pos+new Vector3(0,8,0)}],NativeRange)==0);
+Check(FantasiaArrivalTarget.Pick(0,pos,pos,[candidate],NativeRange)==-1);
+    // Regression: MTR can finish at 5.5y (ordinary NPC reach is >= 6y
+    // before its margin). The old fixed 4.5y gate incorrectly timed out.
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos+new Vector3(5.5f,0,0),[candidate],NativeRange)==0);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos+new Vector3(5.5f,0,0),[candidate],_=>false)==-3);
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos+new Vector3(0,3,0),[candidate],NativeRange)==-3);
+int rangeCalls=0;
+Check(FantasiaArrivalTarget.Pick(2005536,pos,pos,[candidate,candidate],i=>{rangeCalls++;return true;})==-2&&rangeCalls==0);
+// A unique current live placement can repair missing elevation; never pick a
+// duplicate or an unverified position just because navigation found it.
+var elevated=pos+new Vector3(0,15,0);
+Check(FantasiaArrivalTarget.ConfirmsResolvedPoint(2005536,pos,elevated,[candidate with{Position=elevated}]));
+Check(!FantasiaArrivalTarget.ConfirmsResolvedPoint(2005536,pos,elevated,[candidate,candidate with{Position=elevated}]));
+Check(!FantasiaArrivalTarget.ConfirmsResolvedPoint(2005536,pos,elevated,[candidate with{Position=elevated,Targetable=false}]));
+Check(!FantasiaArrivalTarget.ConfirmsResolvedPoint(2005536,pos,elevated,[candidate with{Position=elevated+new Vector3(9,0,0)}]));
+Check(!FantasiaArrivalTarget.ConfirmsResolvedPoint(2005536,pos,elevated,[candidate]));
 var arrival=new FantasiaArrivalInteraction();int attempts=0;
 ArrivalInteractionResult Attempt(){attempts++;return new(ArrivalInteractionOutcome.Sent,"sent");}
 arrival.Arm(Attempt);Check(arrival.Armed&&!arrival.Pending&&arrival.Tick(1000)==null&&attempts==0);
@@ -121,5 +137,6 @@ Check(arrival.Tick(1300)==null&&attempts==1);
 arrival.Arm(Attempt);arrival.Arrived(2000);arrival.Cancel();Check(arrival.Tick(2300)==null&&attempts==1);
 arrival.Arm(Attempt);arrival.Arrived(3000);Check(arrival.Tick(13000)?.Outcome==ArrivalInteractionOutcome.Stop&&attempts==1);
 arrival.Arm(()=>new(ArrivalInteractionOutcome.Wait,"waiting"));arrival.Arrived(14000);Check(arrival.Tick(14200)?.Outcome==ArrivalInteractionOutcome.Wait&&arrival.Pending);
+Check(arrival.Tick(24000)?.Message.Contains("waiting")==true&&!arrival.Pending);
 arrival.Cancel();Check(!arrival.Pending);
 Console.WriteLine($"PASS {n}/{n} quest, wind object identity, and single arrival interaction rules");

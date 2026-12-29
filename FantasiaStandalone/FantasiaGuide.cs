@@ -297,9 +297,11 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         var refined=coordinates.Refine(questId,sequence,point);
         var resolved=ResolveNpc(refined);
         Func<ArrivalInteractionResult>? interaction=null;
-        try{interaction=CreateArrivalInteraction(point,refined,questId,sequence,windId);}
-        catch(Exception e){Service.Logger.Debug(e,"Fantasia interaction metadata");}
+        string reason="";
+        try{(interaction,reason)=CreateArrivalInteraction(point,VerifiedArrivalPoint(refined,resolved),questId,sequence,windId);}
+        catch(Exception e){reason="自動インタラクトの対象情報を確認できませんでした。";Service.Logger.Debug(e,"Fantasia interaction metadata");}
         currentMove.QuestMove(interaction,()=>StartQuestRoute(point,resolved));
+        if(reason.Length>0)_questMoveStatus=(_questMoveStatus.Length>0?_questMoveStatus+" ":"")+reason;
     }
     private void StartQuestRoute(QuestGuidePoint point,QuestGuidePoint resolved)
     {

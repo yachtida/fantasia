@@ -368,6 +368,28 @@ questRealm.Next.SetResult();realmQuest.Update();Check(interactions==2&&realmQues
 Thread.Sleep(220);realmQuest.Update();Check(interactions==3&&!realmQuest.Busy);
 realmQuest.QuestMove(Interact,()=>realmQuest.TryStartQuest(10,dest,true,2005536,50));questRealm.Next.SetException(new Exception("failed"));realmQuest.Update();Thread.Sleep(220);realmQuest.Update();Check(interactions==3&&!realmQuest.Busy);
 realmQuest.QuestMove(Interact,()=>realmQuest.TryStartQuest(10,dest,true,2005536,50));questRealm.Next.SetResult();realmQuest.Update();realmQuest.AutoInteract=false;Thread.Sleep(220);realmQuest.Update();Check(interactions==3&&!realmQuest.Busy);
+// Return to the actual QuestMove -> MTR completion -> one verified target path.
+// The upstream normal MTR route (range 0) can finish at 5.5y from a normal NPC;
+// the old fixed 4.5y check could never reach the interaction callback's send.
+var approachRealm=new FakeRealm();
+var approachNav=new FantasiaCurrentMove(realm:approachRealm){AutoMount=false,AutoSprint=false};
+var npcPos=new Vector3(15,0,8);
+Service.ObjectTable.LocalPlayer.Position=npcPos+new Vector3(5.5f,0,0);
+var seen=new ArrivalObject(1013635,true,true,npcPos);
+int nativeSends=0;bool gameRange=false;
+ArrivalInteractionResult NativeAttempt()
+{
+    int i=FantasiaArrivalTarget.Pick(seen.Id,npcPos,Service.ObjectTable.LocalPlayer!.Position,[seen],_=>gameRange);
+    if(i<0)return new(ArrivalInteractionOutcome.Wait,"game-native range unavailable");
+    nativeSends++;return new(ArrivalInteractionOutcome.Sent,"sent");
+}
+approachNav.QuestMove(NativeAttempt,()=>approachNav.TryStartQuest(10,npcPos,true,seen.Id,50));
+approachRealm.Next.SetResult();approachNav.Update();
+Thread.Sleep(220);approachNav.Update();
+Check(nativeSends==0&&approachNav.Busy&&approachNav.Status.Contains("game-native range"));
+gameRange=true;Thread.Sleep(120);approachNav.Update();
+Check(nativeSends==1&&!approachNav.Busy);
+Thread.Sleep(120);approachNav.Update();Check(nativeSends==1);
 Console.WriteLine($"PASS {n}/{n} vnavmesh, MTR, sprint, party follow, teleport, and single arrival interaction checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService
 {
