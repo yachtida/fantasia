@@ -10,7 +10,7 @@
     <LangVersion>preview</LangVersion>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDependencyFile>false</GenerateDependencyFile>
-    <Version>0.12.42.0</Version>
+    <Version>0.12.43.0</Version>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <DalamudLibPath>$(DALAMUD_HOME)/</DalamudLibPath>
     <DalamudLibPath Condition="'$(DALAMUD_HOME)'==''">$(appdata)/XIVLauncher/addon/Hooks/dev/</DalamudLibPath>
@@ -31,6 +31,8 @@
     <EmbeddedResource Include="$(NavPatchPayload)" LogicalName="Fantasia.NavPatch.Detour.dll" Condition="'$(NavPatchPayload)'!=''"/>
     <EmbeddedResource Include="$(NavPatchHelper)" LogicalName="Fantasia.NavPatch.Helper.exe" Condition="'$(NavPatchHelper)'!=''"/>
     <EmbeddedResource Include="GuideData/bmr-hints-ja.json" LogicalName="Fantasia.BmrHintsJa"/>
+    <EmbeddedResource Include="GuideData/bmr-preview-source.json.gz" LogicalName="Fantasia.HintPreview.Source"/>
+    <EmbeddedResource Include="../tools/bmr-ipc-smoke/bmr-v7.5.8.39-aery.jsonl" LogicalName="Fantasia.HintPreview.Aery"/>
     <EmbeddedResource Include="GuideData/catalog-ja.json.gz" LogicalName="Fantasia.GuideData.catalog-ja.json.gz"/>
   </ItemGroup>
 </Project>

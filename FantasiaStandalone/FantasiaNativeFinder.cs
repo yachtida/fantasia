@@ -239,6 +239,9 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     private IReadOnlyList<NativeFinderLine> _lines=[];
     private TextNode? _title,_status,_stageTitle,_category,_leftPage;
     private TextButtonNode? _leftPrev,_leftNext;
+    private TextNode? _previewStatus;
+    private TextButtonNode? _previewPlay,_previewPrev,_previewNext,_previewReset,_previewStop;
+    private string _previewMessage="";
     private int _stage,_listPage,_guideRevision=int.MinValue;
     private bool _capture,_captureShoulders,_captureTrigger,_firstPlacement=true;
     public bool OpenWithoutFocus{get;set;}=true;
@@ -248,7 +251,7 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
         bool changed=_document==null||_document.Duty!=context.Duty||_guideRevision!=revision||
             context.Duty==0&&_context.Phase!=context.Phase;
         _context=context;
-        if(changed){_guideRevision=revision;_document=guide.BuildNativeFinder(context);_stage=_listPage=0;WrapDetail();}
+        if(changed){guide.StopPreview(PreviewOrigin.Finder);_previewMessage="";_guideRevision=revision;_document=guide.BuildNativeFinder(context);_stage=_listPage=0;WrapDetail();}
         if(_rows.Count!=ListRows)return;
         if(_status!=null)Set(_status,context.Status);
         if(changed)Render();
@@ -283,8 +286,16 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
         AddBar(RightX+9,116,width,1,new(.65f,.54f,.33f,.45f));
         _detailScroll=new ScrollingNode<ResNode>{Position=ContentStartPosition+new Vector2(RightX+9,122),AutoHideScrollBar=true,ScrollSpeed=38};
         _detailScroll.ContentNode.Size=new(width-12,19);
-        _detailScroll.Size=new(width,footer+26-122);
+        // Keep all note text reachable by R-stick scroll. Reserve two native
+        // footer rows for Pad-accessible sample playback controls.
+        _detailScroll.Size=new(width,footer-44-122);
         _detailScroll.AttachNode(this);
+        _previewStatus=AddText(RightX+9,footer-39,width,19,12,Muted);
+        _previewPlay=AddButton(RightX+9,footer-17,94,"通知再生",TogglePreview,40);
+        _previewPrev=AddButton(RightX+107,footer-17,48,"前へ",()=>ReplayStep(-1),41);
+        _previewNext=AddButton(RightX+159,footer-17,48,"次へ",()=>ReplayStep(1),42);
+        _previewReset=AddButton(RightX+211,footer-17,54,"先頭",ReplayReset,43);
+        _previewStop=AddButton(RightX+269,footer-17,54,"終了",ReplayStop,44);
         WrapDetail();Render();
         // A new automatic memo should not cover the center of CF. Respect any
         // remembered native position; only move from the toolkit's centered default.
@@ -306,6 +317,7 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     private void SelectStage(int index)
     {
         if(_document==null||index<0||index>=_document.Stages.Count||index==_stage)return;
+        guide.StopPreview(PreviewOrigin.Finder);_previewMessage="";
         _stage=index;_listPage=index/ListRows;WrapDetail();Render();
     }
     private void ListPage(int delta)
@@ -343,7 +355,7 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
         }
         _leftPrev!.IsEnabled=_listPage>0;_leftNext!.IsEnabled=(_listPage+1)*ListRows<_document.Stages.Count;
         Set(_leftPage!,$"{_listPage+1} / {Math.Max(1,(_document.Stages.Count+ListRows-1)/ListRows)}");
-        RenderDetail();FocusGraph();
+        RenderDetail();RenderReplayControls();FocusGraph();
     }
     private void RenderDetail()
     {
@@ -368,11 +380,53 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
         _detailScroll.UpdateLayout();
         _detailScroll.ScrollToStart();
     }
+    private PreviewStageKey? SelectedPreviewKey()
+    {
+        if(_document==null||_stage<0||_stage>=_document.Stages.Count)return null;
+        var s=_document.Stages[_stage];
+        return s.Module.Length>0?new PreviewStageKey(_document.Duty,s.Module,s.Variant):null;
+    }
+    private bool OwnsPreview()=>SelectedPreviewKey() is {} key&&guide.Preview.Owns(PreviewOrigin.Finder,key);
+    private void TogglePreview()
+    {
+        if(!guide.PreviewSafe||SelectedPreviewKey() is not {} key)return;
+        if(OwnsPreview())guide.Preview.Toggle(Environment.TickCount64);
+        else
+        {
+            _previewMessage=guide.StartPreview(key.Duty,key.Module,key.Variant,_document!.Stages[_stage].Title,PreviewOrigin.Finder)?"":"表示例なし";
+        }
+        RenderReplayControls();FocusGraph();
+    }
+    private void ReplayStep(int delta){if(OwnsPreview())guide.Preview.Step(delta,Environment.TickCount64);}
+    private void ReplayReset(){if(OwnsPreview())guide.Preview.Reset(Environment.TickCount64);}
+    private void ReplayStop(){if(OwnsPreview())guide.StopPreview(PreviewOrigin.Finder);_previewMessage="";RenderReplayControls();FocusGraph();}
+    private void RenderReplayControls()
+    {
+        if(_previewPlay==null||_previewStatus==null)return;
+        bool available=guide.PreviewSafe&&SelectedPreviewKey()!=null;
+        bool owns=available&&OwnsPreview();
+        var p=guide.Preview;
+        Set(_previewStatus,owns?$"{p.Current!.EvidenceLabel} {p.Index+1}/{p.Clip!.Samples.Count}：{p.Current.Label}":
+            !guide.PreviewSafe?"戦闘外のみ再生できます":!available?"戦闘を選択してください":_previewMessage.Length>0?_previewMessage:"表示例（攻撃順・時刻は非再現）");
+        string label=owns&&p.Playing?"一時停止":"通知再生";
+        if(_previewPlay.String.ToString()!=label)_previewPlay.String=label;
+        bool changed=false;
+        void Enable(TextButtonNode? b,bool enabled)
+        {
+            if(b!=null&&b.IsEnabled!=enabled){b.IsEnabled=enabled;changed=true;}
+        }
+        Enable(_previewPlay,available);
+        Enable(_previewPrev,owns&&p.Index>0);
+        Enable(_previewNext,owns&&p.Index+1<p.Clip!.Samples.Count);
+        Enable(_previewReset,owns);
+        Enable(_previewStop,owns);
+        if(changed)FocusGraph();
+    }
     private void FocusGraph()
     {
         var nav=new List<ComponentNode>();
         foreach(var r in _rows)if(r.Button.IsVisible)nav.Add(r.Button);
-        foreach(var b in new[]{_leftPrev,_leftNext})if(b?.IsEnabled==true)nav.Add(b);
+        foreach(var b in new[]{_leftPrev,_leftNext,_previewPlay,_previewPrev,_previewNext,_previewReset,_previewStop})if(b?.IsEnabled==true)nav.Add(b);
         var points=nav.Select(n=>new NativeFocusPosition(n.NavIndex,n.X+n.Width/2,n.Y+n.Height/2)).ToArray();
         foreach(var node in nav)
         {
@@ -384,6 +438,8 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
     }
     protected override void OnUpdate(AtkUnitBase* addon)
     {
+        if(!guide.PreviewSafe)guide.StopPreview(PreviewOrigin.Finder);
+        RenderReplayControls();
         var manager=RaptureAtkUnitManager.Instance();
         bool focused=IsOpen&&guide.NativeFinderSafe&&manager!=null&&manager->FocusedAddon==addon;
         bool shoulders=exclusiveBumpers(),trigger=cfTrigger();
@@ -426,11 +482,13 @@ internal sealed unsafe class FinderMemoAddon(FantasiaDutyGuide guide,Func<bool> 
             {SelectStage(_listPage*ListRows+i);break;}
         }
     }
-    protected override void OnHide(AtkUnitBase* addon){_bumper.Stop(addon);_capture=false;_lastScrollTick=0;_scrollRemainder=0;base.OnHide(addon);}
+    protected override void OnHide(AtkUnitBase* addon){guide.StopPreview(PreviewOrigin.Finder);_bumper.Stop(addon);_capture=false;_lastScrollTick=0;_scrollRemainder=0;base.OnHide(addon);}
     protected override void OnFinalize(AtkUnitBase* addon)
     {
+        guide.StopPreview(PreviewOrigin.Finder);
         _bumper.Stop(addon);_capture=false;_rows.Clear();_detailRows.Clear();
-        _title=_status=_stageTitle=_category=_leftPage=null;_detailScroll=null;
+        _title=_status=_stageTitle=_category=_leftPage=_previewStatus=null;_detailScroll=null;
+        _previewPlay=_previewPrev=_previewNext=_previewReset=_previewStop=null;
         _leftPrev=_leftNext=null;
         base.OnFinalize(addon);
     }

@@ -1,0 +1,2 @@
+405/409 contents; 909/920 stage rows; 12346 samples (BMR actual replay 30, pinned source 5391; 836 source stages, memo examples 6925); 11 empty stage rows left honest.
+PASS 13270 assertions: shipped catalog, pinned BMR literals, real-core synthetic replays, play/pause/seek/lifecycle, filter, and actual production HUD draw commands via simulated ImGui. No FF14 instance or Pad hardware tested.

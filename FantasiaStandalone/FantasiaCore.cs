@@ -244,14 +244,15 @@ internal sealed class FantasiaSuite : IDisposable
     {
         // While loading only the explicitly enabled, confirmed-duty memo may bypass UI hiding.
         if(_dutyGuide.WantsLoadingMemo){_dutyGuide.Draw();return;}
-        if(!_open)_guidePreview=0;
-        if(_guidePreview!=3)_dutyGuide.Draw(_guidePreview,_nativeFinder.SuppressOverlay,_nativeFinder.SuppressOverlay&&_nativeFinder.IsOpen);
+        if(!_open){_guidePreview=0;_dutyGuide.StopPreview(PreviewOrigin.Settings);}
+        _dutyGuide.Draw(_guidePreview,_nativeFinder.SuppressOverlay,_nativeFinder.SuppressOverlay&&_nativeFinder.IsOpen);
         DrawCombatHud();
         _crossbars.Draw();
         DrawNavigationWindow();
         _guide.DrawBookmarkEditor();
         if (!_open) return;
         ImGui.SetNextWindowSize(new Vector2(640, 470), ImGuiCond.FirstUseEver);
+        bool guideTabDrawn=false;
         if (ImGui.Begin("Fantasia###FantasiaMain", ref _open))
         {
             ImGui.TextDisabled("FINAL FANTASY XIV  /  QUALITY OF LIFE");
@@ -261,6 +262,7 @@ internal sealed class FantasiaSuite : IDisposable
             {
                 if (ImGui.BeginTabItem("攻略"))
                 {
+                    guideTabDrawn=true;
                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
                     dirty |= ImGui.Checkbox("突入時の攻略メモ（CF選択時は手動）",ref _config.FinderGuide);
                     dirty |= ImGui.Checkbox("CF攻略メモをネイティブUIで表示",ref _config.FinderNativeWindow);
@@ -283,7 +285,14 @@ internal sealed class FantasiaSuite : IDisposable
                     dirty |= EditColor("通常通知の色",ref _config.NotificationNormalColor);
                     dirty |= ImGui.SliderInt("通知の背景濃度 (%)",ref _config.NotificationBackground,0,100);
                     if(ImGui.Button("通知表示を初期化")){_config.NotificationSize=24;_config.NotificationWarningColor=0xFF9CC8FF;_config.NotificationRaidwideColor=0xFFD0E4FF;_config.NotificationNormalColor=0xFFF5F5F5;_config.NotificationBackground=0;dirty=true;}
-                    ImGui.SameLine();if(ImGui.Button(_guidePreview==3?"通知プレビューを閉じる":"通知をプレビュー"))_guidePreview=_guidePreview==3?0:3;
+                    ImGui.SameLine();
+                    ImGui.BeginDisabled(!_dutyGuide.PreviewSafe);
+                    if(ImGui.Button(_dutyGuide.Preview.Clip!=null&&_dutyGuide.Preview.Origin==PreviewOrigin.Settings?"通知プレビューを閉じる":"戦闘通知の再生"))
+                    {
+                        if(_dutyGuide.Preview.Clip!=null&&_dutyGuide.Preview.Origin==PreviewOrigin.Settings)_dutyGuide.StopPreview(PreviewOrigin.Settings);
+                        else _dutyGuide.StartDefaultPreview();
+                    }
+                    ImGui.EndDisabled();
                     ImGui.Separator();
                     dirty |= ImGui.SliderInt("CFメモの横位置 (%)", ref _config.FinderX, 0, 85);
                     dirty |= ImGui.SliderInt("CFメモの縦位置 (%)", ref _config.FinderY, 0, 85);
@@ -304,7 +313,7 @@ internal sealed class FantasiaSuite : IDisposable
                     dirty |= ImGui.SliderInt("SE音量", ref _config.Volume, 0, 100);
                     dirty |= ImGui.Checkbox("全体攻撃のヒント", ref _config.ShowGlobalHints);
                     dirty |= ImGui.Checkbox("その他の技のヒント", ref _config.ShowMechanicHints);
-                    ImGui.TextWrapped("独自の詠唱検知・攻略データを使用。未移植の複合ギミックや非詠唱ギミックは進行メモを確認してください。");
+                    ImGui.TextWrapped("実戦のギミック通知はBMRのみ。再生は独立した表示例で、実際の戦闘判定・攻撃順ではありません。");
                     ImGui.TextWrapped("メモの位置・濃度はプレビューしながら調整できます。設定を閉じるとプレビューが終了します。");
                     if (ImGui.Button("SEテスト")) PlayCue("散開");
                     if (dirty) Save();
@@ -388,6 +397,7 @@ internal sealed class FantasiaSuite : IDisposable
         }
         ImGui.End();
         if(!_open)_guidePreview=0;
+        if(!guideTabDrawn||!_open)_dutyGuide.StopPreview(PreviewOrigin.Settings);
     }
     private static bool EditColor(string label,ref uint rgba)
     {
@@ -408,15 +418,11 @@ internal sealed class FantasiaSuite : IDisposable
         }
         try
         {
-            if (_open&&_guidePreview==3)
+            // Explicitly marked, silent preview, only while safely out of
+            // combat; never feed preview categories into the live SE state.
+            if(_dutyGuide.PreviewRows() is {} preview)
             {
-                _hud.Combat([
-                    new("散開！", FantasiaHudTone.Warning, "散開"),
-                    new("全体攻撃が来る", FantasiaHudTone.Title, "全体攻撃"),
-                    new("攻撃範囲外へ！", FantasiaHudTone.Warning, "回避"),
-                    new("次のギミックを確認",FantasiaHudTone.Normal)
-                ]);
-                return;
+                _previous.Clear();_hud.Combat(preview);return;
             }
             if (!_config.Hints) { _previous.Clear(); return; }
             var rows=_dutyGuide.CombatRows;

@@ -15,6 +15,7 @@ if(types.Any(t=>md.GetString(t.Namespace).StartsWith("BossMod",StringComparison.
 if(!types.Any(t=>md.GetString(t.Namespace)=="Fantasia"&&md.GetString(t.Name)=="Plugin"))throw new Exception("No independent entrypoint");
 var resources=md.ManifestResources.Select(h=>md.GetString(md.GetManifestResource(h).Name)).ToArray();
 if(!resources.Contains("Fantasia.NavPatch.Detour.dll")||!resources.Contains("Fantasia.NavPatch.Helper.exe"))throw new Exception("Missing pinned high-speed payload or helper");
+if(!resources.Contains("Fantasia.HintPreview.Aery")||!resources.Contains("Fantasia.HintPreview.Source"))throw new Exception("Missing battle HUD preview corpus");
 if(resources.Contains("Fantasia.CactbotRuntimeManifest")||!resources.Contains("Fantasia.BmrHintsJa")||!resources.Contains("Fantasia.GuideData.catalog-ja.json.gz"))throw new Exception("Expected BMR translation and static catalog only, no JavaScript manifest");
 if(stream.Length>2_000_000)throw new Exception("Unexpected assembly size");
 Console.WriteLine($"PASS standalone Fantasia {assembly.Version}: {stream.Length:n0} bytes, references: {string.Join(", ",refs)}");

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.Numerics"/>
+    <Compile Include="../hud-smoke/Fakes.cs" Link="HudFakes.cs"/>
+    <Compile Include="../duty-guide/Smoke/Fakes.cs" Link="CatalogFakes.cs"/>
+    <Compile Include="../../FantasiaStandalone/FantasiaHud.cs" Link="FantasiaHud.cs"/>
+    <Compile Include="../../FantasiaStandalone/BmrExternalHints.cs" Link="BmrExternalHints.cs"/>
+    <Compile Include="../../FantasiaStandalone/BmrHintLocalization.cs" Link="BmrHintLocalization.cs"/>
+    <Compile Include="../../FantasiaStandalone/BmrHintSession.cs" Link="BmrHintSession.cs"/>
+    <Compile Include="../../FantasiaStandalone/DutyGuideCatalog.cs" Link="DutyGuideCatalog.cs"/>
+    <Compile Include="../../FantasiaStandalone/BattleHintPreview.cs" Link="BattleHintPreview.cs"/>
+    <EmbeddedResource Include="../../FantasiaStandalone/GuideData/catalog-ja.json.gz" LogicalName="Fantasia.GuideData.catalog-ja.json.gz"/>
+    <EmbeddedResource Include="../../FantasiaStandalone/GuideData/bmr-hints-ja.json" LogicalName="Fantasia.BmrHintsJa"/>
+    <EmbeddedResource Include="../../FantasiaStandalone/GuideData/bmr-preview-source.json.gz" LogicalName="Fantasia.HintPreview.Source"/>
+    <EmbeddedResource Include="../bmr-ipc-smoke/bmr-v7.5.8.39-aery.jsonl" LogicalName="Fantasia.HintPreview.Aery"/>
+  </ItemGroup>
+</Project>

@@ -18,6 +18,32 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private readonly FantasiaHud _hud;
     private readonly DutyGuideCatalog _catalog=new();
     private readonly BmrHintSession _combat=new(()=>new BmrDalamudReader());
+    private readonly Lazy<BattleHintPreviewCatalog> _previewCatalog=new(BattleHintPreviewCatalog.Load);
+    internal BattleHintPreviewPlayer Preview {get;}=new();
+    private string _previewMessage="";
+    internal bool PreviewSafe=>NativeFinderSafe&&!Service.Condition[ConditionFlag.InCombat]&&Service.ObjectTable.LocalPlayer is {IsDead:false};
+    internal void StopPreview(PreviewOrigin owner)=>Preview.Stop(owner);
+    internal bool StartPreview(uint duty,string module,int variant,string title,PreviewOrigin owner)
+    {
+        if(!PreviewSafe)return false;
+        var stage=_catalog.Bosses(duty).Concat(_catalog.Trash(duty)).FirstOrDefault(s=>s.Module==module&&s.Variant==variant);
+        if(stage==null)return false;
+        var clip=_previewCatalog.Value.Build(stage,title,ActionName);
+        bool result=Preview.Start(clip,owner,Environment.TickCount64,PreviewSafe);
+        _previewMessage=result?"":"この戦闘には通知の表示例がありません。";
+        return result;
+    }
+    internal void StartDefaultPreview()
+    {
+        uint duty=_searchDuty!=0?_searchDuty:_lastFinderDuty!=0?_lastFinderDuty:39u;
+        var stage=_catalog.Bosses(duty).FirstOrDefault();
+        if(stage!=null){_searchDuty=duty;StartPreview(duty,stage.Module,stage.Variant,ActorName(stage),PreviewOrigin.Settings);}
+    }
+    internal IReadOnlyList<FantasiaHudLine>? PreviewRows()
+    {
+        if(!PreviewSafe){Preview.Stop();return null;}
+        return Preview.Clip!=null?Preview.Rows(_options.ShowGlobalHints,_options.ShowMechanicHints):null;
+    }
     private readonly DutyGuideProgress _progress=new();
     private readonly DutyEntryMemo _entryMemo=new();
     private readonly EntryAttackObserver _entryAttack=new();
@@ -44,14 +70,14 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private void Reset(uint cfc)
     {
         _cfc=cfc;_dutyCompleted=false;_progress.Enter(cfc,_catalog.Bosses(cfc).Count);
-        _manual=-1;_tracker.Clear();_combat.Reset();_nextScan=0;
+        _manual=-1;_tracker.Clear();_combat.Reset();Preview.Stop();_nextScan=0;
     }
     private void OnStart(IDutyStateEventArgs _)=>Reset(Service.DutyState.ContentFinderCondition.RowId);
     private void OnWipe(IDutyStateEventArgs _)
     {
-        _progress.Wipe();_tracker.Clear();_combat.Wipe();
+        _progress.Wipe();_tracker.Clear();_combat.Wipe();Preview.Stop();
     }
-    private void OnComplete(IDutyStateEventArgs _){_dutyCompleted=true;_progress.Finish();_tracker.Clear();_combat.Reset();}
+    private void OnComplete(IDutyStateEventArgs _){_dutyCompleted=true;_progress.Finish();_tracker.Clear();_combat.Reset();Preview.Stop();}
     private string DutyName(uint cfc)
     {
         if(!_dutyNames.TryGetValue(cfc,out var name))
@@ -91,6 +117,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
         if(_catalog.IsLoaded)UpdateEntryMemo(cfc);
         if(cfc!=_cfc||zone!=_zone){_zone=zone;Reset(cfc);}
         long now=Environment.TickCount64;
+        Preview.Tick(now,PreviewSafe);
         // BMR alone determines mechanics. For zone/cutscene/death/outside combat,
         // clear old snapshots immediately, even before the next poll interval.
         bool canRead=cfc!=0&&zone!=0&&!_dutyCompleted&&Service.PlayerState.IsLoaded&&!Service.ClientState.IsPvP&&
@@ -220,11 +247,11 @@ internal sealed class FantasiaDutyGuide: IDisposable
         {
             var road=_catalog.Route(duty).Where(x=>x.Before==i+1).Select(x=>new NativeFinderLine(x.Text,true)).ToList();
             if(road.Count>0)stages.Add(new($"道中・第{i+1}戦まで","道中",road));
-            stages.Add(new($"{i+1}. {ActorName(bosses[i])}","ボス",NativeLines(bosses[i])));
+            stages.Add(new($"{i+1}. {ActorName(bosses[i])}","ボス",NativeLines(bosses[i]),bosses[i].Module,bosses[i].Variant));
         }
         foreach(var trash in _catalog.Trash(duty))
             if(trash.Cards.Length>0||trash.Notes.Length>0||trash.Critical.Length>0)
-                stages.Add(new("特殊敵："+ActorName(trash),"道中の特殊敵",NativeLines(trash)));
+                stages.Add(new("特殊敵："+ActorName(trash),"道中の特殊敵",NativeLines(trash),trash.Module,trash.Variant));
         if(stages.Count==0)stages.Add(new("攻略データ未登録","",[new("このコンテンツの攻略データはまだありません。")]));
         return new(duty,DutyName(duty),stages);
     }
@@ -274,16 +301,17 @@ internal sealed class FantasiaDutyGuide: IDisposable
             ImGui.SameLine(); if(ImGui.SmallButton("次の区間"))_manual=Math.Min(count-1,index+1);
             ImGui.SameLine(); if(ImGui.SmallButton("自動追従に戻す"))_manual=-1;
         }
+        DrawReplayControls();
         if(_lastFinderDuty!=0 && ImGui.SmallButton("CFで最後に選択したコンテンツの詳細"))_searchDuty=_lastFinderDuty;
-        if(ImGui.InputText("コンテンツ検索",ref _search,80))_searchDuty=0;
+        if(ImGui.InputText("コンテンツ検索（名前またはID）",ref _search,80)){_searchDuty=0;Preview.Stop(PreviewOrigin.Settings);}
         if(!string.IsNullOrWhiteSpace(_search))
         {
             int n=0;
             foreach(var duty in _catalog.Duties)
             {
                 var label=DutyName(duty);
-                if(!label.Contains(_search,StringComparison.OrdinalIgnoreCase))continue;
-                if(ImGui.Selectable($"{label}##{duty}",_searchDuty==duty))_searchDuty=duty;
+                if(!label.Contains(_search,StringComparison.OrdinalIgnoreCase)&&!duty.ToString().Equals(_search.Trim(),StringComparison.Ordinal))continue;
+                if(ImGui.Selectable($"{label}##{duty}",_searchDuty==duty)){_searchDuty=duty;Preview.Stop(PreviewOrigin.Settings);}
                 if(++n>=20)break;
             }
         }
@@ -303,19 +331,58 @@ internal sealed class FantasiaDutyGuide: IDisposable
             }
             ImGui.PushID(i);
             if(ImGui.CollapsingHeader($"{i+1}. {ActorName(rows[i])}",i==0?ImGuiTreeNodeFlags.DefaultOpen:0))
-                DrawCards(rows[i]);
+            {
+                ReplayButton(rows[i]);DrawCards(rows[i]);
+            }
             ImGui.PopID();
         }
         foreach(var trash in _catalog.Trash(duty))
         {
             if(trash.Cards.Length==0&&trash.Notes.Length==0)continue;
             if(ImGui.CollapsingHeader("道中の特殊敵: "+ActorName(trash)+"###preview-trash-"+trash.Module))
-                DrawCards(trash);
+            {
+                ImGui.PushID(trash.Module);ReplayButton(trash);DrawCards(trash);ImGui.PopID();
+            }
         }
         if(_catalog.Sources(duty).Count>0 && ImGui.CollapsingHeader("情報源"))
         {
             foreach(var url in _catalog.Sources(duty))ImGui.TextWrapped(url);
         }
+    }
+    private void ReplayButton(DutyGuideStage stage)
+    {
+        ImGui.BeginDisabled(!PreviewSafe);
+        bool same=Preview.Owns(PreviewOrigin.Settings,PreviewClip.KeyFor(stage));
+        if(ImGui.SmallButton(same?"再生を終了":"この戦闘の通知を再生"))
+        {
+            if(same)Preview.Stop();else StartPreview(stage.Cfc,stage.Module,stage.Variant,ActorName(stage),PreviewOrigin.Settings);
+        }
+        ImGui.EndDisabled();
+    }
+    private void DrawReplayControls()
+    {
+        ImGui.TextColored(new Vector4(.95f,.77f,.42f,1),"戦闘通知の再生");
+        ImGui.TextWrapped("戦闘外専用。コンテンツを検索するかCFの攻略メモから戦闘を選びます。合成検証・上流ソース文例・攻略メモ例であり、実際の攻撃順や時刻を再現するものではありません。");
+        if(!PreviewSafe){ImGui.TextDisabled("戦闘・ロード・ムービー中は再生できません。");return;}
+        if(Preview.Clip is not {} clip)
+        {
+            if(_previewMessage.Length>0)ImGui.TextWrapped(_previewMessage);
+            return;
+        }
+        if(Preview.Origin==PreviewOrigin.Finder){ImGui.TextDisabled("CF攻略メモから再生中。");return;}
+        var now=Environment.TickCount64;
+        ImGui.TextUnformatted(clip.Title);
+        ImGui.TextWrapped($"{Preview.Current!.EvidenceLabel}　{Preview.Index+1}/{clip.Samples.Count}： {Preview.Current.Label}");
+        if(ImGui.SmallButton(Preview.Playing?"一時停止":"再生"))Preview.Toggle(now);
+        ImGui.SameLine();if(ImGui.SmallButton("前へ"))Preview.Step(-1,now);
+        ImGui.SameLine();if(ImGui.SmallButton("次へ"))Preview.Step(1,now);
+        ImGui.SameLine();if(ImGui.SmallButton("先頭"))Preview.Reset(now);
+        ImGui.SameLine();if(ImGui.SmallButton("終了")){Preview.Stop();return;}
+        int frame=Preview.Index+1;
+        if(ImGui.SliderInt("表示例を指定",ref frame,1,clip.Samples.Count))Preview.Seek(frame-1,now);
+        int ms=Preview.IntervalMs;
+        if(ImGui.SliderInt("例の切替間隔(ms)",ref ms,1000,6000))Preview.SetInterval(ms,now);
+        if(Preview.Current.Cues.Count==0)ImGui.TextDisabled("この検証条件ではBMR通知なし。");
     }
     private void DrawRun()
     {
@@ -359,7 +426,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     }
     public void Dispose()
     {
-        _combat.Reset();
+        _combat.Reset();Preview.Stop();
         _entryAttack.Dispose();
         Service.DutyState.DutyStarted-=OnStart;
         Service.DutyState.DutyWiped-=OnWipe;

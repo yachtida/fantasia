@@ -118,10 +118,11 @@ internal sealed class BmrExternalHints(IBmrHintReader reader)
     }
     private static bool Visible(float seconds)=>float.IsFinite(seconds)&&seconds>=0&&seconds<=15;
     private void Blocked(long now,string why){modules=null;connected=false;probe=now+2000;Stop(why);}
-    public IEnumerable<FantasiaHudLine> HudRows(bool showRaidwide,bool showMechanic)
+    public IEnumerable<FantasiaHudLine> HudRows(bool showRaidwide,bool showMechanic)=>FormatRows(Cues,showRaidwide,showMechanic);
+    internal static IEnumerable<FantasiaHudLine> FormatRows(IReadOnlyList<EncounterCue> cues,bool showRaidwide,bool showMechanic)
     {
         int displayed=0;
-        foreach(var cue in Cues)
+        foreach(var cue in cues)
         {
             bool raid=cue.Type=="raidwide";
             if(raid?!showRaidwide:!showMechanic)continue;

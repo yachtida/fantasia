@@ -15,7 +15,7 @@ internal readonly record struct NativeFinderContext(uint Duty,NativeFinderPhase 
     };
 }
 internal readonly record struct NativeFinderLine(string Text,bool Important=false);
-internal sealed record NativeFinderStage(string Title,string Category,IReadOnlyList<NativeFinderLine> Lines);
+internal sealed record NativeFinderStage(string Title,string Category,IReadOnlyList<NativeFinderLine> Lines,string Module="",int Variant=0);
 internal sealed record NativeFinderDocument(uint Duty,string Title,IReadOnlyList<NativeFinderStage> Stages);
 internal static class NativeFinderLayout
 {
