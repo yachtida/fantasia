@@ -11,8 +11,8 @@ internal sealed class FantasiaCactbotData:IDisposable
 {
     public const string SourceCommit="3b179f895b994fdd7c40fb3643b0b7dd1778b68d";
     public const string SourcePage="https://github.com/OverlayPlugin/cactbot/tree/main";
-    // Explicit refresh downloads current upstream; the previous validated ZIP remains available on failure.
-    public const string ArchiveUrl="https://codeload.github.com/OverlayPlugin/cactbot/zip/refs/heads/main";
+    // Explicit refresh downloads the pinned tested upstream; the previous validated ZIP remains available on failure.
+    public const string ArchiveUrl="https://codeload.github.com/OverlayPlugin/cactbot/zip/3b179f895b994fdd7c40fb3643b0b7dd1778b68d";
     private const long MaxArchive=128L*1024*1024;
     private readonly string file;
     private readonly CancellationTokenSource lifetime=new();
@@ -71,7 +71,7 @@ internal sealed class FantasiaCactbotData:IDisposable
                 CactbotIndex index;
                 using(var archive=ZipFile.OpenRead(archivePath))index=CactbotStaticImport.Parse(archive,token);
                 token.ThrowIfCancellationRequested();
-                if(!existing)File.Move(temp,file,true);
+                if(!existing){if(File.Exists(file))File.Copy(file,file+".last-good",true);File.Move(temp,file,true);}
                 _index=index;Interlocked.Increment(ref _revision);
                 _status=$"cactbot攻略：{index.ZoneCount}エリア・{index.HintCount}件（実行可能な通知ルール {index.LiveCount}件、対象外 {index.Skipped}ファイル）";
             }

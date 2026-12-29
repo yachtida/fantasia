@@ -8,7 +8,7 @@ var assembly=md.GetAssemblyDefinition();
 if(md.GetString(assembly.Name)!="Fantasia"||assembly.Version!=Version.Parse(args[1]))throw new Exception("Identity changed");
 var refs=md.AssemblyReferences.Select(h=>md.GetString(md.GetAssemblyReference(h).Name)).ToArray();
 foreach(var name in refs)
-    if(!name.StartsWith("System",StringComparison.Ordinal)&&name is not ("Dalamud" or "Dalamud.Common" or "Dalamud.Bindings.ImGui" or "FFXIVClientStructs" or "InteropGenerator.Runtime" or "Lumina" or "Lumina.Excel" or "mscorlib" or "netstandard" or "Microsoft.CSharp" or "KamiToolKit"))
+    if(!name.StartsWith("System",StringComparison.Ordinal)&&name is not ("Dalamud" or "Dalamud.Common" or "Dalamud.Bindings.ImGui" or "FFXIVClientStructs" or "InteropGenerator.Runtime" or "Lumina" or "Lumina.Excel" or "mscorlib" or "netstandard" or "Microsoft.CSharp" or "KamiToolKit" or "Jint" or "Acornima"))
         throw new Exception("Unexpected external dependency: "+name);
 var types=md.TypeDefinitions.Select(h=>md.GetTypeDefinition(h)).ToArray();
 if(types.Any(t=>md.GetString(t.Namespace).StartsWith("BossMod",StringComparison.Ordinal)||md.GetString(t.Name).Contains("FantasiaController")))throw new Exception("Legacy BMR or controller type compiled");

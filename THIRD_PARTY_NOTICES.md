@@ -58,7 +58,7 @@ SOFTWARE.
 
 ## cactbot (optional user-downloaded guide data)
  
-The optional importer reads a source archive directly downloaded by the user from https://github.com/OverlayPlugin/cactbot (Apache-2.0). The archive is kept unmodified, including its upstream LICENSE and attribution, in the player's configuration directory. Fantasia does not distribute cactbot source or binaries, execute its TypeScript, or implement its timeline engine. Static imported Japanese messages are attributed to cactbot in the UI; supported cast callouts are supplemental to existing Fantasia mechanics.
+The optional importer reads a source archive directly downloaded by the user from https://github.com/OverlayPlugin/cactbot (Apache-2.0). The archive is kept unmodified, including its upstream LICENSE and attribution, in the player's configuration directory. Fantasia 0.12.39 also offers an optional, separately downloaded, reproducibly built cactbot Raidboss JavaScript archive from https://github.com/OverlayPlugin/cactbot/tree/3b179f895b994fdd7c40fb3643b0b7dd1778b68d. The Apache-2.0 LICENSE is included with that archive. The headless adapter is Fantasia code; upstream trigger and timeline sources are not rewritten. The plugin ships Jint (BSD-2-Clause) and Acornima (BSD-3-Clause); no ACT, browser engine, Node runtime or Electron is distributed. The optional archive includes the JSON5 and esbuild licenses. Static imported Japanese messages are attributed to cactbot.
 
 ## Historical notices (versions before 0.12.0)
 # Third-party notices
@@ -107,3 +107,47 @@ against the documented real-device captures at
 https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux/blob/main/docs/DINPUT_PROTOCOL.md.
 The project does not modify controller firmware or configuration.
 
+
+## Jint 4.19.0
+
+BSD 2-Clause License
+
+Copyright (c) 2013, Sebastien Ros
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+## Acornima 1.9.3
+
+Copyright (c) Adam Simon. All rights reserved.
+BSD 3-Clause License - https://opensource.org/licenses/BSD-3-Clause
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of Acornima nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

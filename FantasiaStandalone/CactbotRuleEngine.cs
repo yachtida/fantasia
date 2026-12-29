@@ -2,7 +2,7 @@ namespace Fantasia;
 
 // All inputs are copied values. No game objects or executable upstream files.
 internal readonly record struct CactbotSignal(CactbotEventKind Event,uint Match,ulong Source,ulong Target,
-    string SourceName,bool Hostile,bool TargetParty,float Remaining=0);
+    string SourceName,bool Hostile,bool TargetParty,float Remaining=0,uint Param=0);
 internal readonly record struct CactbotContext(ulong Self,byte Role,uint Job)
 {
     public bool IsSelf(ulong id)=>id!=0&&id==Self;

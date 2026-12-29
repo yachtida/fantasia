@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-PLUGIN_FILES = ("Fantasia.dll", "Fantasia.json", "KamiToolKit.dll")
+PLUGIN_FILES = ("Fantasia.dll", "Fantasia.json", "KamiToolKit.dll", "Jint.dll", "Acornima.dll")
 LICENSE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
 
 def main():

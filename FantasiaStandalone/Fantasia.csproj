@@ -10,7 +10,8 @@
     <LangVersion>preview</LangVersion>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDependencyFile>false</GenerateDependencyFile>
-    <Version>0.12.38.0</Version>
+    <Version>0.12.39.0</Version>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <DalamudLibPath>$(DALAMUD_HOME)/</DalamudLibPath>
     <DalamudLibPath Condition="'$(DALAMUD_HOME)'==''">$(appdata)/XIVLauncher/addon/Hooks/dev/</DalamudLibPath>
   </PropertyGroup>
@@ -18,6 +19,8 @@
     <Using Include="System.Numerics"/>
     <Using Include="System.Text"/>
     <Using Include="System.Runtime.InteropServices"/>
+    <PackageReference Include="Jint" Version="4.19.0"/>
+    <EmbeddedResource Include="$(CactbotRuntimeManifest)" LogicalName="Fantasia.CactbotRuntimeManifest" Condition="'$(CactbotRuntimeManifest)'!=''"/>
     <PackageReference Include="DalamudPackager" Version="15.0.0"/>
     <Reference Include="KamiToolKit"><HintPath>$(KamiToolKitPath)</HintPath><Private>true</Private></Reference>
     <Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>
