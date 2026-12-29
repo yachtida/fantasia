@@ -58,6 +58,10 @@ public sealed class FantasiaOptions
     public bool Greetings;
     public string Start = "よろしくお願いします！";
     public string End = "お疲れ様でした！";
+    public bool FirstTimeGreeting=true;
+    public string FirstTimeStart="初見です！ムービー見ます！よろしくお願いします！";
+    public bool DeathGreeting;
+    public string DeathMessage="すみません！！";
     public int StartDelay = 3;
     public int EndDelay = 2;
 }

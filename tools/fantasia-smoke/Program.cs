@@ -37,5 +37,31 @@ Check(!barrier.Ready(1000,false,default),"unblocked, no input");
 Check(!barrier.Ready(2000,false,default,true),"stationary input starts timer");
 Check(!barrier.Ready(4999,false,default),"barrier still stationary");
 Check(barrier.Ready(5000,false,default),"barrier sends without movement");
+foreach(uint t in new uint[]{2,3,4,5,21,28,30,37})
+    Check(FantasiaGreetingPolicy.PartyPve(t,false,1),$"PvE party duty {t}");
+foreach(uint t in new uint[]{0,1,6,7,8,9,19,26,29,38,999})
+    Check(!FantasiaGreetingPolicy.PartyPve(t,false,1),$"excluded duty {t}");
+Check(!FantasiaGreetingPolicy.OtherHuman(123,0),"NPC or empty party slot excluded");
+Check(!FantasiaGreetingPolicy.OtherHuman(123,123),"self only excluded");
+Check(!FantasiaGreetingPolicy.OtherHuman(0,456),"unknown local content ID excluded");
+Check(FantasiaGreetingPolicy.OtherHuman(123,456),"actual other player");
+Check(!FantasiaGreetingPolicy.PartyPve(2,true,1),"PvP flag overrides dungeon type");
+Check(!FantasiaGreetingPolicy.PartyPve(2,false,2),"non-instance link excluded");
+Check(FantasiaGreetingPolicy.EntryText(true,false,"normal","first")=="first","first completion");
+Check(FantasiaGreetingPolicy.EntryText(true,true,"normal","first")=="normal","already completed");
+Check(FantasiaGreetingPolicy.EntryText(true,null,"normal","first")=="normal","unknown completion");
+Check(FantasiaGreetingPolicy.EntryText(false,false,"normal","first")=="normal","first-time disabled");
+Check(FantasiaGreetingPolicy.EntryText(true,false,"normal","\n")=="normal","invalid first-time fallback");
+var death=new FantasiaDeathGreeting();
+Check(!death.Observe(true,true),"reload while dead does not apologize");
+Check(!death.Observe(true,false),"raise observed");
+Check(death.Observe(true,true),"first genuine KO");
+Check(!death.Observe(true,true),"no repeated KO");
+Check(!death.Observe(true,false)&&!death.Observe(true,true),"no second apology after raise");
+death.Reset();
+Check(!death.Observe(true,false)&&!death.Observe(false,true)&&!death.Observe(true,true),"no delayed apology after invalid scope");
+Check(!death.Observe(true,false)&&death.Observe(true,true),"next eligible KO after scope returns");
+death.Reset();
+Check(!death.Observe(false,false)&&!death.Observe(false,true),"disabled or PvP no apology");
 Console.WriteLine($"Fantasia smoke: {passed} passed.");
 

@@ -45,3 +45,32 @@ internal sealed class FantasiaGreetingWait(bool waitForMovement, int delaySecond
     }
 }
 
+
+// ContentType row IDs from the game sheet: regular instanced party PvE only.
+internal static class FantasiaGreetingPolicy
+{
+    public static bool PartyPve(uint type,bool pvp,uint linkType) =>
+        !pvp && linkType==1 && type is 2 or 3 or 4 or 5 or 21 or 28 or 30 or 37;
+
+    public static bool OtherHuman(ulong self,ulong member) =>
+        self!=0 && member!=0 && self!=member;
+
+    public static string EntryText(bool firstTimeEnabled,bool? completed,string normal,string firstTime) =>
+        firstTimeEnabled && completed==false && FantasiaLogic.SafeGreeting(firstTime) ? firstTime : normal;
+}
+
+// Only a genuine alive-to-dead edge; at most one apology per duty even across wipes.
+internal sealed class FantasiaDeathGreeting
+{
+    private bool _seenAlive,_sent;
+    public bool Observe(bool eligible,bool dead)
+    {
+        if(!eligible){_seenAlive=false;return false;}
+        if(!dead){_seenAlive=true;return false;}
+        bool send=_seenAlive&&!_sent;
+        _seenAlive=false;
+        if(send)_sent=true;
+        return send;
+    }
+    public void Reset(){_seenAlive=false;_sent=false;}
+}

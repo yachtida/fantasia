@@ -10,6 +10,8 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.System.Input;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using ContentFinderCondition= Lumina.Excel.Sheets.ContentFinderCondition;
 
 namespace Fantasia;
 
@@ -40,6 +42,7 @@ internal sealed class FantasiaSuite : IDisposable
     private uint _pendingTerritory;
     private ulong _pendingPlayer;
     private bool _sentStart, _sentEnd;
+    private readonly FantasiaDeathGreeting _deathGreeting=new();
     private bool _disposed;
     internal static FantasiaSuite? Current;
     private readonly HashSet<string> _present = new(), _previous = new();
@@ -95,25 +98,25 @@ internal sealed class FantasiaSuite : IDisposable
         try { FantasiaConfigStore.Save(_path,_config); _settingsWarning=""; }
         catch (Exception e) { _settingsWarning="設定を保存できませんでした。"; Service.Logger.Error(e, "Fantasia settings save failed"); }
     }
-    private void TerritoryChanged(uint _) { _partyFollow.Stop("エリア変更により追従を解除しました。"); if(_currentMove.Busy&&!_currentMove.WaitingTeleport&&!_currentMove.RealmActive)_currentMove.Cancel("エリアが変わったため中止しました。"); _duty = 0; _pending = null; _sentStart = _sentEnd = false; }
+    private void TerritoryChanged(uint _) { _partyFollow.Stop("エリア変更により追従を解除しました。"); if(_currentMove.Busy&&!_currentMove.WaitingTeleport&&!_currentMove.RealmActive)_currentMove.Cancel("エリアが変わったため中止しました。"); _duty = 0; _pending = null; _sentStart = _sentEnd = false; _deathGreeting.Reset(); }
     private void DutyStarted(Dalamud.Game.DutyState.IDutyStateEventArgs _)
     {
         var id = Service.DutyState.ContentFinderCondition.RowId;
-        if (id == 0 || (_duty == id && _sentStart)) return;
+        if (id == 0 || (_duty == id && _sentStart) || GreetingDuty(id)==null) return;
         _duty = id; _sentStart = true; _sentEnd = false;
-        Schedule(_config.Start, _config.StartDelay, true);
+        Schedule(EntryGreeting(id), _config.StartDelay, true);
     }
     private void DutyCompleted(Dalamud.Game.DutyState.IDutyStateEventArgs _)
     {
         var id = Service.DutyState.ContentFinderCondition.RowId;
-        if (id == 0 || _sentEnd) return;
+        if (id == 0 || _sentEnd || GreetingDuty(id)==null) return;
         _duty = id; _sentEnd = true;
         Schedule(_config.End, _config.EndDelay, false);
     }
     private void Schedule(string text, int delay, bool waitForMovement)
     {
         _pending = null;
-        if (!_config.Greetings || !FantasiaLogic.SafeGreeting(text)) return;
+        if (!_config.Greetings || GreetingDuty(_duty)==null || !FantasiaLogic.SafeGreeting(text)) return;
         _pending = text.Trim();
         _pendingTerritory = Service.ClientState.TerritoryType;
         _pendingPlayer = Service.PlayerState.ContentId;
@@ -137,13 +140,14 @@ internal sealed class FantasiaSuite : IDisposable
             TryArmEntryGreeting();
             if (_pending != null && (!_config.Greetings || !Service.PlayerState.IsLoaded ||
                 Service.PlayerState.ContentId != _pendingPlayer || Service.ClientState.TerritoryType != _pendingTerritory ||
-                Service.DutyState.ContentFinderCondition.RowId != _duty)) _pending = null;
+                Service.DutyState.ContentFinderCondition.RowId != _duty || GreetingDuty(_duty)==null)) _pending = null;
             if (_pending != null && _greetingWait != null && Service.ObjectTable.LocalPlayer is {} player &&
                 _greetingWait.Ready(Environment.TickCount64, GreetingBlocked(), player.Position, !GreetingBlocked() && MovementInput()))
             {
                 var msg = _pending; _pending = null;
-                if (Service.PartyList.Length > 1) SendCommand("/p " + msg);
+                if (HasHumanPartyMember() && GreetingDuty(_duty)!=null) SendCommand("/p " + msg);
             }
+            ObserveDeathGreeting();
         }
         catch (Exception e) { _pending = null; Service.Logger.Error(e, "Fantasia update"); }
     }
@@ -156,9 +160,9 @@ internal sealed class FantasiaSuite : IDisposable
             Service.Condition[ConditionFlag.BetweenAreas]||Service.Condition[ConditionFlag.BetweenAreas51])return;
         if(!Service.Condition[ConditionFlag.BoundByDuty]&&!Service.Condition[ConditionFlag.BoundByDuty56]&&!Service.Condition[ConditionFlag.BoundByDuty95])return;
         var id=Service.DutyState.ContentFinderCondition.RowId;
-        if(id==0)return;
+        if(id==0||GreetingDuty(id)==null)return;
         _duty=id;_sentStart=true;_sentEnd=false;
-        Schedule(_config.Start,_config.StartDelay,true);
+        Schedule(EntryGreeting(id),_config.StartDelay,true);
     }
     private static unsafe bool MovementInput()
     {
@@ -170,11 +174,50 @@ internal sealed class FantasiaSuite : IDisposable
             ui->IsInputIdDown(InputId.MOVE_LEFT)||ui->IsInputIdDown(InputId.MOVE_RIGHT)||
             ui->IsInputIdDown(InputId.MOVE_STRIFE_L)||ui->IsInputIdDown(InputId.MOVE_STRIFE_R);
     }
-    private static bool GreetingBlocked() =>
+    private static ContentFinderCondition? GreetingDuty(uint id)
+    {
+        if(id==0||!Service.PlayerState.IsLoaded||Service.ClientState.IsPvP)return null;
+        var row=Service.LuminaGameData.GetExcelSheet<ContentFinderCondition>()?.GetRowOrDefault(id);
+        if(row is not {} duty||duty.TerritoryType.RowId!=Service.ClientState.TerritoryType||
+            !FantasiaGreetingPolicy.PartyPve(duty.ContentType.RowId,duty.PvP,duty.ContentLinkType))return null;
+        return duty;
+    }
+    private static bool HasHumanPartyMember()
+    {
+        var own=Service.PlayerState.ContentId;
+        if(own==0||Service.PartyList.Length<=1)return false;
+        foreach(var member in Service.PartyList)
+            if(member!=null&&FantasiaGreetingPolicy.OtherHuman(own,member.ContentId))return true;
+        return false;
+    }
+    private string EntryGreeting(uint id)
+    {
+        bool? completed=null;
+        if(_config.FirstTimeGreeting&&GreetingDuty(id) is {} duty&&duty.Content.RowId!=0)
+            completed=UIState.IsInstanceContentCompleted(duty.Content.RowId);
+        return FantasiaGreetingPolicy.EntryText(_config.FirstTimeGreeting,completed,_config.Start,_config.FirstTimeStart);
+    }
+    private static bool GreetingChatBlocked() =>
         Service.Condition[ConditionFlag.BetweenAreas] || Service.Condition[ConditionFlag.BetweenAreas51] ||
         Service.Condition[ConditionFlag.WatchingCutscene] || Service.Condition[ConditionFlag.WatchingCutscene78] ||
         Service.Condition[ConditionFlag.OccupiedInCutSceneEvent] || Service.Condition[ConditionFlag.OccupiedInEvent] ||
-        Service.Condition[ConditionFlag.Unconscious] || Service.PartyList.Length <= 1;
+        !HasHumanPartyMember();
+    private static bool GreetingBlocked() =>
+        GreetingChatBlocked() || Service.Condition[ConditionFlag.Unconscious];
+    private void ObserveDeathGreeting()
+    {
+        if(!_config.Greetings||!_config.DeathGreeting||!FantasiaLogic.SafeGreeting(_config.DeathMessage))
+        {
+            _deathGreeting.Observe(false,false);
+            return;
+        }
+        var player=Service.ObjectTable.LocalPlayer;
+        bool eligible=
+            !_sentEnd&&Service.DutyState.IsDutyStarted&&player!=null&&
+            GreetingDuty(Service.DutyState.ContentFinderCondition.RowId)!=null&&!GreetingChatBlocked();
+        bool dead=player!=null&&(player.IsDead||(player.MaxHp>0&&player.CurrentHp==0)||Service.Condition[ConditionFlag.Unconscious]);
+        if(_deathGreeting.Observe(eligible,dead))SendCommand("/p "+_config.DeathMessage.Trim());
+    }
     internal static unsafe void SendCommand(string command)
     {
         if (!Service.PlayerState.IsLoaded || UIModule.Instance() == null) return;
@@ -325,11 +368,16 @@ internal sealed class FantasiaSuite : IDisposable
                 }
                 if (ImGui.BeginTabItem("挨拶"))
                 {
-                    var dirty = ImGui.Checkbox("開始・終了の定型文を送信", ref _config.Greetings);
+                    var dirty = ImGui.Checkbox("パーティー挨拶を有効にする", ref _config.Greetings);
+                    ImGui.TextDisabled("対象：ID・討滅戦・レイドなどのPT向けPvE（PvP・ソロ・NPCのみ除外）");
                     dirty |= ImGui.InputText("開始", ref _config.Start, 100);
+                    dirty |= ImGui.Checkbox("自分が初見なら開始挨拶を変更", ref _config.FirstTimeGreeting);
+                    if(_config.FirstTimeGreeting)dirty |= ImGui.InputText("初見の開始挨拶", ref _config.FirstTimeStart, 100);
                     dirty |= ImGui.SliderInt("初回移動入力から (秒)", ref _config.StartDelay, 0, 15);
                     dirty |= ImGui.InputText("終了", ref _config.End, 100);
                     dirty |= ImGui.SliderInt("終了から (秒)", ref _config.EndDelay, 0, 15);
+                    dirty |= ImGui.Checkbox("戦闘不能時に謝罪する（1コンテンツにつき1回）", ref _config.DeathGreeting);
+                    if(_config.DeathGreeting)dirty |= ImGui.InputText("戦闘不能", ref _config.DeathMessage, 100);
                     ImGui.TextWrapped("開始はムービー終了後、移動キー・スティックを操作してから指定秒数後（開始バリア内でも可能）。終了もムービーが終わってから送信します。退出・切断・別コンテンツへの移動で取り消します。");
                     if (dirty) Save();
                     ImGui.EndTabItem();
