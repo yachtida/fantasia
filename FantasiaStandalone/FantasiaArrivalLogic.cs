@@ -29,6 +29,21 @@ internal sealed class FantasiaArrivalInteraction
     }
 }
 
+// After MTR's landing or Fantasia's dismount, a transient grounded frame
+// can precede the client jumping condition. Require sustained observations
+// before the one interaction, not a blind sleep followed by a send.
+internal sealed class ArrivalGroundStability
+{
+    internal const int StableMs=300;
+    private long? _since;
+    public bool Ready(long now,bool grounded)
+    {
+        if(!grounded){_since=null;return false;}
+        if(_since==null||now<_since.Value)_since=now;
+        return now-_since.Value>=StableMs;
+    }
+}
+
 internal readonly record struct ArrivalObject(uint Id,bool CorrectKind,bool Targetable,Vector3 Position);
 internal static class FantasiaArrivalTarget
 {

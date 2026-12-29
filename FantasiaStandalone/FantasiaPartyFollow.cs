@@ -31,7 +31,7 @@ internal sealed class FantasiaPartyFollow(Func<bool> conflict,Func<bool> manual)
         !Service.Condition[ConditionFlag.InCombat]&&!Service.Condition[ConditionFlag.Unconscious]&&
         !Service.Condition[ConditionFlag.BetweenAreas]&&!Service.Condition[ConditionFlag.BetweenAreas51]&&
         !Service.Condition[ConditionFlag.WatchingCutscene]&&!Service.Condition[ConditionFlag.WatchingCutscene78]&&
-        !Service.Condition[ConditionFlag.OccupiedInCutSceneEvent]&&!Service.Condition[ConditionFlag.OccupiedInEvent]&&
+        !Service.Condition[ConditionFlag.OccupiedInCutSceneEvent]&&!Service.Condition[ConditionFlag.OccupiedInQuestEvent]&&!Service.Condition[ConditionFlag.OccupiedInEvent]&&
         !Service.Condition[ConditionFlag.InFlight]&&!Service.Condition[ConditionFlag.Diving];
     private FollowFrame Sample(ulong memberId,IGameObject? selected=null)
     {

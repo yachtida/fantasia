@@ -10,7 +10,7 @@
     <LangVersion>preview</LangVersion>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDependencyFile>false</GenerateDependencyFile>
-    <Version>0.12.45.0</Version>
+    <Version>0.12.46.0</Version>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <DalamudLibPath>$(DALAMUD_HOME)/</DalamudLibPath>
     <DalamudLibPath Condition="'$(DALAMUD_HOME)'==''">$(appdata)/XIVLauncher/addon/Hooks/dev/</DalamudLibPath>

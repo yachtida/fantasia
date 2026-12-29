@@ -88,6 +88,7 @@ internal sealed class FantasiaSuite : IDisposable
         _nativeFinder=new(_nativeRuntime,_dutyGuide,()=>_config.FinderNativeWindow&&_config.FinderGuide,()=>_config.NativeExclusiveBumpers);
         Current = this;
         pi.UiBuilder.Draw += Draw;
+        Service.Condition.ConditionChange += StoryConditionChanged;
         Service.Framework.Update += Update;
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
@@ -124,17 +125,21 @@ internal sealed class FantasiaSuite : IDisposable
         _pendingPlayer = Service.PlayerState.ContentId;
         _greetingWait = new(waitForMovement,delay);
     }
+    private void StoryConditionChanged(ConditionFlag flag,bool value)
+    {
+        if(!_disposed&&value&&FantasiaCurrentMove.StoryCondition(flag))_currentMove.ProtectStory(true);
+    }
     private void Update(IFramework _)
     {
         if (_disposed) return;
         try
         {
+            bool storyProtected=_currentMove.ProtectStory();
             try{_dutyGuide.UpdateProgress();_pi.UiBuilder.DisableUserUiHide=_dutyGuide.WantsLoadingMemo;}
             catch(Exception e){_pi.UiBuilder.DisableUserUiHide=false;if(Environment.TickCount64-_lastHudError>10000){_lastHudError=Environment.TickCount64;Service.Logger.Error(e,"Fantasia encounter scan");}}
             if(!_config.Navigation&&_currentMove.Busy)_currentMove.Cancel();
             if(!_config.Navigation)_partyFollow.Stop("探索ナビがOFFになったため追従を解除しました。");
-            _partyFollow.Update();
-            _currentMove.Update();
+            if(!storyProtected){_partyFollow.Update();_currentMove.Update();}
             _questionable.Update();
             _guide.UpdateAutoTrack();
             _nativeQuests.Update();
@@ -491,6 +496,7 @@ internal sealed class FantasiaSuite : IDisposable
         _nativeFinder.StopRequests();
         _pi.UiBuilder.DisableUserUiHide=false;
         _pi.UiBuilder.Draw -= Draw;
+        Service.Condition.ConditionChange -= StoryConditionChanged;
         Service.Framework.Update -= Update;
         Service.DutyState.DutyStarted -= DutyStarted;
         Service.DutyState.DutyCompleted -= DutyCompleted;

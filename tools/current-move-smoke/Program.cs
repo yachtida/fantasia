@@ -251,6 +251,8 @@ Check(!world.Busy&&realmArrivals==1);
 world.Update();Check(realmArrivals==1);
 Service.Condition[ConditionFlag.Mounted]=true;int realmDropCount=ActionManager.DismountRequests;
 world.TryStartQuest(11,cave,true,1013635);realm.Next.SetResult();world.Update();
+Check(ActionManager.DismountRequests==realmDropCount&&realmArrivals==2);
+Thread.Sleep(320);world.Update();
 Check(ActionManager.DismountRequests==realmDropCount+1&&realmArrivals==2);
 Service.Condition[ConditionFlag.Mounted]=false;
 world.AutoTeleport=false;world.TryStartQuest(11,cave,true,1013635);
@@ -363,7 +365,7 @@ localQuest.Start(10,dest);api.Next.SetResult([dest]);localQuest.Update();Service
 localQuest.AutoInteract=false;localQuest.QuestMove(Interact,()=>localQuest.Start(10,dest));localQuest.Update();Check(interactions==2&&!localQuest.Busy);
 var questRealm=new FakeRealm();
 var realmQuest=new FantasiaCurrentMove(realm:questRealm){AutoMount=false,AutoSprint=false,AutoDismount=false};
-realmQuest.QuestMove(Interact,()=>realmQuest.TryStartQuest(10,dest,true,2005536,50));Check(questRealm.Policy!.Dismount&&questRealm.Npc==2005536&&realmQuest.Busy);
+realmQuest.QuestMove(Interact,()=>realmQuest.TryStartQuest(10,dest,true,2005536,50));Check(questRealm.Policy!.Dismount&&questRealm.Npc==2005536&&realmQuest.Busy&&questRealm.Policy.InteractionRange==FantasiaCurrentMove.AutoInteractionApproachRange);
 questRealm.Next.SetResult();realmQuest.Update();Check(interactions==2&&realmQuest.Busy);
 Thread.Sleep(220);realmQuest.Update();Check(interactions==3&&!realmQuest.Busy);
 realmQuest.QuestMove(Interact,()=>realmQuest.TryStartQuest(10,dest,true,2005536,50));questRealm.Next.SetException(new Exception("failed"));realmQuest.Update();Thread.Sleep(220);realmQuest.Update();Check(interactions==3&&!realmQuest.Busy);
@@ -390,7 +392,165 @@ Check(nativeSends==0&&approachNav.Busy&&approachNav.Status.Contains("game-native
 gameRange=true;Thread.Sleep(120);approachNav.Update();
 Check(nativeSends==1&&!approachNav.Busy);
 Thread.Sleep(120);approachNav.Update();Check(nativeSends==1);
-Console.WriteLine($"PASS {n}/{n} vnavmesh, MTR, sprint, party follow, teleport, and single arrival interaction checks (mock IPC)");
+// Explicit approach range is used only when an exact selected interaction is
+// armed. Ordinary MTR navigation and broad red/flag destinations remain native.
+var rangeRealm=new FakeRealm();
+var rangeNav=new FantasiaCurrentMove(realm:rangeRealm){AutoMount=false,AutoInteract=true};
+rangeNav.QuestMove(Interact,()=>rangeNav.TryStartQuest(10,dest,true,1013635,50));
+Check(rangeRealm.Policy!.InteractionRange==3.0f);rangeNav.Cancel();
+rangeNav.AutoInteract=false;
+rangeNav.QuestMove(Interact,()=>rangeNav.TryStartQuest(10,dest,true,1013635,50));
+Check(rangeRealm.Policy!.InteractionRange==0f);rangeNav.Cancel();
+rangeNav.AutoInteract=true;
+rangeNav.TryStartQuest(10,dest,true,1013635,50);
+Check(rangeRealm.Policy!.InteractionRange==0f);rangeNav.Cancel();
+rangeNav.QuestMove(null,()=>rangeNav.TryStartQuest(10,dest,true,1013635,50));
+Check(rangeRealm.Policy!.InteractionRange==0f);rangeNav.Cancel();
+rangeNav.QuestMove(Interact,()=>rangeNav.TryStartQuest(10,dest,false,1013635,50));
+Check(rangeRealm.Policy!.InteractionRange==0f);rangeNav.Cancel();
+
+// Story protection is independent of automatic interaction; the user's
+// original problem occurred during a plain MTR route before arrival.
+Service.ObjectTable.LocalPlayer!.Position=default;
+Service.ClientState.TerritoryType=10;
+api.Running=api.OtherPending=false;
+foreach(var condition in Enum.GetValues<ConditionFlag>())Service.Condition[condition]=false;
+var cinemaRealm=new FakeRealm(){ActualMoving=true};
+var cinema=new FantasiaCurrentMove(realm:cinemaRealm){AutoInteract=false,AutoMount=false};
+int movieArrivals=0;cinema.Arrived+=()=>movieArrivals++;
+Check(cinema.TryStartQuest(10,dest,true,1013635)&&cinema.RealmActive);
+Service.Condition[ConditionFlag.BetweenAreas]=true;
+cinema.Update();Check(cinema.RealmActive&&cinemaRealm.Stopped==0); // ordinary travel loading
+Service.Condition[ConditionFlag.WatchingCutscene]=true;
+cinema.ProtectStory(true); // actual rising ConditionChange path, before next Update
+Check(cinemaRealm.Stopped==1&&!cinema.RealmActive&&!cinemaRealm.Moving&&movieArrivals==0&&cinema.StoryProtected);
+Check(cinema.TryStartQuest(10,dest,true,1013635)&&cinemaRealm.Starts==1);
+cinema.Update();
+Service.Condition[ConditionFlag.WatchingCutscene]=false;
+Service.Condition[ConditionFlag.BetweenAreas]=false;
+cinema.Update();cinema.Update();
+Check(!cinema.Busy&&cinemaRealm.Starts==1&&movieArrivals==0&&!cinema.StoryProtected); // never resume
+
+// Another plugin's own MTR route must not be stopped just because IsPathing is true.
+var otherCinemaRealm=new FakeRealm(){ExternalBusy=true};
+var otherCinema=new FantasiaCurrentMove(realm:otherCinemaRealm);
+Service.Condition[ConditionFlag.WatchingCutscene78]=true;
+otherCinema.ProtectStory(true);otherCinema.Update();
+Check(otherCinemaRealm.Stopped==0&&otherCinemaRealm.ExternalBusy);
+Service.Condition[ConditionFlag.WatchingCutscene78]=false;otherCinema.Update();
+
+// Local task may have completed while MTR still reports caller ownership.
+var residualRealm=new FakeRealm(){ActualMoving=true};
+var residualNav=new FantasiaCurrentMove(realm:residualRealm);
+int staleArrival=0;residualNav.Arrived+=()=>staleArrival++;
+residualNav.TryStartQuest(10,dest,true,1013635);
+residualRealm.Next.SetResult();residualRealm.ResidualOwned=true;
+Service.Condition[ConditionFlag.OccupiedInCutSceneEvent]=true;residualNav.Update();
+Check(residualRealm.Stopped==1&&!residualRealm.Owned&&!residualNav.RealmActive&&staleArrival==0);
+Service.Condition[ConditionFlag.OccupiedInCutSceneEvent]=false;residualNav.Update();Check(!residualNav.Busy);
+residualRealm.ResidualOwned=true;
+Service.Condition[ConditionFlag.OccupiedInQuestEvent]=true;residualNav.Update();
+Check(residualRealm.Stopped==2&&!residualRealm.Owned); // orphan caller-owned route
+Service.Condition[ConditionFlag.OccupiedInQuestEvent]=false;residualNav.Update();
+
+// Stop can fail or an asynchronous request can become owned after a movie starts.
+// Keep cancellation pending after the movie ends, and never report its arrival.
+var delayedRealm=new FakeRealm(){DeferOwnership=true,IgnoreStop=true,FailStop=true};
+var delayedNav=new FantasiaCurrentMove(realm:delayedRealm);
+int delayedArrivals=0;delayedNav.Arrived+=()=>delayedArrivals++;
+delayedRealm.DuringStart=()=>
+{
+    Service.Condition[ConditionFlag.WatchingCutscene]=true;
+    delayedNav.ProtectStory(true);
+};
+delayedNav.TryStartQuest(10,dest,true,1013635);
+Check(delayedRealm.Stopped>=1&&!delayedNav.RealmActive&&delayedNav.Busy);
+Check(delayedNav.Status.Contains("停止を確認できていません"));
+Service.Condition[ConditionFlag.WatchingCutscene]=false;
+delayedRealm.FailStop=false;delayedNav.Update();
+Check(delayedNav.Busy&&delayedRealm.Starts==1&&delayedArrivals==0);
+delayedRealm.DeferOwnership=false;delayedRealm.IgnoreStop=false;
+delayedNav.Update();delayedNav.Update();
+Check(!delayedNav.Busy&&!delayedRealm.Owned&&delayedRealm.Starts==1&&delayedArrivals==0);
+
+// Preserve the one-shot arrival feature when enabled, but do not send anything
+// while a cutscene is active nor revive a pending callback after the movie.
+var pendingRealm=new FakeRealm();
+var pendingNav=new FantasiaCurrentMove(realm:pendingRealm);
+int pendingCalls=0;
+ArrivalInteractionResult PendingInteract(){pendingCalls++;return new(ArrivalInteractionOutcome.Sent,"sent");}
+pendingNav.QuestMove(PendingInteract,()=>pendingNav.TryStartQuest(10,dest,true,1013635));
+pendingRealm.Next.SetResult();pendingNav.Update();Check(pendingNav.Busy&&pendingCalls==0);
+Service.Condition[ConditionFlag.OccupiedInQuestEvent]=true;pendingNav.ProtectStory(true);
+Service.Condition[ConditionFlag.OccupiedInQuestEvent]=false;
+Thread.Sleep(220);pendingNav.Update();Check(!pendingNav.Busy&&pendingCalls==0);
+
+// If sending the user's one interaction itself starts the cutscene, its
+// synchronous condition edge invalidates any pending continuation.
+pendingNav.QuestMove(()=>
+{
+    pendingCalls++;
+    Service.Condition[ConditionFlag.WatchingCutscene]=true;pendingNav.ProtectStory(true);
+    return new(ArrivalInteractionOutcome.Sent,"sent");
+},()=>pendingNav.TryStartQuest(10,dest,true,1013635));
+pendingRealm.Next.SetResult();pendingNav.Update();Thread.Sleep(220);pendingNav.Update();
+Check(pendingCalls==1&&!pendingNav.Busy&&pendingNav.Status.Contains("ムービー"));
+Service.Condition[ConditionFlag.WatchingCutscene]=false;
+Thread.Sleep(220);pendingNav.Update();Check(pendingCalls==1&&pendingRealm.Starts==2);
+
+// vnavmesh must not act on late pathfinder success either.
+var storyLocal=new FantasiaCurrentMove(){PreferRealm=false,AutoMount=false,AutoSprint=false};
+storyLocal.Start(10,dest);var storyPath=api.Next;int storyMoves=api.Moves;
+Service.Condition[ConditionFlag.WatchingCutscene78]=true;storyLocal.ProtectStory(true);
+storyPath.SetResult([dest]);storyLocal.Update();
+Service.Condition[ConditionFlag.WatchingCutscene78]=false;storyLocal.Update();
+Check(!storyLocal.Busy&&api.Moves==storyMoves);
+storyLocal.Start(10,dest);api.Next.SetResult([dest]);storyLocal.Update();
+Check(api.Running);
+Service.Condition[ConditionFlag.WatchingCutscene]=true;storyLocal.Update();Check(!api.Running);
+Service.Condition[ConditionFlag.WatchingCutscene]=false;storyLocal.Update();Check(!storyLocal.Busy);
+
+// Landing can leave Mounted false while Jumping61 is still true. Use the
+// production ground-stability gate and actual arrival scheduling together.
+var landingRealm=new FakeRealm();
+var landingNav=new FantasiaCurrentMove(realm:landingRealm){AutoDismount=false,AutoInteract=true};
+var ground=new ArrivalGroundStability();long groundedClock=0;int groundSends=0;
+ArrivalInteractionResult StableAttempt()
+{
+    bool safe=!Service.Condition[ConditionFlag.Mounted]&&!Service.Condition[ConditionFlag.InFlight]&&
+        !Service.Condition[ConditionFlag.Jumping]&&!Service.Condition[ConditionFlag.Jumping61];
+    if(!ground.Ready(groundedClock,safe))return new(ArrivalInteractionOutcome.Wait,"waiting for stable ground");
+    groundSends++;return new(ArrivalInteractionOutcome.Sent,"sent");
+}
+Service.Condition[ConditionFlag.Mounted]=true;
+Service.Condition[ConditionFlag.Jumping]=true;
+ActionManager.MountAvailable=true;
+int dismountBefore=ActionManager.DismountRequests;
+landingNav.QuestMove(StableAttempt,()=>landingNav.TryStartQuest(10,dest,true,1013635));
+landingRealm.Next.SetResult();landingNav.Update();
+Check(ActionManager.DismountRequests==dismountBefore&&groundSends==0&&landingNav.Busy);
+Service.Condition[ConditionFlag.Jumping]=false;
+Service.Condition[ConditionFlag.MountOrOrnamentTransition]=true;
+Thread.Sleep(320);landingNav.Update();
+Check(ActionManager.DismountRequests==dismountBefore&&groundSends==0);
+Service.Condition[ConditionFlag.MountOrOrnamentTransition]=false;
+landingNav.Update();
+Check(ActionManager.DismountRequests==dismountBefore+1&&groundSends==0);
+Service.Condition[ConditionFlag.Mounted]=false;
+Service.Condition[ConditionFlag.Jumping61]=true;
+Thread.Sleep(220);landingNav.Update();Check(groundSends==0&&landingNav.Busy);
+Service.Condition[ConditionFlag.Jumping61]=false;
+groundedClock+=100;Thread.Sleep(110);landingNav.Update();Check(groundSends==0);
+groundedClock+=299;Thread.Sleep(110);landingNav.Update();Check(groundSends==0);
+Service.Condition[ConditionFlag.Jumping]=true;groundedClock+=1;
+Thread.Sleep(110);landingNav.Update();Check(groundSends==0); // intermittent airborne observation resets stability
+Service.Condition[ConditionFlag.Jumping]=false;groundedClock+=100;
+Thread.Sleep(110);landingNav.Update();Check(groundSends==0);
+groundedClock+=ArrivalGroundStability.StableMs;Thread.Sleep(110);landingNav.Update();
+Check(groundSends==1&&!landingNav.Busy&&ActionManager.DismountRequests==dismountBefore+1);
+Thread.Sleep(110);landingNav.Update();Check(groundSends==1);
+
+Console.WriteLine($"PASS {n}/{n} vnavmesh, MTR, sprint, party follow, teleport, single arrival interaction, and story cancellation checks (mock IPC)");
 sealed class FakeTeleport:IFantasiaTeleportService
 {
     public IReadOnlyList<FantasiaCrystal> Crystals=[];
@@ -405,7 +565,9 @@ sealed class FakeRealm:IFantasiaRealm
     public bool Available{get;set;}=true;
     public bool ExternalBusy;
     public bool Busy=>ExternalBusy||Owned;
-    public bool Owned=>Next!=null&&!Next.Task.IsCompleted;
+    public bool ResidualOwned,DeferOwnership,IgnoreStop,FailStop;
+    public Action? DuringStart;
+    public bool Owned=>ResidualOwned||(!DeferOwnership&&Next!=null&&!Next.Task.IsCompleted);
     public bool Moving=>Owned&&ActualMoving;
     public bool ActualMoving;
     public TaskCompletionSource Next=new();
@@ -420,9 +582,14 @@ sealed class FakeRealm:IFantasiaRealm
     public Task Start(uint territory,Vector3 point,bool precise,uint npc,RealmMovePolicy policy)
     {
         Territory=territory;Target=point;Precise=precise;Npc=npc;Policy=policy;Starts++;
-        Next=new();return Next.Task;
+        Next=new();DuringStart?.Invoke();return Next.Task;
     }
-    public void Stop(){Stopped++;Next.TrySetCanceled();}
+    public void Stop()
+    {
+        Stopped++;
+        if(FailStop)throw new InvalidOperationException("mock stop IPC failure");
+        if(!IgnoreStop){ResidualOwned=false;ActualMoving=false;Next.TrySetCanceled();}
+    }
 }
 
 sealed class FakeFollow:IPartyFollowEngine

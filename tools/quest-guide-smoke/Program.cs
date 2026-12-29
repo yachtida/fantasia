@@ -139,4 +139,7 @@ arrival.Arm(Attempt);arrival.Arrived(3000);Check(arrival.Tick(13000)?.Outcome==A
 arrival.Arm(()=>new(ArrivalInteractionOutcome.Wait,"waiting"));arrival.Arrived(14000);Check(arrival.Tick(14200)?.Outcome==ArrivalInteractionOutcome.Wait&&arrival.Pending);
 Check(arrival.Tick(24000)?.Message.Contains("waiting")==true&&!arrival.Pending);
 arrival.Cancel();Check(!arrival.Pending);
+var stable=new ArrivalGroundStability();
+Check(!stable.Ready(0,false)&&!stable.Ready(100,true)&&!stable.Ready(399,true)&&stable.Ready(400,true));
+Check(!stable.Ready(401,false)&&!stable.Ready(402,true)&&!stable.Ready(701,true)&&stable.Ready(702,true));
 Console.WriteLine($"PASS {n}/{n} quest, wind object identity, and single arrival interaction rules");

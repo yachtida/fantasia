@@ -55,7 +55,7 @@ internal sealed class FantasiaRealmMove : IFantasiaRealm
             UseSprint=policy.Sprint,MinRunDistance=0,
             UseAetherytes=policy.Paid&&policy.MaxGil>0,UseChocoboPorter=policy.Paid&&policy.MaxGil>0,
             MinimumGilReserve=Reserve(balance,policy.MaxGil,policy.Paid)};
-        if(npc!=0&&precise)return npcRoute.InvokeFunc(territory,point,npc,0f,options);
+        if(npc!=0&&precise)return npcRoute.InvokeFunc(territory,point,npc,policy.InteractionRange,options);
         if(precise)return pointRoute.InvokeFunc(territory,point,options);
         return areaRoute.InvokeFunc(territory,point,policy.AreaRadius,false,options);
     }

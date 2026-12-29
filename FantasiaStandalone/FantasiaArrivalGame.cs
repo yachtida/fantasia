@@ -56,12 +56,32 @@ internal sealed partial class FantasiaGuide
             if(accepted&&QuestManager.GetQuestSequence(questId)!=sequence||!accepted&&sequence!=0)
                 return (null,"クエストの進行段階が一致しないため、自動インタラクトは無効です。");
         }
-        return (()=>AttemptArrivalInteraction(original,exact,questId,sequence,windId,owner,accepted,npc),"");
+        var ground=new ArrivalGroundStability();
+        return (()=>AttemptArrivalInteraction(original,exact,questId,sequence,windId,owner,accepted,npc,ground),"");
+    }
+
+    private static unsafe bool ArrivalGrounded(IGameObject player)
+    {
+        bool transition=Service.Condition[ConditionFlag.Mounted]||
+            Service.Condition[ConditionFlag.RidingPillion]||Service.Condition[ConditionFlag.InFlight]||
+            Service.Condition[ConditionFlag.MountOrOrnamentTransition]||
+            Service.Condition[ConditionFlag.Jumping]||Service.Condition[ConditionFlag.Jumping61]||
+            Service.Condition[ConditionFlag.Casting]||Service.Condition[ConditionFlag.Casting87];
+        // MTR uses these native movement flags as well as the Dalamud flags
+        // to decide if it has actually landed. Missing native state is not consent
+        // to send an interaction. Wait for a stable, grounded player.
+        bool grounded=false;
+        if(!transition)
+        {
+            var native=Control.GetLocalPlayer();
+            grounded=native!=null&&(nint)native==player.Address&&!native->MoveController.IsFlying()&&!native->IsJumping();
+        }
+        return grounded;
     }
 
     private unsafe ArrivalInteractionResult AttemptArrivalInteraction(
         QuestGuidePoint original,QuestGuidePoint exact,uint questId,byte sequence,uint windId,
-        ulong owner,bool accepted,bool npc)
+        ulong owner,bool accepted,bool npc,ArrivalGroundStability ground)
     {
         static ArrivalInteractionResult Stop(string text)=>new(ArrivalInteractionOutcome.Stop,text);
         static ArrivalInteractionResult Wait(string text)=>new(ArrivalInteractionOutcome.Wait,text);
@@ -105,10 +125,8 @@ internal sealed partial class FantasiaGuide
             var state=GamePlayer.Instance();
             if(state==null||state->IsAetherCurrentUnlocked(windId))return Stop("風脈は取得済み、または状態を確認できません。");
         }
-        if(Service.Condition[ConditionFlag.Mounted]||Service.Condition[ConditionFlag.RidingPillion]||
-            Service.Condition[ConditionFlag.InFlight]||Service.Condition[ConditionFlag.MountOrOrnamentTransition]||
-            Service.Condition[ConditionFlag.Casting]||Service.Condition[ConditionFlag.Casting87])
-            return Wait("降機・操作可能な状態を待っています…");
+        if(!ground.Ready(Environment.TickCount64,ArrivalGrounded(player)))
+            return Wait("降機・飛行・ジャンプ・詠唱の終了と地上での安定を待っています…");
         if(Service.Condition[ConditionFlag.Occupied])return Stop("他の操作中のため自動インタラクトを中止しました。");
 
         List<IGameObject> actual=[];
@@ -137,6 +155,14 @@ internal sealed partial class FantasiaGuide
         var target=actual[selected];
         var targetSystem=TargetSystem.Instance();
         if(targetSystem==null||target.Address==0||!target.IsTargetable)return Stop("対象にアクセスできません。手動で操作してください。");
+        // Native object lookup can coincide with a condition change. Check
+        // the story latch and actual ground again immediately before sending.
+        if(currentMove.StoryProtected||Service.Condition[ConditionFlag.InCombat]||
+            Service.Condition[ConditionFlag.BetweenAreas]||Service.Condition[ConditionFlag.BetweenAreas51]||
+            Service.Condition[ConditionFlag.OccupiedInEvent]||Service.Condition[ConditionFlag.Occupied]||
+            FantasiaSuite.MovementInput())return Stop("操作状態が変化したため自動インタラクトを中止しました。");
+        if(!ground.Ready(Environment.TickCount64,ArrivalGrounded(player)))
+            return Wait("地上で操作できる状態を待っています…");
         // Use the game's normal interaction with line-of-sight checking.
         // No retries, menu automation, choice selection or combat actions.
         targetSystem->InteractWithObject((NativeGameObject*)target.Address,true);
