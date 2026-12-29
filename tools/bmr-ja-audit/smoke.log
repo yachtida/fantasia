@@ -1,0 +1,4 @@
+PASS 45 direct entry tests: exact, names/unicode/$/braces, numbers, opposing directions and unknown fallback.
+PASS 271 individual authored dynamic templates (representative formatted values).
+100000 warmed display lookups: 4.73 ms (sum 960000, not an in-game benchmark).
+Fixed 1067/1067; interpolation samples 863/875; expression shapes full 284 partial 3 unsupported 3. Token losses 0. Opaque slot content may still be English.

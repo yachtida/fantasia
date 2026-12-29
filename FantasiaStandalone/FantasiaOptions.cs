@@ -9,7 +9,6 @@ public sealed class FantasiaOptions
     public int CrossbarY=68;
     public int CrossbarBackground=45;
     public bool Hints = true;
-    public bool CactbotEnabled=true;
     public bool ShowGlobalHints=true;
     public bool ShowMechanicHints=true;
     public bool FollowDutyGuide = true;

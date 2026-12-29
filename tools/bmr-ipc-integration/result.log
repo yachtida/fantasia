@@ -1,0 +1,25 @@
+BMR patched DLL: 7.5.8.39
+PASS compiled BMR register / actual Dalamud interface signatures
+PASS real generated registry lists exactly three Aery bosses
+PASS verified Aery modules loadable
+PASS no encounter yet
+PASS loaded encounter not active
+PASS active encounter with empty notification
+PASS healthy BMR empty reaches real Fantasia reader: 
+PASS real Rangda, tether 6 on self; text available with BMR radar and hints off
+PASS actual BMR tether -> actual Fantasia Japanese HUD model: 像に線を渡す！
+PASS real tether transfers to other player
+PASS other player -> real Fantasia no call: 
+PASS real tether clears
+PASS real Fantasia tether cleared: 
+PASS compiled provider accesses real AIHints prediction buffer
+PASS actual prediction buffer -> Fantasia countdown: 残り3秒  全体攻撃が来る
+PASS reset suppresses previous hints/AI damage
+PASS actual module reset -> no old Fantasia hint: 
+PASS real Gyascutus raidwide 31233 arrives through global IPC while ShowGlobalHints=false
+PASS actual global IPC -> Fantasia Japanese HUD model: 全体攻撃が来る
+PASS real raidwide clears at cast end
+PASS actual cast ends -> Fantasia silence: 
+PASS compiled DLL unregisters all eight
+PASS unregistered provider -> real Fantasia no stale hints: 
+TOTAL 23 TWO PRODUCT DLL checks — BMR + Fantasia through real call-gate interfaces on a shared fake transport, synthetic WorldState inputs, HUD model only; no game process.

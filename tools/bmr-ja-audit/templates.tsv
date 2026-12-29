@@ -1,0 +1,362 @@
+Heart enrage in: {0:n}s	心核の時間切れまで {0} 秒
+Nail enrage in: {0:n}s	楔の時間切れまで {0} 秒
+Activate the {0:name} or wipe!	{0} を起動！失敗すると全滅
+Next death sentence in ~{0:n}s	次のデスセンテンスまで約 {0} 秒
+Next fireball in ~{0:n}s	次のファイアボールまで約 {0} 秒
+Next conflagrate in ~{0:n}s	次のファイアストームまで約 {0} 秒
+Next cleave in ~{0:n}s	次の薙ぎ払いまで約 {0} 秒
+Clone HP: {0:n}%, distance: {1:n}, check in {2:n}s	分身HP差：{0}%　距離：{1}　判定まで{2}秒
+Rot: {0:n}s	アラガンロット：{0}秒
+Leave unsafe area! {0:n}s until activation.	危険範囲から離れる！発動まで{0}秒
+Enrage in {0:n}s	時間切れまで{0}秒
+Wicked wheel in ~{0:n}s	次のウィケッドホイールまで約{0}秒
+Safe count ({0:n}) - stay	安全な数（{0}）：その場に留まる
+{0:n} is even - GTFO!	{0} は偶数：範囲から離れる！
+{0:n} is a multiple of 3 - GTFO!	{0} は3の倍数：範囲から離れる！
+Roulette: kill hourglasses ({0:n} left)!	ルーレット：砂時計を倒す！（残り{0}）
+Charge #{0:n}: go to the edge, away from the raid!	突進 #{0}：味方から離れて端へ！
+Raidwide x{0:n}	全体攻撃 {0} 回
+Raidwide x{0:n}!	全体攻撃 {0} 回！
+Tankbuster x{0:n}	タンク強攻撃 {0} 回
+Tankbuster x{0:n}!	タンク強攻撃 {0} 回！
+{0:n}x raidwide	全体攻撃 {0} 回
+{0:n}x Raidwide	全体攻撃 {0} 回
+{0:n}x raidwide!	全体攻撃 {0} 回！
+{0:n}x Raidwide!	全体攻撃 {0} 回！
+Carry {0:n} totem(s) out of the purple circle!	トーテム{0}個を紫の円から運び出す！
+Destroy fetters on {0:name}!	{0} の拘束具を壊す！
+{0:name} is about to be fettered!	{0} がもうすぐ拘束される！
+Barrier gaps: {0:s} - get knocked into an intact barrier!	バリアの隙間：{0}　壊れていないバリアでノックバックを受ける！
+Rose of Hate: aim it through a gap ({0:s})	Rose of Hate：隙間（{0}）を通るように向ける
+Focus on {0:name}!	{0} を集中攻撃！
+Bitter Hate x{0:n}: pass aggro to co-tank!	Bitter Hate {0}：相方タンクへヘイトを渡す！
+Vedrfolnir HP: {0:n}% (minimum 20)	ヴェズルフェルニルHP：{0}%（最低20%）
+Bait the boss away from the middle of the arena. \n{0:name} will cast x2 Fire Puddles & x2 Ice Puddles. \nAfter the 4th puddle is dropped, run to the middle.	ボスを中央から離して誘導。\n{0} が炎2回、氷2回の床範囲を設置する。\n4回目の設置後、中央へ走る。
+Run to the middle of the arena! \n{0:name} is about to cast a donut AOE!	中央へ走る！\n{0} がドーナツ範囲攻撃を詠唱する！
+{0:name} will spawn 4 zombies, you can either kite them or kill them. The BloodRain raidwide will also kill them if they're still alive. \nThe boss will also life-steal however much HP is left of the Succubus, you're choice if you want to kill it or not.	{0} がゾンビを4体召喚する。引きながら逃げるか倒す。生き残ったゾンビはBloodRainの全体攻撃でも倒れる。\nボスはサキュバスの残HPを吸収する。倒すかどうかは選択できる。
+{0:name} will cast Trounce (Cone AOE) from the East and West wall. \nMake sure to stay near him to dodge the AOE. \n{1:name} will also cast Ecliptic Meteor at 10% HP, plan accordingly!	{0} が東・西壁から扇範囲のトラウンスを使用。近くで回避する。\n{1} はHP10%でエクリプスメテオも使うため注意！
+{0:name} will cast Trounce (Cone AOE) from the South and North wall. \nMake sure to stay near him to dodge the AOE. \n{1:name} will also cast Ecliptic Meteor at 15% HP, plan accordingly!	{0} が南・北壁から扇範囲のトラウンスを使用。近くで回避する。\n{1} はHP15%でエクリプスメテオも使うため注意！
+A {0:name} spawned, destroy it asap.	{0} が出現！すぐに倒す。
+Aim the cone at your {0:spot} away!	扇範囲を自分の{0:spot}側、外へ向ける！
+Allies in radius: {0:n}	範囲内の味方：{0}人
+Arrows for: {0:s}	矢印の対象：{0}
+Assignment: {0:s}	担当：{0}
+Bait CLOSE ({0:s})!	近くに誘導（{0}）！
+Bait a {0:name}	{0} を誘導
+Bait order: {0:n}	誘導順：{0}
+Bait {0:n}	誘導 {0}番
+Big hit on {0:name}!	{0} に強攻撃！
+Boiling on you in {0:n}s. (Pyretic!)	自分に熱傷まで{0}秒（ヒート！）
+Break order: {0:n}	破壊順：{0}
+Cat stacks: {0:n}	猫スタック：{0}
+Cell breaks in {0:n}s	檻が壊れるまで{0}秒
+Cleanse yourself! ({0:s}).	自分のデバフ（{0}）を解除！
+Cleanse {0:name}! ({1:s})	{0} のデバフ（{1}）を解除！
+Cleanse {0:name}!	{0} のデバフを解除！
+Cold Sweats on you in {0:n}s. (Freezing!)	自分に凍結まで{0}秒（凍結！）
+Color: {0:s}	色：{0}
+Crystal pulse in {0:n}s	クリスタルの波動まで{0}秒
+Dark order: {0:s}	闇の順序：{0}
+Debuff order: {0:s}	デバフの順序：{0}
+Debuff: bubble	デバフ：泡
+Debuff: bind	デバフ：バインド
+Defamation color: {0:s}	大範囲攻撃の色：{0}
+Delayed attract	時間差で引き寄せ
+Delayed knockback	時間差でノックバック
+Destroy the {0:name}s, tanks infront!	{0} を倒す！タンクは前へ！
+Dispel {0:name} with Eerie Soundwave!	怪音波で {0} の強化を解除！
+Dispel {0:name}!	{0} の強化を解除！
+Dodge backward in {0:n}s	{0}秒後に後方へ回避
+Dodge forward in {0:n}s	{0}秒後に前方へ回避
+Don't let the {0:s} orb catch the {1:s} wolf	{0} の球を {1} の狼に当てない
+Doom {0:n}	死の宣告 {0}番
+Eater HP: {0:n}%	Eater HP：{0}%
+Element: {0:s}	属性：{0}
+Enter more aoes ({0:n}/{1:n})!	さらに範囲攻撃を受ける！（{0}/{1}）
+Exacasts[{0:n}]	エクサ発動数[{0}]
+Expansion[{0:n}]	拡張[{0}]
+Explosion in ca.: {0:n}s	爆発まで約{0}秒
+Fetch {0:n} more coin!	コインをあと{0}枚集める！
+Fetch {0:n} more coins!	コインをあと{0}枚集める！
+Fire #{0:n}: get darkened fires into your circle!	炎#{0}：黒い炎を自分の円に入れる！
+Fire #{0:n}: stand between two darkened fires!	炎#{0}：黒い炎2つの間に立つ！
+GTFO from eyes ({0:n}/{1:n})!	目の範囲から離れる！（{0}/{1}）
+GTFO from {0:name}!	{0} から離れる！
+Get closer to {0:name}!!	{0} に近づく！！
+Get hit by {0:n} Duel or Die Taste Of Blood	Duel or Die Taste Of Blood を{0}回分受ける
+Get to correct position {0:n}!	指定位置 {0} に移動！
+Glitch: {0:s}	グリッチ：{0}
+Go to {0:s} tower!	{0} の塔に入る！
+Go {0:dir}!	{0:dir}へ！
+Grab {0:s} orb!	{0} の球を取る！
+Grab {0:s} orbs!	{0} の球を取る！
+Group: {0:n}	グループ：{0}
+Hand HP: {0:n}%	Hand HP：{0}%
+Heal to full {0:name}! (Doom)	{0} のHPを全回復！（死の宣告）
+Heatstroke on you in {0:n}s. (Pyretic!)	自分に熱傷まで{0}秒（ヒート！）
+Help group {0:n}	グループ{0}を援護
+Hit by {0:n} monitors!	モニター攻撃 {0} 回被弾！
+Imbued: {0:s}	付与：{0}
+Interact with {0:name} and solve a QTE!	{0} を調べてQTEを成功させる！
+Intercept: {0:role}	受ける役割：{0:role}
+Keep using duty action on the {0:name}s to stay out of the AOE!	範囲を避けるため {0} にコンテンツアクションを使い続ける！
+Kill all adds before Flaming Sword enrage in {0:n}s	残り{0}秒、Flaming Sword の時間切れまでに雑魚を全て倒す
+Kill {0:name}! Use physical attacks except fire aspected.	{0} を倒す！火属性以外の物理攻撃を使う。
+Kill {0:name} fast or wipe!\nUse ranged physical attacks.	{0} をすぐに倒す！失敗すると全滅。\n遠隔物理攻撃を使う。
+Limit Cut #{0:n}: Stand on green spot	リミットカット #{0}：緑の地点に立つ
+Matching patterns: {0:s}	一致するパターン：{0}
+Minimize movement! {0:n}/8 stacks	移動を最小限に！（{0}/8スタック）
+Moonlit x{0:n}: move to the dark side!	Moonlit x{0}：暗い側へ！
+Moonshadowed x{0:n}: move to the light side!	Moonshadowed x{0}：明るい側へ！
+Move {0:cw}	{0:cw}に移動
+Move into spread cone!	散開の扇範囲に入る！
+Move out of spread cone!	散開の扇範囲から出る！
+Move: {0:cw} early	早めに{0:cw}へ移動
+Move: {0:cw} late	遅めに{0:cw}へ移動
+Movement: {0:s} -> {1:s}	移動：{0} → {1}
+Next NA: {0:s}	次のNA：{0}
+Next bait: {0:s}	次の誘導：{0}
+Next mechanic: out -> stack	次：外へ → 頭割り
+Next mechanic: in -> spread	次：中へ → 散開
+Next role: {0:s}	次の担当：{0}
+Next: {0:s}	次：{0}
+Nidhogg HP: {0:n}%	ニーズヘッグHP：{0}%
+Order: {0:action} -> ???	順序：{0:action} → ？？？
+Order: {0:action} -> {1:s} -> {2:action}	順序：{0:action} → {1} → {2:action}
+Order: {0:n}, position: {1:n}	順序：{0}　位置：{1}
+Order: {0:n}, group: {1:n}	順序：{0}　グループ：{1}
+Order: {0:n}, side: {1:s}	順序：{0}　側：{1}
+Order: {0:s}, pattern: {1:s}.	順序：{0}　パターン：{1}
+Order: {0:n} - wind	順序：{0}　風
+Order: {0:n} - earth	順序：{0}　土
+Order: {0:n} -	順序：{0} -
+Order: {0:n}	順序：{0}
+Partner: {0:name} in {1:n}s	ペア：{0}（{1}秒後）
+Pattern: in -> out	パターン：中 → 外
+Pattern: out -> in	パターン：外 → 中
+Pattern: {0:s}	パターン：{0}
+Petrify order: {0:n}, hide behind snake	石化順：{0}、蛇の後ろに隠れる
+Petrify order: {0:n}, stack between snakes	石化順：{0}、蛇の間に集合
+Pinax order: {0:s}	ピナクス順序：{0}
+Pop next orb {0:n}/2!	次の球を割る！（{0}/2）
+Prey distance: {0:n}deg	マーカーとの角度：{0}°
+Pull {0:name} & {1:name} further apart!	{0} と {1} をさらに引き離す！
+Push to 45% for Dark Matter (now {0:n}%)	Dark Matter のためHP45%まで削る（現在{0}%）
+Reload: {0:s} (X = safe)	装填：{0}（X = 安全）
+Remaining stacks: {0:n}	残りスタック：{0}
+Rotation: {0:cw}	回転：{0:cw}
+Run through the web to free {0:name}	蜘蛛の巣を通って {0} を解放する
+Safe square: {0:s}	安全マス：{0}
+Safespot for third: {0:s}	3番目の安置：{0}
+Safespot: {0:s}	安置：{0}
+Safespots: {0:s}	安置：{0}
+SealedNumCast[{0:n}] SealedVisual[{1:n}]	封印発動[{0}] 封印表示[{1}]
+Second safespots: {0:s}	次の安置：{0}
+Soak assigned tower ({0:side})!	担当の塔（{0:side}）に入る！
+Soak order: {0:n}	塔の処理順：{0}
+Soak {0:s} tower (1st CW if doubled)	{0} の塔に入る（2つなら時計回り1番目）
+Spotlight order: {0:n}	スポットライト順：{0}
+Stack by: {0:s}	頭割り：{0}
+Stack with {0:name}!	{0} と頭割り！
+Stack: {0:role}	頭割り：{0:role}
+Stored: {0:action} stack	記憶：{0:action}頭割り
+Stored: {0:action}	記憶：{0:action}
+Stored: Partner stack	記憶：ペア頭割り
+Stored: Light party stack	記憶：4人組頭割り
+Suggestion: Move {0:dir} (Total weight west: {1:n}, total weight east: {2:n})	推奨：{0:dir}へ移動（西の合計重量：{1}、東：{2}）
+Suggestion: Stay! (Total weight west: {0:n}, total weight east: {1:n})	推奨：その場に留まる！（西の合計重量：{0}、東：{1}）
+Swap: {0:s}	入れ替え：{0}
+Swaps: {0:s}	入れ替え：{0}
+TAIL MARKER: drop at {0:s} ({1:n}s)	尻尾マーカー：{0} に捨てる（{1}秒）
+Tail on {0:name}: stay off {1:s} tile	{0} の尻尾：{1} の床を避ける
+Tankbuster on {0:s}	{0} にタンク強攻撃
+Tankbuster far	遠い対象にタンク強攻撃
+Tankbuster near	近い対象にタンク強攻撃
+Target {0:name}!	{0} をターゲット！
+Target: {0:s} wolf	対象：{0} の狼
+Targets two {0:s} players per square!	各マスのプレイヤー2人（{0}）が対象！
+Tether break order: {0:n}	線を切る順番：{0}
+Tether: missile	線：ミサイル
+Tether: claw	線：爪
+The next {0:n} interments will be mirrored!	次の {0} 回のIntermentは反転！
+Top: {0:n}%, Bottom: {1:n}%	上：{0}%　下：{1}%
+Trinity: {0:s}	Trinity：{0}
+Untethered bait: {0:s}	線なしの誘導：{0}
+Use Esuna on {0:name}!	{0} にエスナ！
+Use duty action to teleport to the {0:name} at the opposite side of Garuda!	コンテンツアクションでガルーダの反対側の {0} に移動！
+Usurper HP: {0:n}%	Usurper HP：{0}%
+Water in {0:dir} tower	{0:dir}の塔に水
+Wave Cannon conga spot #{0:n} (W->E)	波動砲の整列位置 #{0}（西→東）
+You were {0:s}! Get cleansed fast.	{0} を受けた！すぐに解除してもらう。
+Younger Tablitaur HP difference: {0:n}%	Younger Tablitaur のHP差：{0}%
+Your order: {0:n}, current order: {1:n}	自分の順番：{0}　現在：{1}
+Your tower flies {0:dir}	自分の塔は{0:dir}へ飛ぶ
+Knockback in {0:n}s	ノックバックまで{0}秒
+Hit in {0:n}s	着弾まで{0}秒
+{0:name} is immune to magic damage! (Destroy crystal to remove buff)	{0} に魔法攻撃は無効！（クリスタルを壊して強化を解除）
+{0:name} will reflect all magic damage!	{0} はすべての魔法攻撃を反射する！
+{0:name} will reflect all physical damage!	{0} はすべての物理攻撃を反射する！
+{0:name} counters magical damage!	{0} は魔法攻撃に反撃する！
+{0:name} counters physical damage!	{0} は物理攻撃に反撃する！
+{0:name} will drain all your MP, kill it fast!	{0} はMPを全て吸収する！すぐに倒す！
+{0:name} is immune to magical damage!	{0} に魔法攻撃は無効！
+{0:name} is immune to physical damage!	{0} に物理攻撃は無効！
+{0:name} will do multiple raidwides, kill it fast!	{0} が全体攻撃を連発する！すぐに倒す！
+Near tether	近距離の線
+Far tether	遠距離の線
+SPREAD {0:side} (Max Melee)!	{0:side}側に散開（最大近接距離）！
+Next: SPREAD {0:side} (Max Melee)	次：{0:side}側に散開（最大近接距離）
+STACK {0:side}!	{0:side}側に頭割り！
+Next: STACK {0:side}	次：{0:side}側に頭割り
+Arm's length at 2s ({0:n}s)	残り2秒でアームズレングス（現在{0}秒）
+Jump order: {0:n}	ジャンプ順：{0}
+ARM'S LENGTH NOW	今すぐアームズレングス！
+Bait Fire crystal	火のクリスタルを誘導
+Bait Water crystal	水のクリスタルを誘導
+Bait Water crystal (spread from co-ranged)	水のクリスタルを誘導（相方遠隔から散開）
+Break seed tether!	種との線を切る！
+Break the chain: run out of the coil!	鎖を切る：渦の外へ走る！
+Break the chain: stay inside, opposite of the opening!	鎖を切る：中に留まり、開口部の反対へ！
+Bring the fire soul to a frozen player!	火の魂を凍ったプレイヤーの所へ運ぶ！
+Cardinals safe	東西南北が安置
+Catastrophic Choice: IN (inner edge of tower)	Catastrophic Choice：内側（塔の内縁）
+Catastrophic Choice: OUT (outer edge of tower)	Catastrophic Choice：外側（塔の外縁）
+Fell Forces: Stack North (A)	Fell Forces：北（A）で頭割り
+Fell Forces: Stack SE (3)	Fell Forces：南東（3）で頭割り
+Fell Forces: Stack SW (4)	Fell Forces：南西（4）で頭割り
+Fire: Stack (Supports S / DPS N)	火：頭割り（タンク・ヒーラー南／DPS北）
+Fire: Stack (Supports SE / DPS NW)	火：頭割り（タンク・ヒーラー南東／DPS北西）
+Future's End: Bait FAR (away from towers)	Future's End：遠くに誘導（塔から離れる）
+Future's End: Bait FAR at A (cross over)	Future's End：Aで遠い攻撃を誘導（反対側へ渡る）
+Get next to seeds!	種のそばへ！
+Go to static spot (G1 West, G2 East; Tank/Ranged North, Healer/Melee South)	固定位置へ（G1西・G2東、タンク／遠隔北・ヒーラー／近接南）
+Go to static tether spot (Tank/Melee inside, Healer/Ranged outside)	固定の線処理位置へ（タンク／近接は内側、ヒーラー／遠隔は外側）
+Go to tether spot	線処理位置へ
+Headwind: Face AWAY from Exdeath	Headwind：エクスデスに背を向ける
+Inferno: Donut — Bait Mid & STAY IN	Inferno：ドーナツ範囲、中央に誘導して中に留まる
+Inferno: FAKE (Donut) — Bait Mid & STAY IN	Inferno：偽（ドーナツ範囲）、中央に誘導して中に留まる
+Inferno: Puddle — Bait Mid then MOVE OUT	Inferno：床範囲、中央に誘導して外へ
+Inferno: REAL (Puddle) — Bait Mid then MOVE OUT	Inferno：本物（床範囲）、中央に誘導して外へ
+Intercardinals safe	斜め4方向が安置
+Jump on you: move away from the party!	自分にジャンプ攻撃：味方から離れる！
+Kite the fire soul away from the raid!	火の魂を味方から離れるよう誘導！
+Kite the ice soul!	氷の魂を引きながら誘導！
+Leave the green orb!	緑の球は他の担当者に任せる！
+NAUR: 6-2, party stack center	NAUR：6-2、パーティーは中央で頭割り
+NAUR: 6-2, stack with the other tank away from the party	NAUR：6-2、味方から離れて相方タンクと頭割り
+NAUR: 7-1, party stack center	NAUR：7-1、パーティーは中央で頭割り
+NAUR: 7-1, the agreed tank takes Akh Morn alone, the other stacks center with the party (swap after CT)	NAUR：7-1、合意したタンクはアク・モーンを単独で受け、相方は中央で味方と頭割り（CT後交代）
+NAUR: bait Darkest Dance far, out at your safe marker	NAUR：Darkest Danceの遠い方を誘導、自分の安置マーカーで外へ
+NAUR: bait far hit, go E/W away from Gaia	NAUR：遠い方の攻撃を誘導、ガイアから離れ東／西へ
+NAUR: final stack, melee gap close, step back to meet ranged	NAUR：最後の頭割り、近接は接近してから後退し遠隔と合流
+NAUR: party stack center, stay away from both tanks	NAUR：パーティーは中央で頭割り、両タンクから離れる
+NAUR: stay close to Gaia for the second hit	NAUR：2発目に備えてガイアの近くに留まる
+NAUR: stay out, don't take the close hit	NAUR：外に留まり、近い対象への攻撃は受けない
+NAUR: take the close hit	NAUR：近い対象への攻撃を受ける
+NAUR: take your Akh Morn alone, away from the party and the other tank	NAUR：味方と相方タンクから離れ、自分のアク・モーンを単独で受ける
+No Debuff -> 1st CW of double element	デバフなし → 同属性2つのうち時計回り1番目
+No Debuff -> 2nd CW (1st CCW) of double element	デバフなし → 同属性2つのうち時計回り2番目（反時計回り1番目）
+No barriers left - use knockback immunity!	バリアが残っていない：ノックバック無効を使う！
+Past's End: Bait CLOSE (between towers)	Past's End：近くに誘導（塔の間）
+Past's End: Bait CLOSE at A (stay)	Past's End：Aで近い攻撃を誘導（留まる）
+Run away from seeds!	種から離れる！
+Spread near Wind crystal	風のクリスタルの近くで散開
+Stand in BLACK side (avoid mid line)	黒側に立つ（中央線は避ける）
+Stand in WHITE side (avoid mid line)	白側に立つ（中央線は避ける）
+Tailwind: Face TOWARD Exdeath	Tailwind：エクスデスの方を向く
+Tsunami: Donut — Bait Mid & STAY IN	Tsunami：ドーナツ範囲、中央に誘導して中に留まる
+Tsunami: FAKE (Puddle) — Bait Mid then MOVE OUT	Tsunami：偽（床範囲）、中央に誘導して外へ
+Tsunami: Puddle — Bait Mid then MOVE OUT	Tsunami：床範囲、中央に誘導して外へ
+Tsunami: REAL (Donut) — Bait Mid & STAY IN	Tsunami：本物（ドーナツ範囲）、中央に誘導して中に留まる
+Wait at Fire crystal	火のクリスタルで待機
+Wait at Water crystal	水のクリスタルで待機
+You are baiting a tank orb!	タンク用の球を誘導中！
+Bait {0:s}	誘導：{0}
+Chain {0:n} outside, blob tower {1:n}	鎖 {0}番：外側、blobの塔 {1}番
+Chain {0:n} inside, blob tower {1:n}	鎖 {0}番：内側、blobの塔 {1}番
+Chain {0:n} outside, chain tower {1:n}	鎖 {0}番：外側、鎖の塔 {1}番
+Chain {0:n} inside, chain tower {1:n}	鎖 {0}番：内側、鎖の塔 {1}番
+Cleanse yourself fast (poison).	すぐに自分の毒を解除する！
+Debuff: {0:s}	デバフ：{0}
+Drag the purple soul into a drain spot! ({0:n}s)	紫の魂を排水地点に誘導！（{0}秒）
+HOLD {0:name}, aim {1:s}!	{0} を保持、{1}へ向ける！
+Jammer the focus!	フォーカス対象にジャマーを使う！
+NAUR: Akh Morn, G1 left facing the boss	NAUR：アク・モーン、ボスに向かってG1左
+NAUR: Akh Morn, G2 right facing the boss	NAUR：アク・モーン、ボスに向かってG2右
+NAUR: bait cone {0:loc}, then {1:action} {2:cw}	NAUR：{0:loc}に扇範囲を誘導し、{2:cw}に{1:action}
+NAUR: bait protean {0:s} close to boss, water goes {1:dir}	NAUR：ボス近くの{0}で扇範囲を誘導、水は{1:dir}へ
+NAUR: bait protean {0:s} close to boss	NAUR：ボス近くの{0}で扇範囲を誘導
+NAUR: bait {0:s}, {1:side} {2:s} spot (facing out)	NAUR：{0} を誘導、{1:side}の {2} 地点（外を向く）
+NAUR: dodge {0:cw} into partner	NAUR：{0:cw}に回避して相方と合流
+NAUR: dodge {0:cw}	NAUR：{0:cw}に回避
+NAUR: eruption spread {0:loc}, in front	NAUR：エラプション散開、{0:loc}の前
+NAUR: eruption spread {0:loc}, behind, near the wall	NAUR：エラプション散開、{0:loc}の後ろ（壁近く）
+NAUR: get knocked {0:loc} (where the first circles were), then rotate away from Shiva	NAUR：{0:loc}（最初の円があった所）へノックバックで移動、シヴァから離れるように回る
+NAUR: hug the sides of the first tower, then soak the {0:side} tower	NAUR：最初の塔の横に寄り、次に{0:side}の塔に入る
+NAUR: in at {0:loc} dark crystal, bait cone; then hit the light crystal CW of you	NAUR：{0:loc}の闇クリスタルで内側に入り扇を誘導、次に自分の時計回り側の光クリスタルを攻撃
+NAUR: knockback, {0:side} side facing Gaia, don't get knocked into the wall	NAUR：ノックバック、ガイアに向かって{0:side}側、壁に吹き飛ばされない位置へ
+NAUR: light party stack {0:dir}	NAUR：{0:dir}で4人組頭割り
+NAUR: make the star, soak {0:loc} tower	NAUR：星形を作り、{0:loc}の塔に入る
+NAUR: meet up {0:dir} in 4-stacks	NAUR：{0:dir}で4人ずつ頭割り
+NAUR: out at {0:loc} light crystal, bait puddles; kill light crystals only	NAUR：{0:loc}の光クリスタルで外へ出て床範囲を誘導、光クリスタルだけ倒す
+NAUR: puddles, drop {0:n} at {1:loc}, then meet your {2:dir} group	NAUR：床範囲、{0}回目を{1:loc}に捨て、{2:dir}の自グループへ合流
+NAUR: puddles, drop {0:n} at {1:loc}: walk out from the middle, then turn left (facing the middle) after the 3rd drop	NAUR：床範囲、{0}回目を{1:loc}に捨てる。中央から外へ歩き、3回目の床を捨てた後は中央を向いて左へ
+NAUR: rewind at {0:loc} corner, {1:side} group, tank in front	NAUR：{0:loc}の角で巻き戻し、{1:side}のグループ（タンクが前）
+NAUR: rewind at {0:loc} corner, {1:side} group	NAUR：{0:loc}の角で巻き戻し、{1:side}のグループ
+NAUR: swap to the {0:side} flank, stay behind	NAUR：{0:side}側面へ入れ替わり、後ろに留まる
+NAUR: take the tether from the add first {0:cw} from north, drag it clockwise along the wall	NAUR：北から{0:cw}で最初の雑魚の線を取り、壁沿いに時計回りへ引く
+NAUR: tank {0:dir}, away from towers	NAUR：タンクは{0:dir}へ、塔から離れる
+NAUR: tethered, take the {0:side} stack	NAUR：線あり、{0:side}の頭割りを受ける
+NAUR: your spot is relative {0:s} (top of the yellow Y is north)	NAUR：相対位置 {0}（黄色いYの上が北）
+NAUR: your turn, front of the {0:side} group	NAUR：自分の番、{0:side}グループの前へ
+NAUR: {0:action} at {1:loc}	NAUR：{1:loc}で{0:action}
+NAUR: {0:action} on your {1:side} side at the ranged group	NAUR：遠隔グループ、自分の{1:side}側で{0:action}
+NAUR: {0:action} on your {1:side} side at the melee group	NAUR：近接グループ、自分の{1:side}側で{0:action}
+NAUR: bait cone {0:loc}, {1:s}	NAUR：{0:loc}に扇範囲を誘導、{1}
+NAUR: drop ice {0:loc}, {1:s}	NAUR：{0:loc}に氷を捨てる、{1}
+NAUR: fixed {0:spot} tower, get knocked into it	NAUR：固定担当の{0:spot}の塔へ、ノックバックで入る
+NAUR: fixed {0:spot} tower	NAUR：固定担当の{0:spot}の塔
+NAUR: fill {0:spot} tower, get knocked into it	NAUR：{0:spot}の塔を補充、ノックバックで入る
+NAUR: fill {0:spot} tower	NAUR：{0:spot}の塔を補充
+NAUR: {0:dir} box (swapped); eruption spreads stay static	NAUR：{0:dir}の枠へ（入替済み）、エラプション散開は固定位置のまま
+NAUR: {0:dir} box; eruption spreads stay static	NAUR：{0:dir}の枠へ、エラプション散開は固定位置のまま
+NAUR: {0:loc} edge; move in if your clone or the opposite player moves in, stay near other tank for buster	NAUR：{0:loc}側の端へ、自分の分身か対面のプレイヤーが内側に移動したら中へ。強攻撃に備え相方タンクの近くに留まる
+NAUR: {0:loc} edge; move in if your clone or the opposite player moves in	NAUR：{0:loc}側の端へ、自分の分身か対面のプレイヤーが内側に移動したら中へ
+NAUR: {0:s} baits Darkest Dance, stay in	NAUR：{0} が Darkest Dance を誘導、中に留まる
+NAUR: {0:side} flank behind the front player, you bait #{1:n} (T > M > R > H)	NAUR：{0:side}側面で先頭の人の後ろ、自分は#{1}を誘導（T > M > R > H）
+NAUR: {0:side} stack	NAUR：{0:side}の頭割り
+Order: M{0:n}	順序：M{0}
+Order: N{0:n}	順序：N{0}
+Order: explode {0:n}	順序：爆発 {0}番
+Order: petrify {0:n}	順序：石化 {0}番
+Order: {0:s}	順序：{0}
+Party: Outside hitbox ({0:s}) — {1:s}	パーティー：ターゲットサークル外（{0}）— {1}
+Prey: {0:role}, swap {1:s}, prey towers {2:s}	マーカー：{0:role}、入替 {1}、対象の塔 {2}
+Proximity tankbusters	距離で決まるタンク強攻撃
+Spot: {0:dir}	位置：{0:dir}
+Spot: flex	位置：調整役
+TAKE {0:s}!	{0} を取る！
+Targets closest and farthest player per square!	各マスから最も近い人・最も遠い人が対象！
+WTFDIG: {0:s} with {1:s}	WTFDIG：{1} と {0}
+YOU ARE GAZE: Inside hitbox ({0:s}) — {1:s}	自分が視線対象：ターゲットサークル内（{0}）— {1}
+Next: {0:s}, {1:s}	次：{0}、{1}
+Then: {0:s}, {1:s}	その次：{0}、{1}
+{0:s} L->R	{0} 左→右
+{0:s} R->L	{0} 右→左
+{0:s} after jumps	ジャンプの後：{0}
+Tower {0:n}/8: HELPER ({1:s})	塔 {0}/8：補助役（{1}）
+Do no damage!	ダメージを与えない！
+Go to assigned position!	担当位置へ！
+Proximity shared tankbuster	距離で決まる頭割りタンク強攻撃
+Slippery floor. Careful!	滑る床に注意！
+Too many targets, mechanic potentially unsolveable!	対象が多すぎるため、ギミック処理ができない可能性あり！
+NAUR: tether {0:n}, {1:side}; middle bait for the other tether on your side	NAUR：線{0}番、{1:side}側。同じ側のもう一本の線のため中央で誘導
+NAUR: tethered, {0:s} corner, soak {1:dir} tower on the {2:dir} side	NAUR：線あり、{0}の角へ。{2:dir}側の{1:dir}の塔に入る
+NAUR: fill {0:dir}; lightning: {1:dir} bait, fire: stack behind tether	NAUR：{0:dir}側を補充、雷は{1:dir}へ誘導、火は線の後ろで頭割り
+Spreads in {0:n}s	散開まで{0}秒
+Directional parry in {0:n}s	方向指定の受け流しまで{0}秒
+SWAP! Tower {0:n}/8: HELPER ({1:s})	入れ替え！塔 {0}/8：補助役（{1}）
+SWAP! Tower {0:n}/8: TAKER ({1:dir}, {2:s}) [FLEX]	入れ替え！塔 {0}/8：受ける役（{1:dir}、{2}）[調整役]
+SWAP! Tower {0:n}/8: TAKER ({1:dir}, {2:s})	入れ替え！塔 {0}/8：受ける役（{1:dir}、{2}）
+Tower {0:n}/8: TAKER ({1:dir}, {2:s}) [FLEX]	塔 {0}/8：受ける役（{1:dir}、{2}）[調整役]
+Tower {0:n}/8: TAKER ({1:dir}, {2:s})	塔 {0}/8：受ける役（{1:dir}、{2}）

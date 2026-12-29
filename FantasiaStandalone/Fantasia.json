@@ -3,7 +3,7 @@
   "Name": "Fantasia",
   "InternalName": "Fantasia",
   "RepoUrl": "",
-  "Description": "日本語対応の攻略・操作支援ツール。BossMod Rebornの実行依存なし。",
+  "Description": "日本語対応の攻略・操作支援ツール。戦闘通知にはヒントIPC対応のBoss Mod Rebornが必要。探索・攻略メモは単独利用可。",
   "ApplicableVersion": "any",
   "Tags": [
     "combat",
@@ -21,7 +21,7 @@
   "LoadPriority": 0,
   "IsTestingExclusive": false,
   "IconUrl": "https://raw.githubusercontent.com/yachtida/fantasia/main/images/icon.png",
-  "Punchline": "日本語攻略・装備・探索・挨拶。単体で動く軽量ガイド。",
+  "Punchline": "日本語BMR戦闘HUD・攻略メモ・装備・探索・挨拶。",
   "AcceptsFeedback": false,
   "ImageUrls": []
 }

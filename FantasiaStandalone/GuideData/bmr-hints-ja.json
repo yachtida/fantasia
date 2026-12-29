@@ -1,0 +1,2290 @@
+{
+  "fixed": {
+    " in {0:f1}s": "（{0:f1}秒後）",
+    "3 single target hits + DoTs": "単体攻撃3回＋継続ダメージ",
+    "4x Raidwide!": "全体攻撃4回！",
+    "8x raidwide, then knockback": "全体攻撃8回、その後ノックバック",
+    "ARM'S LENGTH NOW": "今すぐアームズレングス！",
+    "About to be knocked into danger!": "危険地帯にノックバックされる！",
+    "About to be knocked into tear!": "裂け目にノックバックされる！",
+    "About to be knocked into wall!": "壁にノックバックされる！",
+    "Adds spawning soon!": "もうすぐ雑魚が出現！",
+    "Aim away from boss!": "ボスから離して誘導！",
+    "Aim away from comets!": "彗星から離して誘導！",
+    "Aim away from other tears!": "他の裂け目から離して誘導！",
+    "Aim away from wall!": "壁から離して誘導！",
+    "Aim bomb into quicksand!": "流砂へ爆弾を誘導！",
+    "Aim charge at a keg!": "突進を樽に誘導！",
+    "Aim for a window!": "窓を狙う！",
+    "Aim for green safe spot!": "緑色の安地へ！",
+    "Aim for safe spot!": "安地を狙う！",
+    "Aim into AOEs!": "範囲攻撃の中へ誘導！",
+    "Aim monitor!": "モニターの向きを合わせる！",
+    "Aim outside of the AOE!": "範囲の外へ向ける！",
+    "Aim spread away from raid!": "散開攻撃を味方から離して誘導！",
+    "Aim stack away from spreads!": "頭割りを散開対象から離して誘導！",
+    "Aim to break tether!": "線を切る方向へ誘導！",
+    "Aim to hit partner!": "ペアの相手に当てる！",
+    "Aim towards safe zone!": "安地へ向ける！",
+    "Aim towards tornado!": "竜巻へ向ける！",
+    "Allow modules to automatically use actions": "自動アクションを許可",
+    "Already hit — Move FAR OUT!": "すでに被弾！大きく外へ離れる！",
+    "Applies On Fire to Lyon. Use Dispell to remove it": "ライアンに炎上付与。ディスペルで解除",
+    "Applies Pyretic - STOP everything until it runs out!": "ヒート付与！効果が切れるまで行動停止！",
+    "Applies paralysis debuff": "麻痺付与",
+    "Applies spinning": "回転強制デバフ付与",
+    "Applies temporary misdirection": "移動方向強制デバフ付与",
+    "Apply backwards march debuff": "後方強制移動デバフを付ける",
+    "Apply doom & march debuffs": "死の宣告と強制移動デバフを付ける",
+    "Apply fowards march debuff": "前方強制移動デバフを付ける",
+    "Apply left march debuff": "左方向強制移動デバフを付ける",
+    "Apply march debuffs": "強制移動デバフを付ける",
+    "Apply right march debuff": "右方向強制移動デバフを付ける",
+    "Arrow 1 (green) -> Arrow 2 (red)": "矢印1（緑）→矢印2（赤）",
+    "Arrow 2 (green)": "矢印2（緑）",
+    "Attack Omega-F!": "オメガFを攻撃！",
+    "Attack Omega-M!": "オメガMを攻撃！",
+    "Attack from unshielded side!": "盾がない方向から攻撃！",
+    "Attack target from unshielded side!": "盾がない方向から対象を攻撃！",
+    "Attack the arcane sphere with the green circle around it!": "緑の円がある魔法球を攻撃！",
+    "Attack the head! (Attacking the tail will reflect damage onto you)": "頭を攻撃！（尾を攻撃すると反射ダメージ）",
+    "Attack the tail! (Attacking the head will reflect damage onto you)": "尾を攻撃！（頭を攻撃すると反射ダメージ）",
+    "Attacking boss with spikes debuff!": "反射バフ中のボスを攻撃している！",
+    "Attacking invincible target!": "無敵の対象を攻撃している！",
+    "Avoid all orbs until a vulnerability expires!": "被ダメージ上昇が切れるまですべての玉を避ける！",
+    "Avoid bait!": "誘導範囲を避ける！",
+    "Avoid baiting dark!": "闇の誘導対象にならない！",
+    "Avoid baiting fire!": "炎の誘導対象にならない！",
+    "Avoid baiting jump!": "ジャンプの誘導対象にならない！",
+    "Avoid baiting!": "誘導対象にならない！",
+    "Avoid bomb chest!": "爆弾の宝箱を避ける！",
+    "Avoid breaking windows!": "窓を壊さない！",
+    "Avoid clipping crystals!": "クリスタルを巻き込まない！",
+    "Avoid clipping irrelevant players!": "無関係の味方を巻き込まない！",
+    "Avoid hitting LamiaPieces with the bait, while hitting the CyclopsPieces": "誘導攻撃をサイクロプスの駒に当て、ラミアの駒には当てない",
+    "Avoid intersecting bird hitboxes!": "鳥の当たり判定を重ねない！",
+    "Avoid intersecting egg hitboxes!": "卵の当たり判定を重ねない！",
+    "Avoid intersecting rock hitboxes!": "岩の当たり判定を重ねない！",
+    "Avoid intersecting safe rock hitboxes!": "安全な岩の当たり判定を重ねない！",
+    "Avoid intersecting zombies hitboxes!": "ゾンビの当たり判定を重ねない！",
+    "Avoid jump!": "ジャンプ攻撃を避ける！",
+    "Avoid marked towers!": "マーカーの塔を避ける！",
+    "Avoid nail tethers!": "釘の線を避ける！",
+    "Avoid orbs": "玉を避ける",
+    "Avoid other meteors!": "他のメテオを避ける！",
+    "Avoid placed meteors!": "設置済みのメテオを避ける！",
+    "Avoid puddles during lightning bolts.": "雷が落ちている間は水たまりを避ける。",
+    "Avoid puddles.": "水たまりを避ける。",
+    "Avoid taking tether!": "線を取らない！",
+    "Avoid the orbs!": "玉を避ける！",
+    "Avoid transmission aoe!": "伝播する範囲攻撃を避ける！",
+    "Away from missile!": "ミサイルから離れる！",
+    "Away from orb!": "玉から離れる！",
+    "Away from surprising weapon!": "武器から離れる！",
+    "Bait 1st AoE South (C)": "1回目の範囲を南（C）へ誘導",
+    "Bait 3 AOEs before going into the towers!": "塔に入る前に範囲攻撃を3回誘導！",
+    "Bait Fire crystal": "火のクリスタルを誘導",
+    "Bait Fire crystal (spread from co-ranged)": "炎のクリスタルを誘導（もう一人の遠隔から散開）",
+    "Bait Hyperdrive North": "ハイパードライブを北へ誘導",
+    "Bait TB North": "タンク強攻撃を北へ誘導",
+    "Bait Umbra Smash opposite Wind crystal": "アンブラスマッシュを風クリスタルの反対側へ誘導",
+    "Bait Water crystal": "水のクリスタルを誘導",
+    "Bait Water crystal (spread from co-ranged)": "水のクリスタルを誘導（相方遠隔から散開）",
+    "Bait Wind Azer away from raid!": "風の攻撃を味方から離して誘導！",
+    "Bait away + look away!": "離して誘導＋視線を外す！",
+    "Bait away and move!": "離して誘導し、移動！",
+    "Bait away at marked spot!": "マーカー位置で離して誘導！",
+    "Bait away from orb!": "玉から離して誘導！",
+    "Bait away from other towers!": "他の塔から離して誘導！",
+    "Bait away from puddles!": "水たまりから離して誘導！",
+    "Bait away from raid!": "味方から離して誘導！",
+    "Bait away from rocks!": "岩から離して誘導！",
+    "Bait away or interrupt!": "離して誘導、または詠唱を中断！",
+    "Bait away!": "味方から離して誘導！",
+    "Bait away! (3 times)": "離して誘導！（3回）",
+    "Bait away, avoid intersecting bubble hitboxes!": "離して誘導、泡の当たり判定を重ねない！",
+    "Bait away, avoid intersecting cage hitboxes!": "離して誘導、檻の当たり判定を重ねない！",
+    "Bait away, avoid intersecting furniture hitboxes!": "離して誘導、家具の当たり判定を重ねない！",
+    "Bait away, avoid intersecting wall hitboxes!": "離して誘導、壁の当たり判定を重ねない！",
+    "Bait bubble away!": "泡を離して誘導！",
+    "Bait close or far!": "近く、または遠くへ誘導！",
+    "Bait close!": "近くで誘導！",
+    "Bait cloud away, avoid intersecting wall hitboxes!": "雲を離して誘導、壁の当たり判定を重ねない！",
+    "Bait cone away from raid!": "扇範囲を味方から離して誘導！",
+    "Bait exaflare away from raid!": "エクサフレアを味方から離して誘導！",
+    "Bait far away on one side of the map!": "マップの片側へ遠く誘導！",
+    "Bait far!": "遠くで誘導！",
+    "Bait into a hole!": "穴へ誘導！",
+    "Bait jump!": "ジャンプを誘導！",
+    "Bait laser!": "レーザーを誘導！",
+    "Bait levinorb away!": "雷の玉を離して誘導！",
+    "Bait meteor to the edge!": "メテオを端へ誘導！",
+    "Bait next aoe": "次の範囲攻撃を誘導",
+    "Bait puddle to edge": "床範囲を端へ誘導",
+    "Bait tankbusters!": "タンク強攻撃を誘導！",
+    "Bait the Meteor to the edge of the arena!\nUse Loom to escape or Diamondback to survive.": "メテオをフィールド端へ誘導！\nルームで逃げるか、超硬化で耐える。",
+    "Bait the beam onto a ghost!": "ビームを幽霊に当てる！",
+    "Bait the buster away from puddles!": "強攻撃を水たまりから離して誘導！",
+    "Bait the cone AOEs!": "扇範囲を誘導！",
+    "Bait the ghost into the beam!": "幽霊をビームへ誘導！",
+    "Bait through orb!": "玉を通して誘導！",
+    "Bait to glowing comet!": "光る彗星へ誘導！",
+    "Bait to the back of the train!": "列車の後方へ誘導！",
+    "Bait to the edge!": "端へ誘導！",
+    "Baiting mulitple cones!": "複数の扇範囲を誘導中！",
+    "Be inside river!": "川の中へ！",
+    "Be on bottom floor!": "下の階へ！",
+    "Be on top floor!": "上の階へ！",
+    "Behind the head": "頭の後ろ",
+    "Bind": "バインド",
+    "Bismarck is shaking: get off its back now!": "ビスマルクが揺れている！今すぐ背中から降りる！",
+    "Blizzard Bait 1 (green) -> Bait 2 (red)": "氷の誘導1（緑）→誘導2（赤）",
+    "Blizzard Bait 2 (green)": "氷の誘導2（緑）",
+    "Block a drain!": "排水口をふさぐ！",
+    "Bold hint text": "ヒントを太字",
+    "Boss is running to the North wall to cast Trounce!": "ボスが北壁へ移動、トラウンスを詠唱！",
+    "Boss is running to the South wall to cast Trounce!": "ボスが南壁へ移動、トラウンスを詠唱！",
+    "Boss module hints": "ギミックヒント",
+    "Boss modules": "ボスモジュール",
+    "Boss modules and radar": "ボスモジュールとレーダー",
+    "Boss reflects all magic damage!": "ボスは魔法ダメージをすべて反射！",
+    "Boss will reflect all magic damage!": "ボスが魔法ダメージをすべて反射する！",
+    "Bound by a wright until it dies!": "ワイトを倒すまで拘束される！",
+    "Break chains!": "鎖を切る！",
+    "Break line of sight behind a statue!": "像の後ろに隠れて視線を切る！",
+    "Break seed tether!": "種との線を切る！",
+    "Break tether!": "線を切る！",
+    "Break the chain: run out of the coil!": "鎖を切る：渦の外へ走る！",
+    "Break the chain: stay inside, opposite of the opening!": "鎖を切る：中に留まり、開口部の反対へ！",
+    "Break the chains!": "鎖を切る！",
+    "Break the marked Ama-no-iwato!": "マーカーの付いたアメノイワトを壊す！",
+    "Break the shell before Warlord Flame!": "ウォーロードフレイム前に殻を壊す！",
+    "Bring the fire soul to a frozen player!": "火の魂を凍ったプレイヤーの所へ運ぶ！",
+    "Bring the gel to a plume and kill it there!": "ゲルを羽根へ誘導して倒す！",
+    "Cancel knockback immunity!": "ノックバック無効を解除！",
+    "Canvas": "キャンバス",
+    "Cardinals Safe": "東西南北が安地",
+    "Cardinals safe": "東西南北が安置",
+    "Cast Ink Jet on boss to get blinded!": "ボスにインクジェットを使って暗闇を受ける！",
+    "Catastrophic Choice: IN (inner edge of tower)": "Catastrophic Choice：内側（塔の内縁）",
+    "Catastrophic Choice: OUT (outer edge of tower)": "Catastrophic Choice：外側（塔の外縁）",
+    "Chaotic Flood: Rotate CCW": "Chaotic Flood：反時計回り",
+    "Chaotic Flood: Rotate CW": "Chaotic Flood：時計回り",
+    "Charybdis -> Thunderbolt -> Charybdis -> Trounce from West Wall.": "カリュブディス→サンダーボルト→カリュブディス→西壁からトラウンス",
+    "Charybdis -> Thunderbolt -> Trounce from East Wall": "カリュブディス→サンダーボルト→東壁からトラウンス",
+    "Charybdis -> Trounce from North Wall!": "カリュブディス→北壁からトラウンス！",
+    "Charybdis -> Trounce from West Wall!": "カリュブディス→西壁からトラウンス！",
+    "Charybdis x1 -> Thunderbolt -> Charybdis -> Trounce from North Wall.": "カリュブディス1回→サンダーボルト→カリュブディス→北壁からトラウンス",
+    "Charybdis x1 -> Thunderbolt -> Trounce from South Wall!": "カリュブディス1回→サンダーボルト→南壁からトラウンス！",
+    "Charybdis x2 -> Thunderbolt -> Charybdis -> Trounce from North Wall.": "カリュブディス2回→サンダーボルト→カリュブディス→北壁からトラウンス",
+    "Charybdis x2 -> Thunderbolt -> Trounce from South Wall.": "カリュブディス2回→サンダーボルト→南壁からトラウンス",
+    "Chase the chimney!": "煙突を追う！",
+    "Chicken: run through the Woken Winds!": "鶏化：風の範囲を通り抜ける！",
+    "Circles resolve before cross": "円範囲が十字より先に発動",
+    "Circles resolve before cross, aim forced march into cross": "円範囲が十字より先に発動。強制移動を十字へ向ける",
+    "Cleanse Doom!": "死の宣告を解除！",
+    "Cleanse your doom on glowy platform!": "光る床で死の宣告を解除！",
+    "Cleanse yourself fast (poison).": "すぐに自分の毒を解除する！",
+    "Cleanse yourself! ({0}).": "自分のデバフを解除！（{0}）",
+    "Cleanse {0}! ({1})": "{0}のデバフを解除！（{1}）",
+    "Clipped by other tethers!": "他の線に巻き込まれている！",
+    "Collect the chakra orbs to weaken Furious Fists!": "チャクラの玉を集めてフューリアスフィストを弱める！",
+    "Concussion: the other tank has to take Gobstraight!": "脳震盪：もう一人のタンクがゴブストレートを受ける！",
+    "Confetti debuff: stand OUTSIDE to bait KB": "Confettiデバフ：外側でノックバックを誘導",
+    "Confused: a full heal will cure it!": "混乱：HP全回復で解除！",
+    "Control size": "操作部品のサイズ",
+    "Corse adds spawn at 90%, 65%, and 40%. Use a Pomander of Resolution to permanently destroy them after they fall. For solo runs, use Resolution on every pack or use Lust before Resolution on the second pack. Keep regen up.": "HP90%、65%、40%でコース出現。倒した後にPomander of Resolutionで完全に消す。ソロなら毎群でResolution、または2群目の前にLustを使用。リジェネを維持。",
+    "Cur: {0}": "現在：{0}",
+    "Curse": "呪い",
+    "DO NOT MOVE UNLESS H2 TETHER": "H2の線対象以外は動かない",
+    "Dark Loaded": "闇装填",
+    "Debuff: bind": "デバフ：バインド",
+    "Debuff: bubble": "デバフ：泡",
+    "Debuffs: OK": "デバフ：OK",
+    "Debuffs: avoid": "デバフ：避ける",
+    "Debuffs: failed to handle": "デバフ：処理失敗",
+    "Debuffs: grab!": "デバフ：取る！",
+    "Debuffs: pass!": "デバフ：渡す！",
+    "Debuffs: spread and prepare to handle!": "デバフ：散開して処理準備！",
+    "Debuffs: stack and prepare to pass!": "デバフ：集合して受け渡し準備！",
+    "Defuse the brighter wire": "明るい方の線を解除",
+    "Delayed attract": "時間差で引き寄せ",
+    "Delayed knockback": "時間差でノックバック",
+    "Deliver the coins!": "コインを運ぶ！",
+    "Destroy a Voidfire to open a safe spot!": "ヴォイドファイアを破壊して安地を作る！",
+    "Destroy at least one fireball to create a safe spot!": "火球を1つ以上破壊して安地を作る！",
+    "Destroy the Alchemy Engines!": "錬金エンジンを破壊！",
+    "Destroy the Gyre Spumes!": "ギールスプームを破壊！",
+    "Destroy the airstones to remove invincibility!": "エアストーンを壊して無敵を解除！",
+    "Destroy the spumes!": "スプームを破壊！",
+    "Dismiss pet!": "ペットを帰還させる！",
+    "Dismount": "マウントから降りる",
+    "Dispel buff!": "バフを解除！",
+    "Dispel {0}!": "{0}のバフを解除！",
+    "Do no damage!": "ダメージを与えない！",
+    "Don't aim the line at a statue!": "直線攻撃を像に向けない！",
+    "Don't attack Be Gu during Shocking Counter!": "ショッキングカウンター中はベ・グを攻撃しない！",
+    "Don't kill the zombies, lure them into the arrow!": "ゾンビは倒さず、矢印へ誘導！",
+    "Don't levitate": "浮遊しない",
+    "Don't move!": "動かない！",
+    "Don't panic! AOEs start resolving 3.8s after towers.": "慌てない！塔の3.8秒後から範囲攻撃が発動。",
+    "Don't soak any orbs!": "玉を取らない！",
+    "Don't spread Nisi!": "ナイサイを広げない！",
+    "Doom": "死の宣告",
+    "Doom: get out of the puddle!": "死の宣告：水たまりから出る！",
+    "Drag bird away from other birds!": "鳥を他の鳥から引き離す！",
+    "Drag bird away!": "鳥を引き離す！",
+    "Dread": "恐怖",
+    "Drop baited AOEs at arena border!": "誘導範囲をフィールド端へ捨てる！",
+    "Drop fire at the edge!": "炎を端へ捨てる！",
+    "Drop ice at the edge!": "氷を端へ捨てる！",
+    "Drop seed outside of vulnerable area!": "種を弱点範囲の外に捨てる！",
+    "Drop the bait at a corner of the map!": "誘導攻撃をマップの角に捨てる！",
+    "Drop the meteor at the edge!": "メテオを端に捨てる！",
+    "Drop your meteor away from the others!": "自分の隕石は他の隕石から離して置く！",
+    "Drop your seed!": "自分の種を捨てる！",
+    "Eat a fruit to cleanse debuff!": "果実を食べてデバフ解除！",
+    "Electrocution on you! Cleanse it with Exuviation.": "感電！イグジュビエーションで解除。",
+    "Enable projecting radar into the 3D world": "3D空間にレーダーを投影",
+    "Enable radar": "レーダーを表示",
+    "Enter a Watery Grave bubble to avoid Whirlpool!": "ウォータリーグレイブの泡に入って渦潮を回避！",
+    "Entropy: Spread ~6y from Wind stack!": "エントロピー：風の頭割りから約6y離れて散開！",
+    "Esuna Fordola!": "フォルドラにエスナ！",
+    "Face a wall so your ghost's cone points outward!": "壁を向いて自分の幽霊の扇範囲を外側に向ける！",
+    "Face away from raid": "味方に背を向ける",
+    "Face away from raid!": "味方に背を向ける！",
+    "Face open weakpoint to eye!": "開いている弱点を目に向ける！",
+    "Face raid": "味方を向く",
+    "Face safe side to AOE!": "安全な面を範囲攻撃へ向ける！",
+    "Face the attack and use Heavenly Shield!": "攻撃の方を向いてヘヴンリーシールド！",
+    "Face the eye!": "目の方を向く！",
+    "Face the hand to petrify it!": "手の方を向いて石化させる！",
+    "Face the hand!": "手の方を向く！",
+    "Failed orbs...": "玉の処理失敗…",
+    "Fangbound: avoid taking damage!": "Fangbound：被ダメージを避ける！",
+    "Far tether": "遠距離の線",
+    "Fell Forces: Stack North (A)": "Fell Forces：北（A）で頭割り",
+    "Fell Forces: Stack SE (3)": "Fell Forces：南東（3）で頭割り",
+    "Fell Forces: Stack SW (4)": "Fell Forces：南西（4）で頭割り",
+    "Figure-8 trample - stand in inner loops or outside!": "8の字突進：輪の内側、または外側へ！",
+    "Find and kill Nunyenunc's Shadow!": "ヌニュヌウィの影を探して倒す！",
+    "Fire debuff": "炎デバフ",
+    "Fire the Dragonkiller cannons within 10s!": "10秒以内に竜撃砲を撃つ！",
+    "Fire the Dragonkiller cannons!": "竜撃砲を撃つ！",
+    "Fire: Spread": "炎：散開",
+    "Fire: Stack (Supports S / DPS N)": "火：頭割り（タンク・ヒーラー南／DPS北）",
+    "Fire: Stack (Supports SE / DPS NW)": "火：頭割り（タンク・ヒーラー南東／DPS北西）",
+    "Fire: Stack (Supports W / DPS E)": "炎：頭割り（サポート西／DPS東）",
+    "Fist on your platform: move to the other platform!": "自分の足場に拳：反対の足場へ移動！",
+    "Fist on your platform: use the uppercut to launch to the other platform!": "自分の足場に拳：アッパーカットで反対の足場へ！",
+    "Flare: Run to NORTH WALL!": "フレア：北壁へ走る！",
+    "Flip Blue (Water) circles to Red!": "青（水）の円を赤へ反転！",
+    "Flip Red (Fire) circles to Blue!": "赤（炎）の円を青へ反転！",
+    "Fly above platform!": "足場の上に浮く！",
+    "Follow the charge!": "突進を追いかける！",
+    "Free a player with Chaos using your Thunderstorm!": "サンダーストームで混沌状態の味方を解放！",
+    "Free the terrified player with your Thunderstorm!": "サンダーストームで恐怖状態の味方を解放！",
+    "Freeze the waterspout!": "竜巻を凍らせる！",
+    "Fungah would knock you off the platform!": "フンガーで足場から落とされる！",
+    "Future's End: Bait FAR (away from towers)": "Future's End：遠くに誘導（塔から離れる）",
+    "Future's End: Bait FAR at A (cross over)": "Future's End：Aで遠い攻撃を誘導（反対側へ渡る）",
+    "GTFO from AOE!": "攻撃範囲外へ！",
+    "GTFO from Slabber!": "Slabberから離れる！",
+    "GTFO from Tataru!": "タタルから離れる！",
+    "GTFO from Woken Wind!": "Woken Windから離れる！",
+    "GTFO from acid square!": "酸のマスから離れる！",
+    "GTFO from add!": "雑魚から離れる！",
+    "GTFO from aoe!": "攻撃範囲外へ！",
+    "GTFO from aoes!": "範囲攻撃から離れる！",
+    "GTFO from avarice!": "Avariceから離れる！",
+    "GTFO from baited AOE!": "誘導範囲から離れる！",
+    "GTFO from baited aoe!": "誘導された範囲攻撃から離れる！",
+    "GTFO from baited cone!": "誘導された扇範囲から離れる！",
+    "GTFO from baiters!": "誘導対象者から離れる！",
+    "GTFO from baits!": "誘導された範囲から離れる！",
+    "GTFO from bird/behemoth aoe!": "鳥／ベヒーモスの範囲攻撃から離れる！",
+    "GTFO from bit aoe!": "ビットの範囲攻撃から離れる！",
+    "GTFO from black hole baiter!": "ブラックホール誘導対象者から離れる！",
+    "GTFO from black hole!": "ブラックホールから離れる！",
+    "GTFO from boss monitor!": "ボスのモニター攻撃から離れる！",
+    "GTFO from boss!": "ボスから離れる！",
+    "GTFO from brightened fire!": "明るくなった炎から離れる！",
+    "GTFO from bubble!": "泡から離れる！",
+    "GTFO from cataract!": "Cataractの範囲から離れる！",
+    "GTFO from center!": "中央から離れる！",
+    "GTFO from charge zone!": "突進範囲から離れる！",
+    "GTFO from charge!": "突進範囲から離れる！",
+    "GTFO from charges!": "突進範囲から離れる！",
+    "GTFO from chasing aoe!": "追尾範囲攻撃から離れる！",
+    "GTFO from chests!": "宝箱から離れる！",
+    "GTFO from cleave!": "薙ぎ払いから離れる！",
+    "GTFO from cleaved side!": "薙ぎ払い側から離れる！",
+    "GTFO from co-tank!": "もう一人のタンクから離れる！",
+    "GTFO from conduit!": "Conduitから離れる！",
+    "GTFO from cone aoe!": "扇範囲から離れる！",
+    "GTFO from cone!": "扇範囲から離れる！",
+    "GTFO from dark camp": "闇の陣地から離れる",
+    "GTFO from defamation!": "巨大範囲攻撃から離れる！",
+    "GTFO from delimiter!": "Delimiterから離れる！",
+    "GTFO from diagonal aoe!": "斜めの範囲攻撃から離れる！",
+    "GTFO from dissociation!": "Dissociationから離れる！",
+    "GTFO from exhaust intersection": "排気の交差位置から離れる",
+    "GTFO from exo aoe!": "Exoの範囲攻撃から離れる！",
+    "GTFO from exploding square": "爆発するマスから離れる",
+    "GTFO from explosion!": "爆発範囲から離れる！",
+    "GTFO from fire aoe!": "炎の範囲攻撃から離れる！",
+    "GTFO from fire soul!": "炎の魂から離れる！",
+    "GTFO from fire square!": "炎のマスから離れる！",
+    "GTFO from flood!": "洪水から離れる！",
+    "GTFO from forbidden color!": "禁止色から離れる！",
+    "GTFO from forbidden stacks!": "禁止された頭割りから離れる！",
+    "GTFO from glory aoe!": "Gloryの範囲攻撃から離れる！",
+    "GTFO from green circle!": "緑の円から離れる！",
+    "GTFO from head aoe!": "頭部の範囲攻撃から離れる！",
+    "GTFO from hourglass!": "砂時計から離れる！",
+    "GTFO from imminent flow!": "まもなく来る流れから離れる！",
+    "GTFO from knockback!": "ノックバックから離れる！",
+    "GTFO from laser aoe!": "レーザー範囲から離れる！",
+    "GTFO from light camp": "光の陣地から離れる",
+    "GTFO from lighting square!": "雷のマスから離れる！",
+    "GTFO from marked players!": "マーカー対象者から離れる！",
+    "GTFO from neurolink!": "ニューロリンクから離れる！",
+    "GTFO from normal comets!": "通常の彗星から離れる！",
+    "GTFO from one of the knockbacks!": "一方のノックバック範囲から離れる！",
+    "GTFO from orb!": "玉から離れる！",
+    "GTFO from other bait!": "他の誘導範囲から離れる！",
+    "GTFO from other bubble!": "別の泡から離れる！",
+    "GTFO from other charges!": "他の突進から離れる！",
+    "GTFO from other crystals!": "他のクリスタルから離れる！",
+    "GTFO from other spreads!": "他の散開対象者から離れる！",
+    "GTFO from other stacks!": "他の頭割りから離れる！",
+    "GTFO from other tethers!": "他の線から離れる！",
+    "GTFO from others!": "他の味方から離れる！",
+    "GTFO from pillars!": "柱から離れる！",
+    "GTFO from planet aoe!": "惑星の範囲攻撃から離れる！",
+    "GTFO from platform!": "足場から離れる！",
+    "GTFO from player monitor!": "味方のモニター攻撃から離れる！",
+    "GTFO from poison!": "毒から離れる！",
+    "GTFO from protean!": "扇状の散開攻撃から離れる！",
+    "GTFO from raid!": "味方から離れる！",
+    "GTFO from ray aoe!": "ビーム範囲から離れる！",
+    "GTFO from river!": "川から出る！",
+    "GTFO from rots!": "腐敗デバフ対象から離れる！",
+    "GTFO from second stack!": "2つ目の頭割りから離れる！",
+    "GTFO from side smash aoe!": "側面の叩きつけ範囲から離れる！",
+    "GTFO from snake aoe!": "蛇の範囲攻撃から離れる！",
+    "GTFO from spreads!": "散開対象から離れる！",
+    "GTFO from stack!": "頭割りから離れる！",
+    "GTFO from sword!": "剣から離れる！",
+    "GTFO from tank!": "タンクから離れる！",
+    "GTFO from tankbuster!": "強攻撃（タンク対象）から離れる！",
+    "GTFO from tanks!": "タンクから離れる！",
+    "GTFO from target!": "対象者から離れる！",
+    "GTFO from tether targets!": "線の対象者から離れる！",
+    "GTFO from tether!": "線から離れる！",
+    "GTFO from tile! About to collapse!": "マスから離れる！崩落間近！",
+    "GTFO from tower": "塔から離れる",
+    "GTFO from tower!": "塔から離れる！",
+    "GTFO from voidzone!": "危険な床から出る！",
+    "GTFO from water square!": "水のマスから離れる！",
+    "GTFO from wave!": "波の攻撃範囲外へ！",
+    "GTFO from web points!": "糸のポイントから離れる！",
+    "GTFO from webs!": "糸から離れる！",
+    "GTFO from wind area!": "風の範囲から離れる！",
+    "GTFO from wormhole!": "ワームホールから離れる！",
+    "GTFO from wrong orb!": "違う玉から離れる！",
+    "GTFO from wrong side!": "間違った側から離れる！",
+    "GTFO to avoid baits": "誘導された範囲攻撃から離れる",
+    "General": "基本設定",
+    "Get Shieldbearer from a gold pillar!": "金色の柱でShieldbearerを取る！",
+    "Get caught by a ghost": "幽霊に捕まる",
+    "Get closer to adds!": "雑魚に近づく！",
+    "Get closer to co-tank!": "もう一人のタンクに近づく！",
+    "Get closer to eye placement position!": "目の設置位置に近づく！",
+    "Get healed to full!": "HPを全回復してもらう！",
+    "Get hit by AOE of correct temperature!": "正しい温度の範囲攻撃を受ける！",
+    "Get hit by AOE!": "範囲攻撃を受ける！",
+    "Get hit by Mini!": "ミニマムを受ける！",
+    "Get hit by Ultros' Aqua Breath!": "オルトロスのアクアブレスを受ける！",
+    "Get hit by a fire blade!": "炎の刃を受ける！",
+    "Get hit by a single ice blade!": "氷の刃を1つだけ受ける！",
+    "Get hit by an ice AOE!": "氷の範囲攻撃を受ける！",
+    "Get hit by cone AOE!": "扇範囲を受ける！",
+    "Get hit by correct AOE!": "正しい範囲攻撃を受ける！",
+    "Get hit by ice cross!": "氷の十字範囲を受ける！",
+    "Get hit by one Ancient Circle!": "Ancient Circleを1つ受ける！",
+    "Get hit by the cone!": "扇範囲を受ける！",
+    "Get morphed!": "変身を受ける！",
+    "Get moved into safety!": "安全な位置へ移動させてもらう！",
+    "Get next to seeds!": "種のそばへ！",
+    "Get off the ice!": "氷から降りる！",
+    "Get on Bismarck's back!": "ビスマルクの背中へ！",
+    "Get onto the higher ground before the water electrifies!": "水に電流が流れる前に高台へ！",
+    "Get out of the snake coil!": "蛇のとぐろから出る！",
+    "Get out of water!": "水から出る！",
+    "Get to launchpad!": "発射台へ！",
+    "Getting chained by the boss!": "ボスの鎖につながれている！",
+    "Getting hit by the needle attack will instantly kill you from now on!": "今後、針攻撃に当たると即死！",
+    "Give tether away!": "線を渡す！",
+    "Global": "全体",
+    "Go behind shield or duty fails!": "シールドの後ろへ！失敗すると全滅！",
+    "Go behind shield!": "シールドの後ろへ！",
+    "Go behind tank!": "タンクの後ろへ！",
+    "Go behind tanks!": "タンクの後ろへ！",
+    "Go close!": "近くへ！",
+    "Go closer!": "もっと近くへ！",
+    "Go far to bait tether!": "遠くへ移動して線を誘導！",
+    "Go far!": "遠くへ！",
+    "Go farther!": "もっと遠くへ！",
+    "Go in front of raid!": "味方の前へ！",
+    "Go inside crater!": "クレーターの中へ！",
+    "Go inside puddle!": "水たまりの中へ！",
+    "Go inside shield": "シールド内へ",
+    "Go into a spotlight!": "スポットライトの中へ！",
+    "Go into middle to prepare for knockback!": "ノックバック準備で中央へ！",
+    "Go into quicksand to avoid AOE!": "流砂に入って範囲攻撃を避ける！",
+    "Go into quicksand to avoid knockback!": "流砂に入ってノックバックを回避！",
+    "Go near!": "近くへ！",
+    "Go opposite distance of co-tank!": "もう一人のタンクと逆の距離を取る！",
+    "Go to Slabber!": "Slabberへ！",
+    "Go to a cold quadrant!": "冷たい区画へ！",
+    "Go to a hot quadrant!": "熱い区画へ！",
+    "Go to assigned cell!": "担当のマスへ！",
+    "Go to assigned position!": "担当位置へ！",
+    "Go to bubble!": "泡へ！",
+    "Go to center!": "中央へ！",
+    "Go to correct cell!": "正しいマスへ！",
+    "Go to correct geyser and wait for erruption!": "正しい間欠泉へ移動し噴出を待つ！",
+    "Go to correct group!": "正しいグループへ！",
+    "Go to correct spot!": "正しい位置へ！",
+    "Go to dark camp": "闇の陣地へ",
+    "Go to edge": "端へ",
+    "Go to edge!": "端へ移動！",
+    "Go to glowing platform!": "光る足場へ！",
+    "Go to ground!": "地面へ移動！",
+    "Go to high ground!": "高台へ移動！",
+    "Go to light camp": "光の陣地へ",
+    "Go to low ground!": "低い場所へ移動！",
+    "Go to marked area for rotation start!": "回転開始に備えマーカー範囲へ！",
+    "Go to neurolink!": "拘束具（ニューロリンク）へ！",
+    "Go to opposite tower!": "反対側の塔へ！",
+    "Go to platform!": "足場へ！",
+    "Go to safe side!": "安全な側へ！",
+    "Go to safe zone!": "安地へ移動！",
+    "Go to static spot (G1 West, G2 East; Tank/Ranged North, Healer/Melee South)": "固定位置へ（G1西・G2東、タンク／遠隔北・ヒーラー／近接南）",
+    "Go to static tether spot (Tank/Melee inside, Healer/Ranged outside)": "固定の線処理位置へ（タンク／近接は内側、ヒーラー／遠隔は外側）",
+    "Go to tether spot": "線処理位置へ",
+    "Go to the edge": "端へ",
+    "Go to the edge and run until 4 orbs are spawned": "端へ行き、玉が4つ出るまで走る",
+    "Go to the glowing moon symbol!": "光っている月のマークへ！",
+    "Go to the glowing sun symbol!": "光っている太陽のマークへ！",
+    "Go to the jump pad!": "ジャンプ台へ！",
+    "Go to the north edge, Touchdown throws you onto the platform!": "北端へ！タッチダウンで足場へ飛ばされる！",
+    "Go to the opposite side of the arena and work against getting sucked in!": "フィールド反対側へ移動し、吸引に逆らう！",
+    "Go to the teleporter!": "転送装置へ！",
+    "Go to voidzone!": "床範囲に入る！",
+    "Go to your role group for the spear cleaves!": "槍の範囲攻撃に備えて自分のロールのグループへ！",
+    "Go towards edge to escape platform!": "端へ向かい足場から脱出！",
+    "Go under boss!": "ボスの下へ！",
+    "Go under shield!": "シールドの下へ！",
+    "Grab Isten orbs, avoid Salas!": "Istenの玉を取り、Salasは避ける！",
+    "Grab Salas orbs, avoid Isten!": "Salasの玉を取り、Istenは避ける！",
+    "Grab correct tether!": "正しい線を取る！",
+    "Grab nisi!": "ナイサイを受け取る！",
+    "Grab tether!": "線を取る！",
+    "Grab the tether!": "線を取る！",
+    "Gun: stack for the line": "銃：直線頭割り",
+    "Headache x3: the next Gobjab stuns you, swap tanks!": "頭痛3：次のゴブジャブでスタン！タンクスイッチ！",
+    "Headwind: Face AWAY from Exdeath": "Headwind：エクスデスに背を向ける",
+    "Heal confused players to full!": "混乱した味方のHPを全回復！",
+    "Heal doomed players to full!": "死の宣告対象のHPを全回復！",
+    "Heal yourself to full! (Doom).": "死の宣告！HPを全回復！",
+    "Helper: stand INSIDE to get knocked across": "補助対象：内側に立ってノックバックで渡る",
+    "Hide behind barricade!": "バリケードの後ろに隠れる！",
+    "Hide behind boulder!": "大岩の後ろに隠れる！",
+    "Hide behind crystal!": "クリスタルの後ろに隠れる！",
+    "Hide behind meteor!": "メテオの後ろに隠れる！",
+    "Hide behind partner!": "ペアの相手の後ろに隠れる！",
+    "Hide behind party!": "パーティの後ろに隠れる！",
+    "Hide behind someone!": "誰かの後ろに隠れる！",
+    "Hide behind tank!": "タンクの後ろに隠れる！",
+    "Hint": "ヒント",
+    "Hint preview": "ヒントのプレビュー",
+    "Hints": "ヒント",
+    "Hit any slime with the bait!": "誘導攻撃をいずれかのスライムに当てる！",
+    "Hit at least one add!": "雑魚に1体以上当てる！",
+    "Hit by aether explosion!": "エーテル爆発に被弾！",
+    "Hit by baited AOE": "誘導範囲攻撃に被弾",
+    "Hit by first flail!": "1回目のフレイルに被弾！",
+    "Hit by second flail!": "2回目のフレイルに被弾！",
+    "Hit by tankbuster": "タンク強攻撃に被弾",
+    "Hit by two aoes!": "2つの範囲攻撃に被弾！",
+    "Hit the bombs to knock them away!": "爆弾を攻撃して吹き飛ばす！",
+    "Hit the orange slime with the bait!": "誘導攻撃をオレンジのスライムに当てる！",
+    "Hit the purple slime with the bait!": "誘導攻撃を紫のスライムに当てる！",
+    "Hitting others with tether!": "線で他の味方を巻き込んでいる！",
+    "Holy: Max Melee North + Invuln!": "ホーリー：北側の最大近接距離＋無敵技！",
+    "Home": "ホーム",
+    "Immune against tether mechanic!": "線のギミックに対して無効状態！",
+    "Imp Punch Typhon to remove Invigoration!": "テュポーンにインプパンチして強化を解除！",
+    "In a safe spot": "安地にいる",
+    "In keg explosion radius!": "樽の爆発範囲内！",
+    "In slime explosion radius!": "スライムの爆発範囲内！",
+    "Inactive": "戦闘前",
+    "Incomplete pair markers: using role priority!": "ペアマーカー不足：ロール優先順位を使用！",
+    "Incorrect pairing!": "ペアが間違っている！",
+    "Incorrect stack!": "頭割りが間違っている！",
+    "Inferno: Donut — Bait Mid & STAY IN": "Inferno：ドーナツ範囲、中央に誘導して中に留まる",
+    "Inferno: FAKE (Donut) — Bait Mid & STAY IN": "Inferno：偽（ドーナツ範囲）、中央に誘導して中に留まる",
+    "Inferno: Puddle — Bait Mid then MOVE OUT": "Inferno：床範囲、中央に誘導して外へ",
+    "Inferno: REAL (Puddle) — Bait Mid then MOVE OUT": "Inferno：本物（床範囲）、中央に誘導して外へ",
+    "Interact with Shadowy Orb for Gloam!": "影の玉を調べてGloamを得る！",
+    "Interact with control unit to continue!": "制御装置を調べて進む！",
+    "Interact with cursed tool to free bound allies!": "呪われた道具を調べて拘束された味方を解放！",
+    "Interact with the actor on the green circle": "緑の円の対象を調べる",
+    "Intercardinals Safe": "斜め4方向が安地",
+    "Intercardinals safe": "斜め4方向が安置",
+    "Intercept Earth Aether orbs!": "土属性エーテルの玉を迎撃！",
+    "Intercept add!": "雑魚を迎撃！",
+    "Intercept an orb of another role": "別ロールの玉を迎撃",
+    "Intercept next cleave!": "次の薙ぎ払いを受け止める！",
+    "Intercept tether!": "線を取る！",
+    "Intercept the charge!": "突進を受け止める！",
+    "Intercept the dash!": "ダッシュを受け止める！",
+    "Intercept the orbs before they reach Paiyo Reiyo!": "パイヨ・レイヨに届く前に玉を迎撃！",
+    "Intercept the orbs, alternating Isten (physical) and Salas (magic)!": "Isten（物理）とSalas（魔法）の玉を交互に迎撃！",
+    "Interface": "表示設定",
+    "Interrupt cross caster!": "十字範囲の詠唱を中断！",
+    "Interrupt donut caster!": "ドーナツ範囲の詠唱を中断！",
+    "Interrupt {0}!": "{0}の詠唱を中断！",
+    "Interrupt!": "詠唱中断！",
+    "Interrupt/stun {0}!": "{0}を詠唱中断またはスタン！",
+    "Interrupt/stun!": "詠唱中断またはスタン！",
+    "Intersect black walls!": "黒い壁と交差する！",
+    "Intersect marked tiles to share damage over distance!": "マーカーのマスで距離を取ってダメージ分担！",
+    "Intersect the hitbox of a bird and pull it out of AOEs!": "鳥の当たり判定に入り、範囲攻撃の外へ引き出す！",
+    "Intersect white walls!": "白い壁と交差する！",
+    "Jammer the fists!": "拳を妨害！",
+    "Jammer the focus!": "フォーカス対象にジャマーを使う！",
+    "Jump on you: move away from the party!": "自分にジャンプ攻撃：味方から離れる！",
+    "Jump onto Shinryu's back from a pad!": "ジャンプ台から神龍の背中へ！",
+    "Keep moving through Ice Storm, Levinbolt drops under you": "アイスストーム中は動き続ける。足元に雷が落ちる",
+    "Keep the Sanuwas apart": "サヌワ同士を引き離す",
+    "Keep the sanuwas apart": "サヌワ同士を引き離す",
+    "Kill Canu Vanu's Totem to remove the boss's invincibility!": "カヌ・バヌのトーテムを壊してボスの無敵を解除！",
+    "Kill Gungnir!": "グングニルを倒す！",
+    "Kill Queer Bubble to free bound player!": "クィアバブルを壊して拘束された味方を解放！",
+    "Kill Sahagins or lose control!": "サハギンを倒さないと操作不能になる！",
+    "Kill Voracious Maw to free devoured ally!": "貪食の口を倒して飲み込まれた味方を解放！",
+    "Kill a Ranch Wamoura to bring Arioch back down!": "ワモーラを倒してアリオクを地上に降ろす！",
+    "Kill a feather!": "羽根を1枚倒す！",
+    "Kill birds apart!": "鳥を引き離して倒す！",
+    "Kill birds outside of AOEs!": "範囲攻撃の外で鳥を倒す！",
+    "Kill mandragoras last incase you need to get blinded again.": "再び暗闇が必要になる場合に備え、マンドラゴラは最後に倒す。",
+    "Kill tethered Aether Collectors!": "線でつながったエーテルコレクターを倒す！",
+    "Kill tethered Hydrospheres!": "線でつながったハイドロスフィアを倒す！",
+    "Kill tethered Shriveled Talons!": "線でつながったShriveled Talonsを倒す！",
+    "Kill the Arcane Sphere before it explodes!": "魔法球が爆発する前に倒す！",
+    "Kill the Battle Coeurl tethered to the healer!": "ヒーラーと線でつながったバトルクァールを倒す！",
+    "Kill the Bombs!": "ボムを倒す！",
+    "Kill the Divine Gales to remove Windwall!": "ディヴァインゲイルを倒して風の壁を解除！",
+    "Kill the Divine Mist first!": "ディヴァインミストを先に倒す！",
+    "Kill the Dragon's Heads before Dragonstrike!": "ドラゴンストライク前に竜の頭を倒す！",
+    "Kill the Flowertender Piece adds": "Flowertender Pieceの雑魚を倒す",
+    "Kill the Grey Arbiters before Judgment Bolt!": "ジャッジメントボルト前にグレイアービターを倒す！",
+    "Kill the Grey Bombs first!": "灰色のボムを先に倒す！",
+    "Kill the Iron Chain on bound players!": "拘束された味方の鉄鎖を壊す！",
+    "Kill the Iron Chain to free the chained player!": "鉄鎖を壊して拘束された味方を解放！",
+    "Kill the Plume!": "羽根を倒す！",
+    "Kill the Putto!": "プットを倒す！",
+    "Kill the Scorpion's Claws before Borehole finishes!": "Boreholeの詠唱完了前に蠍の爪を壊す！",
+    "Kill the Wavetooth Sahagin!": "ウェーブトゥース・サハギンを倒す！",
+    "Kill the adds to stop the frog song.": "雑魚を倒してカエルの歌を止める。",
+    "Kill the clones quickly!": "分身を素早く倒す！",
+    "Kill the crawler holding you!": "自分を拘束しているクロウラーを倒す！",
+    "Kill the feathers before they explode!": "羽根が爆発する前に倒す！",
+    "Kill the imps!": "インプを倒す！",
+    "Kill the small dolls to free the players!": "小さな人形を倒して味方を解放！",
+    "Kill the starfall and stonefall circles!": "星落としと石落としの円を壊す！",
+    "Kill the wright holding a player": "味方を拘束しているワイトを倒す",
+    "Kill the zombies before they reach the center!": "ゾンビが中央に到達する前に倒す！",
+    "Kite boss away!": "ボスを引いて離す！",
+    "Kite the add!": "雑魚を引きながら逃げる！",
+    "Kite the fire soul away from the raid!": "火の魂を味方から離れるよう誘導！",
+    "Kite the ice soul!": "氷の魂を引きながら誘導！",
+    "Kite the orb away from the party!": "玉を味方から離して誘導！",
+    "Kite the orb!": "玉を引きながら逃げる！",
+    "Kite the toxic cloud away!": "毒雲を離して誘導！",
+    "Knock Mud Slime onto a clean platform!": "マッドスライムを綺麗な足場へ吹き飛ばす！",
+    "Knock Remedy Bombs away from Grey Bombs!": "レメディボムを灰色のボムから離して吹き飛ばす！",
+    "Knockback": "ノックバック",
+    "LB1 Braver: cone stacks on a tank, a healer and a DPS": "LB1 ブレイバー：タンク・ヒーラー・DPSそれぞれに扇型頭割り",
+    "LB2 Desperado: line stacks on each healer in turn": "LB2 デスペラード：各ヒーラーに順番に直線頭割り",
+    "LB3 Meteor: pair support + DPS in the corners": "LB3 メテオ：サポート＋DPSのペアで角へ",
+    "LOOK AT Statue!": "像を見る！",
+    "LOOK AWAY from Statue!": "像から視線を外す！",
+    "Language": "言語",
+    "Lead orb into statue laser!": "玉を像のレーザーへ誘導！",
+    "Lead the bomb away from the party!": "爆弾を味方から離して誘導！",
+    "Lead the orb into an add!": "玉を雑魚へ誘導！",
+    "Leave the green orb!": "緑の球は他の担当者に任せる！",
+    "Leave the quicksand!": "流砂から出る！",
+    "Leave unsafe area!": "危険な範囲から離れる！",
+    "Levitate": "浮遊",
+    "Levitate!": "浮遊する！",
+    "Lock radar and hint window movement and mouse interaction": "ウィンドウ位置とマウス操作を固定",
+    "Look at gaze players": "視線攻撃対象者の方を見る",
+    "Look at the eye!": "目の方を向く！",
+    "Look away from eyes!": "目から視線を外す！",
+    "Look away from gaze players": "視線攻撃対象者から目をそらす",
+    "Look away from hand and kite into safezone!": "手から視線を外しながら安地へ誘導！",
+    "Look away!": "視線を外す！",
+    "Look towards target!": "対象の方を向く！",
+    "Lyon has 'On Fire'. Use Dispell to remove it!": "ライアンに炎上付与。ディスペルで解除！",
+    "Magic Vuln - avoid towers": "魔法被ダメージ上昇：塔を避ける",
+    "Maintain Distance": "距離を保つ",
+    "Make separate hints window transparent": "ヒント背景を透明にする",
+    "Make sure ray hits everyone!": "ビームを全員に当てる！",
+    "Mark supported duties in the Duty Finder": "コンテンツファインダーで対応マークを表示",
+    "Meet at marked spot for chains!": "鎖に備えてマーカーで集合！",
+    "Minimum: keep away from Gilgamesh's Bitter End!": "ミニマム：ギルガメッシュのBitter Endから離れる！",
+    "Minimum: move next to your tethered partner!": "ミニマム：線でつながったペアの隣へ！",
+    "Mitigate NOW!": "今すぐ軽減！",
+    "More than 1 defamation on your platform!": "自分の足場に巨大範囲対象が2人以上！",
+    "More than 2 players on your platform!": "自分の足場に3人以上いる！",
+    "Most Scale Flakes stacks: Arioch will target you!": "Scale Flakes最多：アリオクに狙われる！",
+    "Move South (away from Flare)": "南へ移動（フレアから離れる）",
+    "Move a little to avoid voidzone spawning under you": "足元に発生する床範囲を避けるため少し移動",
+    "Move away from Ozmasphere orb!": "オズマスフィアの玉から離れる！",
+    "Move away from dragons!": "竜から離れる！",
+    "Move away from light beacon!": "光のビーコンから離れる！",
+    "Move away from other baits!": "他の誘導対象から離れる！",
+    "Move away from partner!": "ペアの相手から離れる！",
+    "Move away from raid!": "パーティから離れる！",
+    "Move away from rubble!": "瓦礫から離れる！",
+    "Move away from tether partner!": "線でつながったペアから離れる！",
+    "Move bosses apart!": "ボス同士を引き離す！",
+    "Move closer to bait": "誘導対象に近づく",
+    "Move closer to boss!": "ボスに近づく！",
+    "Move closer to center!": "中央に近づく！",
+    "Move closer to charge source!": "突進してくる対象に近づく！",
+    "Move closer to dark beacon!": "闇のビーコンに近づく！",
+    "Move closer to dragons!": "竜に近づく！",
+    "Move closer to partner!": "ペアの相手に近づく！",
+    "Move closer to tether partner!": "線でつながったペアに近づく！",
+    "Move closer to the edge!": "端に近づく！",
+    "Move closer!": "もっと近づく！",
+    "Move far away from boss!": "ボスから大きく離れる！",
+    "Move farther!": "もっと離れる！",
+    "Move from boss": "ボスから移動",
+    "Move further away from boss!": "ボスからもっと離れる！",
+    "Move into a marked tower!": "マーカー付きの塔に入る！",
+    "Move into a voidzone to turn into pudding!": "床範囲に入ってプリンに変身！",
+    "Move into safe math circle!": "安全な計算用の円に入る！",
+    "Move into safe zone!": "安地へ移動！",
+    "Move into spread cone!": "散開の扇範囲に入る！",
+    "Move out of math circles!": "計算用の円から出る！",
+    "Move out of spread cone!": "散開の扇範囲から出る！",
+    "Move out of the AoE": "攻撃範囲外へ！",
+    "Move out of the AoE!": "攻撃範囲外へ！",
+    "Move the boss out of the circles!": "ボスを円範囲から出す！",
+    "Move the bosses apart!": "ボス同士を引き離す！",
+    "Move to a safe tile!": "安全なマスへ移動！",
+    "Move to green (CW) & stack!": "緑へ時計回りで移動し頭割り！",
+    "Move to opposite polarity!": "反対の極性へ移動！",
+    "Move to platform spawn!": "足場の出現位置へ移動！",
+    "Move to safe spot for knockback!": "ノックバックに備えて安地へ！",
+    "Move to safe zone!": "安地へ移動！",
+    "Move!": "移動！",
+    "Multiple soakers for the tower!": "塔に複数人入っている！",
+    "NAUR: ": "NAUR：",
+    "NAUR: 2 light stacks, soak the center tower": "NAUR：4人頭割り2組、中央の塔に入る",
+    "NAUR: 6-2, party stack center": "NAUR：6-2、パーティーは中央で頭割り",
+    "NAUR: 6-2, stack with the other tank away from the party": "NAUR：6-2、味方から離れて相方タンクと頭割り",
+    "NAUR: 7-1, party stack center": "NAUR：7-1、パーティーは中央で頭割り",
+    "NAUR: 7-1, the agreed tank takes Akh Morn alone, the other stacks center with the party (swap after CT)": "NAUR：7-1、合意したタンクはアク・モーンを単独で受け、相方は中央で味方と頭割り（CT後交代）",
+    "NAUR: Akh Morn, G1 left facing the boss": "NAUR：アク・モーン、ボスに向かってG1左",
+    "NAUR: Akh Morn, G2 right facing the boss": "NAUR：アク・モーン、ボスに向かってG2右",
+    "NAUR: bait Darkest Dance far, out at your safe marker": "NAUR：Darkest Danceの遠い方を誘導、自分の安置マーカーで外へ",
+    "NAUR: bait far hit, go E/W away from Gaia": "NAUR：遠い方の攻撃を誘導、ガイアから離れ東／西へ",
+    "NAUR: final stack, melee gap close, step back to meet ranged": "NAUR：最後の頭割り、近接は接近してから後退し遠隔と合流",
+    "NAUR: invuln, bait the far hit E/W away from Gaia, then stay for the close hit": "NAUR：無敵技で遠距離攻撃をガイアから東西へ離して誘導、その場で近距離攻撃も受ける",
+    "NAUR: other tank invulns both hits, stay away from them": "NAUR：相方タンクが無敵技で2発受けるため離れる",
+    "NAUR: party stack center, stay away from both tanks": "NAUR：パーティーは中央で頭割り、両タンクから離れる",
+    "NAUR: soak the first tower (relative S), then move in relative N": "NAUR：相対南の1本目の塔に入り、その後相対北へ移動",
+    "NAUR: stay close to Gaia for the second hit": "NAUR：2発目に備えてガイアの近くに留まる",
+    "NAUR: stay out, don't take the close hit": "NAUR：外に留まり、近い対象への攻撃は受けない",
+    "NAUR: stay put, take the close hit too": "NAUR：その場で待機して近距離攻撃も受ける",
+    "NAUR: take the close hit": "NAUR：近い対象への攻撃を受ける",
+    "NAUR: take your Akh Morn alone, away from the party and the other tank": "NAUR：味方と相方タンクから離れ、自分のアク・モーンを単独で受ける",
+    "Near tether": "近距離の線",
+    "Next Spark hits 2 times: tank swap!": "次のスパークは2連撃：タンクスイッチ！",
+    "Next Spark hits 3 times: tank swap!": "次のスパークは3連撃：タンクスイッチ！",
+    "Next mechanic: in -> spread": "次：中へ → 散開",
+    "Next mechanic: out -> stack": "次：外へ → 頭割り",
+    "Next raidwide: Fire": "次の全体攻撃：炎",
+    "Next raidwide: Ice": "次の全体攻撃：氷",
+    "Next: cone": "次：扇範囲",
+    "Next: ground safe": "次：地面が安地",
+    "Next: laser": "次：レーザー",
+    "Next: platform safe": "次：足場が安地",
+    "Next: spread": "次：散開",
+    "Next: stack": "次：頭割り",
+    "No Debuff -> 1st CW of double element": "デバフなし → 同属性2つのうち時計回り1番目",
+    "No Debuff -> 2nd CW (1st CCW) of double element": "デバフなし → 同属性2つのうち時計回り2番目（反時計回り1番目）",
+    "No barriers left - use knockback immunity!": "バリアが残っていない：ノックバック無効を使う！",
+    "Not enough in stack!": "頭割りの人数が足りない！",
+    "OT soaks orbs!": "サブタンクが玉を取る！",
+    "Off-tank bursts the Dark Levin orbs (NE, SE, SW, NW)": "サブタンクが闇雷の玉を割る（北東・南東・南西・北西）",
+    "One Vril orb if Vril action not charged.": "Vrilが未充填なら玉を1つ取る。",
+    "Open chest to summon Xande": "宝箱を開けてザンデを召喚",
+    "Opposite charges: get away from partner!": "異なる極性：ペアの相手から離れる！",
+    "Orb will shrink you!": "玉でミニマムになる！",
+    "Order: AOE -> Knockback": "順番：範囲攻撃→ノックバック",
+    "Order: Fater -> mother -> brother -> sister -> drakeling": "順番：父→母→兄→姉→幼竜",
+    "Order: Knockback -> AOE": "順番：ノックバック→範囲攻撃",
+    "Order: spread -> mid -> stack": "順番：散開→中央→頭割り",
+    "Order: stack -> mid -> spread": "順番：頭割り→中央→散開",
+    "Out → star → cross → stack center": "外→星型→十字→中央頭割り",
+    "Overlap with other web!": "他の糸と重なっている！",
+    "PASS tether -> go Mid!": "線を渡す→中央へ！",
+    "Pairs": "2人組",
+    "Panic": "恐慌",
+    "Paralysis": "麻痺",
+    "Party stack": "パーティ頭割り",
+    "Pass Prey to a circling mob before Targeting finishes!": "Targetingの完了前にPreyを周囲の雑魚へ渡す！",
+    "Pass aggro to co-tank": "もう一人のタンクへヘイトを渡す",
+    "Pass aggro to co-tank!": "もう一人のタンクにヘイトを渡す！",
+    "Pass aggro!": "ヘイトを渡す！",
+    "Pass flames debuff to furniture!": "炎のデバフを家具に渡す！",
+    "Pass nisi!": "ナイサイを渡す！",
+    "Pass tether to another player!": "他のプレイヤーに線を渡す！",
+    "Pass tether to tank!": "タンクに線を渡す！",
+    "Pass tether!": "線を渡す！",
+    "Pass the debuff to someone without it!": "同じデバフを持っていない人に渡す！",
+    "Pass the lightning to a rod!": "雷を避雷針に渡す！",
+    "Pass the soul tether to a tank!": "魂の線をタンクへ渡す！",
+    "Pass the tether to a statue!": "像に線を渡す！",
+    "Pass the tether!": "線を渡す！",
+    "Past's End: Bait CLOSE (between towers)": "Past's End：近くに誘導（塔の間）",
+    "Past's End: Bait CLOSE at A (stay)": "Past's End：Aで近い攻撃を誘導（留まる）",
+    "Pattern: in -> out": "パターン：中 → 外",
+    "Pattern: out -> in": "パターン：外 → 中",
+    "Petrification": "石化",
+    "Pick up gold, avoid Daigoro's charges!": "金貨を拾い、ダイゴロウの突進を避ける！",
+    "Pick up seeds in vulnerable area!": "弱点範囲内の種を拾う！",
+    "Place bomb inside quicksand": "流砂内に爆弾を置く",
+    "Place meteor!": "メテオを設置！",
+    "Poison": "毒",
+    "Poison spreads here, move away!": "ここから毒が広がる！離れる！",
+    "Pop the orb!": "玉を割る！",
+    "Pop the orbs before they explode!": "爆発する前に玉を割る！",
+    "Position in group properly!": "グループ内の正しい位置へ！",
+    "Prepare for divebomb!": "ダイブボムに備える！",
+    "Prepare for lightning!": "雷に備える！",
+    "Prepare for movement!": "移動準備！",
+    "Prepare to defend Clive!": "クライヴの防御に備える！",
+    "Prepare to dispel!": "バフ解除準備！",
+    "Prepare to free bound players": "拘束された味方の解放準備",
+    "Prepare to go into quicksand to avoid knockback!": "ノックバック回避のため流砂へ入る準備！",
+    "Prepare to go to upcoming safespot!": "次の安地へ移動準備！",
+    "Prepare to soak the orbs!": "玉を取る準備！",
+    "Prepare to solve a QTE!": "QTEの準備！",
+    "Prepare to spread": "散開準備",
+    "Prepare to stack": "頭割り準備",
+    "Prepare to stack in pairs": "2人組頭割り準備",
+    "Prepare to walk into updraft!": "上昇気流に入る準備！",
+    "Preposition on platform 1 (S)!": "足場1（南）へ先回り！",
+    "Preposition on platform 3 (NW)!": "足場3（北西）へ先回り！",
+    "Preposition on platform 5 (E)!": "足場5（東）へ先回り！",
+    "Press invul!": "無敵技を使う！",
+    "Prey. Incoming damage and dot.": "Prey：ダメージと継続ダメージが来る",
+    "Provoke for tankbuster!": "強攻撃に備えて挑発！",
+    "Provoke to take Gobstraight!": "ゴブストレートを受けるため挑発！",
+    "Provoke!": "挑発！",
+    "Proximity shared tankbuster": "距離で決まる頭割りタンク強攻撃",
+    "Proximity tankbusters": "距離で決まるタンク強攻撃",
+    "Pull Connla away from Scathach!": "コンラをスカアハから引き離す！",
+    "Pull Kuribu out of the Regen circle!": "クリブをリジェネの円から引き出す！",
+    "Pull boss out of puddle!": "ボスを床ダメージの外へ！",
+    "Pull lever for Mammet Admirer!": "Mammet Admirerのレバーを引く！",
+    "Pull lightning orb into black hole!": "雷の玉をブラックホールへ誘導！",
+    "Pull the Sanuwas apart!": "サヌワ同士を引き離す！",
+    "Pull the boss away from Paiyo Reiyo!": "ボスをパイヨ・レイヨから引き離す！",
+    "Pull the boss back to the center - Tapasya breaks barriers!": "ボスを中央に戻す。Tapasyaで障壁が壊れる！",
+    "Pull the orb to the boss!": "玉をボスへ誘導！",
+    "Pull the sanuwas apart!": "サヌワ同士を引き離す！",
+    "Pull the tethered adds apart!": "線でつながった雑魚を引き離す！",
+    "Push defeated moogles out of circles!": "倒れたモーグリを円の外へ押し出す！",
+    "Pyretic on you! STOP everything!": "ヒート！一切行動しない！",
+    "Radar and hints": "レーダーとヒント",
+    "Raidwide": "全体攻撃",
+    "Raidwide after dragon heads leave arena": "竜の頭がフィールドを離れた後、全体攻撃",
+    "Raidwide damage every 5s during the clash": "対決中は5秒ごとに全体攻撃",
+    "Raidwide damage incoming": "全体攻撃が来る",
+    "Raidwide damage incoming!": "全体攻撃が来る",
+    "Raidwide hints": "全体攻撃のヒント",
+    "Raidwide x11": "全体攻撃11回",
+    "Raidwide, then the floor outside the octagon is lethal": "全体攻撃後、八角形の外側の床は即死",
+    "Raidwides": "全体攻撃が複数回",
+    "Risk": "危険",
+    "Roulette: GTFO from cone!": "ルーレット：扇範囲から離れる！",
+    "Run away from seeds!": "種から離れる！",
+    "Run away from your partner to break the chain!": "ペアの相手から離れて鎖を切る！",
+    "Run through a DPS!": "DPSを1人通り抜ける！",
+    "Run to donut orb to pop early!": "ドーナツの玉に近づいて早めに破裂させる！",
+    "Run to the far edge, away from the other sword's path!": "他の剣の進路を避けて遠い端へ走る！",
+    "STAY here to bait next AoE!": "次の範囲を誘導するためここで待機！",
+    "Same as Dalamud": "Dalamudと同じ",
+    "Same charges: get close to partner!": "同じ極性：ペアの相手に近づく！",
+    "Sanuwas linked: they take less damage!": "サヌワがつながっている！ダメージ軽減中！",
+    "Sasquatch from the red east puddle: knock the bombs into the far corner!": "東の赤い床からサスカッチ：爆弾を遠い角へ吹き飛ばす！",
+    "Seal the pad": "床装置を封印",
+    "Search settings": "設定を検索",
+    "Separate adds!": "雑魚を引き離す！",
+    "Separate tethered Shades!": "線でつながったシェイドを引き離す！",
+    "Separate tethered adds!": "線でつながった雑魚を引き離す！",
+    "Set party roles for Wroth assignments!": "Wrothの担当位置用にパーティロールを設定！",
+    "Shade tethered to you!": "シェイドと線でつながれている！",
+    "Share damage inside wild charge!": "突進の範囲内でダメージを分担！",
+    "Share damage inside wildcharge!": "突進の範囲内でダメージを分担！",
+    "Share the charge!": "突進を頭割り！",
+    "Share the lightning with one healer, away from everyone else!": "ヒーラー1人と雷を分担し、他の味方から離れる！",
+    "Share the stack!": "頭割りに参加！",
+    "Shirk!": "シャーク！",
+    "Show mechanic sequence and timer hints": "ギミックの順番とタイマーを表示",
+    "Show movement hints in world": "移動先の矢印を表示",
+    "Show player hints and warnings": "自分へのヒント・警告を表示",
+    "Show pre-fight encounter hint popup": "戦闘前の解説を表示",
+    "Show raidwide hints": "全体攻撃のヒントを表示",
+    "Show testing radar and hint window": "テスト用レーダー・ヒントを表示",
+    "Show text hints in separate window": "ヒントを別ウィンドウに表示",
+    "Shrapnel marker: stand near a safe teleporter, cross after the first circle appears": "破片マーカー：安全な転送装置付近で待機し、最初の円出現後に移動",
+    "Shrapnel: get as far from the first circle as possible!": "破片：最初の円から可能な限り遠く離れる！",
+    "Silence": "沈黙",
+    "Slap Happy: Party Stack on safe side": "Slap Happy：安地でパーティ頭割り",
+    "Slap Happy: Role Stacks (Tanks Front / Healers Mid / DPS Back)": "Slap Happy：ロール頭割り（タンク前／ヒーラー中央／DPS後ろ）",
+    "Slippery floor": "滑る床",
+    "Slippery floor. Careful!": "滑る床に注意！",
+    "Snort": "鼻息",
+    "Soak NORTH puddles!": "北の床範囲に入る！",
+    "Soak Ozmasphere orbs!": "オズマスフィアの玉を取る！",
+    "Soak SOUTH puddles!": "南の床範囲に入る！",
+    "Soak an empty puddle!": "空いている床範囲に入る！",
+    "Soak an empty tower!": "空いている塔に入る！",
+    "Soak an orb!": "玉を1つ取る！",
+    "Soak assigned tower!": "担当の塔に入る！",
+    "Soak beyond limits puddle!": "Beyond Limitsの床範囲に入る！",
+    "Soak boss monitor!": "ボスのモニター攻撃を受ける！",
+    "Soak dark lane": "闇のレーンに入る",
+    "Soak fire star!": "炎の星を受ける！",
+    "Soak ice star!": "氷の星を受ける！",
+    "Soak light lane": "光のレーンに入る",
+    "Soak next tower": "次の塔に入る",
+    "Soak orbs until you reach 4 stacks!": "4スタックになるまで玉を取る！",
+    "Soak player monitor!": "味方のモニター攻撃を受ける！",
+    "Soak the mine!": "地雷を踏む！",
+    "Soak the orbs (with mitigations)!": "軽減を使って玉を取る！",
+    "Soak the orbs in pairs!": "2人組で玉を取る！",
+    "Soak the orbs!": "玉を取る！",
+    "Soak the puddle!": "床範囲に入る！",
+    "Soak the tower": "塔に入る",
+    "Soak the tower!": "塔に入る！",
+    "Soak the wormhole!": "ワームホールに入る！",
+    "Soak tower!": "塔に入る！",
+    "Soak your assigned tower": "担当の塔に入る",
+    "Spear: split tanks / healers / DPS": "槍：タンク／ヒーラー／DPSで分かれる",
+    "Spot: flex": "位置：調整役",
+    "Spread": "散開",
+    "Spread (G1 Left / G2 Right)": "散開（G1左／G2右）",
+    "Spread and avoid cone!": "散開して扇範囲を避ける！",
+    "Spread and avoid the cone!": "散開して、扇範囲を避ける！",
+    "Spread and get hit by cone!": "散開して扇範囲を受ける！",
+    "Spread and get hit by the cone!": "散開して、扇範囲を受ける！",
+    "Spread by roles!": "ロール別に散開！",
+    "Spread cones, stay in donut": "扇範囲を散開、ドーナツ内に留まる",
+    "Spread from Skittering Spider tether!": "Skittering Spiderの線から散開！",
+    "Spread in role position": "ロール別の位置へ散開",
+    "Spread near Wind crystal": "風のクリスタルの近くで散開",
+    "Spread on different squares!": "別々のマスに散開！",
+    "Spread out": "散開！",
+    "Spread out!": "散開！",
+    "Spread!": "散開！",
+    "Spread! (debuff: green)": "散開！（緑デバフ）",
+    "Spread! (debuff: none)": "散開！（デバフなし）",
+    "Spread! (debuff: purple)": "散開！（紫デバフ）",
+    "Spread, avoid intersecting cage hitboxes!": "散開、檻の当たり判定を重ねない！",
+    "Spread, avoid intersecting wall hitboxes!": "散開、壁の当たり判定を重ねない！",
+    "Stack MID (4-man)!": "中央で頭割り（4人）！",
+    "Stack NORTH for puddles": "北で集合して床範囲を誘導",
+    "Stack North (Shared TB)": "北で頭割り（タンク強攻撃）",
+    "Stack SOUTH for puddles": "南で集合して床範囲を誘導",
+    "Stack alone with rubble!": "瓦礫と1人で重なる！",
+    "Stack and knockback": "頭割り＋ノックバック",
+    "Stack at Wind crystal": "風のクリスタルで頭割り",
+    "Stack behind Exdeath for Vacuum Wave + Tank LB3": "エクスデスの背後で集合：真空波＋タンクLB3",
+    "Stack for imperium to get levitation!": "Imperiumの頭割りで浮遊！",
+    "Stack for the line!": "直線頭割り！",
+    "Stack in fours!": "4人組で頭割り！",
+    "Stack in front of Shiva to share Icebrand!": "シヴァの前でアイスブランド頭割り！",
+    "Stack in light parties": "4人組で頭割り",
+    "Stack in line!": "直線頭割り！",
+    "Stack in pairs!": "2人組で頭割り！",
+    "Stack in the line": "直線頭割り",
+    "Stack in the water!": "水の中で頭割り！",
+    "Stack inside charge!": "突進範囲内で頭割り！",
+    "Stack middle for chains!": "鎖に備えて中央に集合！",
+    "Stack on laser!": "レーザーを頭割り！",
+    "Stack to get blinded!": "集合して暗闇を受ける！",
+    "Stack with Wuk Lamat!": "ウクラマトと頭割り！",
+    "Stack with breaking tether!": "線を切る対象の頭割りに参加！",
+    "Stack with co-tank": "もう一人のタンクと頭割り",
+    "Stack with fire!": "炎の対象者と頭割り！",
+    "Stack with healer!": "ヒーラーと頭割り！",
+    "Stack with non-debuffed!": "デバフのない味方と頭割り！",
+    "Stack with opposite color!": "反対色の相手と集合！",
+    "Stack with other tank or press invuln!": "もう一人のタンクと頭割り、または無敵技！",
+    "Stack with other tanks or press invuln!": "他のタンクと頭割り、または無敵技！",
+    "Stack with other targets!": "他の対象者と頭割り！",
+    "Stack with others!": "他の味方と頭割り！",
+    "Stack with partner!": "相方と頭割り！",
+    "Stack with raid!": "味方と頭割り！",
+    "Stack with single group!": "1グループで頭割り！",
+    "Stack with tank!": "タンクと頭割り！",
+    "Stack with target!": "対象者と頭割り！",
+    "Stack with tether partner!": "線でつながったペアと頭割り！",
+    "Stack with the other tank and use invulnerability!": "もう一人のタンクと頭割りして無敵技を使う！",
+    "Stack!": "頭割り！",
+    "Stacking raidwides, drop bananas on the boss to interrupt!": "全体攻撃が重なる。バナナをボスに落として中断！",
+    "Stand away from Chaos": "カオスから離れて立つ",
+    "Stand between assigned shapes!": "担当の図形の間に立つ！",
+    "Stand close to Chaos": "カオスに近づいて立つ",
+    "Stand in BLACK side (avoid mid line)": "黒側に立つ（中央線は避ける）",
+    "Stand in Mammet Admirer bubble!": "Mammet Admirerの泡に入る！",
+    "Stand in WHITE side (avoid mid line)": "白側に立つ（中央線は避ける）",
+    "Stand in a puddle!": "床範囲に入る！",
+    "Stand in a slime puddle!": "スライムの床範囲に入る！",
+    "Stand in a tower and match the arrow direction!": "塔に入り矢印の向きを合わせる！",
+    "Stand in an air bubble!": "空気の泡に入る！",
+    "Stand in correct tile!": "正しいマスに立つ！",
+    "Stand in own cell!": "自分のマスに立つ！",
+    "Stand in puddles during hellfire.": "地獄の火炎中は水たまりに入る。",
+    "Stand in puddles to get fire resist.": "水たまりに入って炎耐性を得る。",
+    "Stand in the Ascension circle before Pillar of Severity!": "Pillar of Severity前にAscensionの円へ！",
+    "Stand in the east (dark) circle!": "東（闇）の円に入る！",
+    "Stand in the vine gap": "つるの隙間に立つ",
+    "Stand in the west (light) circle!": "西（光）の円に入る！",
+    "Stand in water!": "水の中に立つ！",
+    "Stand inside AOE of assigned boss!": "担当ボスの範囲攻撃に入る！",
+    "Stand inside boss hitbox to use actions!": "ボスの当たり判定内でアクションを使う！",
+    "Stand inside protective barrier!": "防護バリアの中に入る！",
+    "Stand near inner edge": "内周の端付近へ",
+    "Stand near pillar!": "柱の近くに立つ！",
+    "Stand next to Kuribu to block Cure IV!": "クリブの隣でケアルジャを妨害！",
+    "Stand north-west of the center, the knockback throws you onto the tail!": "中央から北西に立つ。ノックバックで尾に飛ばされる！",
+    "Stand on a clean platform!": "きれいな足場に立つ！",
+    "Stand on a levitation pad!": "浮遊する床に立つ！",
+    "Stand on glowing pads to activate barrier!": "光る床に立ってバリア起動！",
+    "Stand on green circle to KB into safe spot": "緑の円に立ち、ノックバックで安地へ",
+    "Stand on pad!": "床装置に立つ！",
+    "Stand on red (Ireful) side!": "赤（Ireful）側へ！",
+    "Stand on white (Sullen) side!": "白（Sullen）側へ！",
+    "Stand still for Ice Storm, Hypernova thaws you": "アイスストームは静止。ハイパーノヴァで解凍される",
+    "Stand under a statue if assigned for floating towers!": "浮遊塔担当なら像の下に立つ！",
+    "Stand with Hien!": "ヒエンと一緒に立つ！",
+    "Stay Center": "中央で待機",
+    "Stay Mid (Idle)": "中央で待機（対象外）",
+    "Stay South (avoid Hyperdrive)": "橋から離れて別々の島へ！",
+    "Stay South (avoid TB)": "南で待機（タンク強攻撃を回避）",
+    "Stay away from bridges and go to different islands!": "頭割りから離れる！",
+    "Stay away from partner!": "ペアの相手から離れる！",
+    "Stay away from the stack!": "タンクの間に立つ！",
+    "Stay away!": "離れて待機！",
+    "Stay between tanks!": "線のつながった壁に近づく。必要ならもう一人のタンクにヘイトを渡す！",
+    "Stay close to partner!": "ペアの相手の近くで待機！",
+    "Stay close to tethered wall or pass aggro to co-tank if needed!": "線のつながった壁に近づく。必要ならもう一人のタンクにヘイトを渡す！",
+    "Stay close to tethered wall!": "線のつながった壁に近づく！",
+    "Stay close!": "近くで待機！",
+    "Stay closer to bait!": "誘導対象に近づく！",
+    "Stay closer to center!": "中央に近づく！",
+    "Stay closer to partner!": "ペアの相手に近づく！",
+    "Stay far!": "遠くで待機！",
+    "Stay farther away!": "もっと離れる！",
+    "Stay farther from partner!": "ペアの相手からもっと離れる！",
+    "Stay in center": "中央で待機",
+    "Stay in front of barricade!": "バリケードの前で待機！",
+    "Stay in front of the group!": "グループの前で待機！",
+    "Stay in front of the raid!": "パーティの前で待機！",
+    "Stay in group!": "グループ内に留まる！",
+    "Stay in puddle": "床範囲に留まる",
+    "Stay in safe area!": "安地に留まる！",
+    "Stay in safe zone!": "安地に留まる！",
+    "Stay in single charge!": "1つの突進範囲に入る！",
+    "Stay in the center for the clone landings!": "分身の着地に備えて中央で待機！",
+    "Stay in voidzone": "床範囲に留まる",
+    "Stay in your square and destroy your regulator!": "自分のマスに留まり制御装置を壊す！",
+    "Stay inside charge!": "突進範囲内にとどまる！",
+    "Stay inside one defamation!": "巨大範囲攻撃を1つだけ受ける！",
+    "Stay inside protective barrier": "防護バリア内に留まる",
+    "Stay near boss": "ボスの近くで待機",
+    "Stay near dodge spot!": "回避位置の近くで待機！",
+    "Stay near one stack!": "頭割り1つの近くで待機！",
+    "Stay near one tether!": "線1本の近くで待機！",
+    "Stay near tangle!": "Tangleの近くで待機！",
+    "Stay on bridges!": "橋に留まる！",
+    "Stay on different segments!": "別々の区画に留まる！",
+    "Stay on ground": "地上で待機",
+    "Stay on max melee": "最大近接距離で待機",
+    "Stay still!": "動かない！",
+    "Stay with partner!": "ペアの相手のそばに留まる！",
+    "Step in a green circle to cleanse Imp!": "緑の円に入ってImp（変身）を解除！",
+    "Stop everything while in beam!": "ビーム中は一切行動しない！",
+    "Stop everything!": "一切行動しない！",
+    "Stop healing the tail tank! (healing is disabled at 16 stacks)": "尾側タンクへの回復を止める！（16スタックで回復無効）",
+    "Stored: Light party stack": "記憶：4人組頭割り",
+    "Stored: Partner stack": "記憶：ペア頭割り",
+    "Stretch tether away from nail!": "釘から離れるよう線を伸ばす！",
+    "Stretch tether away from partner!": "ペアの相手から離れて線を伸ばす！",
+    "Stretch tether further!": "線をさらに伸ばす！",
+    "Stretch tether to break Seized!": "線を伸ばして拘束（Seized）を解除！",
+    "Stretch tether!": "線を伸ばす！",
+    "Stretch the tether!": "線を伸ばす！",
+    "Stun {0}!": "{0}をスタン！",
+    "Stun!": "スタン！",
+    "Supported fights": "対応コンテンツ",
+    "Swap target!": "攻撃対象を切り替える！",
+    "Tailwind: Face TOWARD Exdeath": "Tailwind：エクスデスの方を向く",
+    "Take Scale Flakes from dying Ranch Wamouras to hold Arioch!": "倒したワモーラからScale Flakesを取得してアリオクを引きつける！",
+    "Take a soul tether from a healer!": "ヒーラーから魂の線を取る！",
+    "Take bait to side with meteor!": "メテオのある側へ誘導！",
+    "Take tether!": "線を取る！",
+    "Take tethers from party!": "パーティから線を取る！",
+    "Take the arrow into the zombies!": "矢印をゾンビに当てる！",
+    "Tank in, party out": "タンク内側、パーティ外側",
+    "Tank out, party in": "タンク外側、パーティ内側",
+    "Tankbuster": "タンク強攻撃",
+    "Tankbuster + raidwide": "タンク強攻撃＋全体攻撃",
+    "Tankbuster 5x": "タンク強攻撃5回",
+    "Tankbuster cleave": "タンク対象の薙ぎ払い",
+    "Tankbuster far": "遠い対象にタンク強攻撃",
+    "Tankbuster near": "近い対象にタンク強攻撃",
+    "Tankbuster on you (tether)": "自分にタンク強攻撃（線）",
+    "Tankbuster on you!": "自分にタンク強攻撃！",
+    "Tankbuster: shared": "タンク強攻撃：頭割り",
+    "Tankbuster: solo": "タンク強攻撃：単独受け",
+    "Tankbusters": "タンク強攻撃",
+    "Tanks soak the comets, everyone else kill the tear!": "タンクは彗星を受け、他の人は裂け目を破壊！",
+    "Tanks: take the Wave Spumes away from the party!": "タンク：Wave Spumeを味方から離して誘導！",
+    "Target is invincible - switch target!": "対象が無敵：ターゲットを変更！",
+    "Target of two tethers!": "線2本の対象になっている！",
+    "Target resists magic - switch target!": "対象は魔法耐性あり：ターゲットを変更！",
+    "Target resists ranged - switch target!": "対象は遠隔攻撃耐性あり：ターゲットを変更！",
+    "Targeted by Inhale!": "吸引の対象！",
+    "Targeted by missiles!": "ミサイルの対象！",
+    "Targets closest and farthest player per square!": "各マスから最も近い人・最も遠い人が対象！",
+    "Taunt boss!": "ボスを挑発！",
+    "Taunt!": "挑発！",
+    "Taunt! Co-tank has high Bitter Hate stacks.": "挑発！もう一人のタンクのBitter Hateスタックが多い。",
+    "Teleport to the other platform!": "別の足場に転送！",
+    "Tether can be ignored with knockback immunity!": "ノックバック無効で線ギミックを無視できる！",
+    "Tether distance is correct": "線の距離は正しい",
+    "Tether is stretched!": "線が伸びている！",
+    "Tether: claw": "線：爪",
+    "Tether: missile": "線：ミサイル",
+    "Tethers: GTFO from aoe!": "線：範囲攻撃から離れる！",
+    "Tethers: GTFO from others!": "線：他の人から離れる！",
+    "Tethers: OK": "線：OK",
+    "Tethers: avoid": "線：避ける",
+    "Tethers: intercept!": "線：取る！",
+    "Tethers: pass!": "線：渡す！",
+    "Tethers: prepare to intercept": "線：取る準備",
+    "Tethers: prepare to pass": "線：渡す準備",
+    "Text contrast": "文字コントラスト",
+    "Text outline": "文字の縁取り",
+    "Text size": "文字サイズ",
+    "Theme": "テーマ",
+    "Then: {0}": "次：{0}",
+    "Thunder: keep the Vapor Bubbles alive!": "雷：Vapor Bubbleを生かしておく！",
+    "Thunderbolt -> Charybdis -> Thunderbolt -> Trounce from East Wall": "サンダーボルト→カリュブディス→サンダーボルト→東壁からトラウンス",
+    "Thunderbolt -> Charybdis -> Trounce from North Wall!": "サンダーボルト→カリュブディス→北壁からトラウンス！",
+    "Thunderbolt -> Charybdis -> Trounce from West Wall.": "サンダーボルト→カリュブディス→西壁からトラウンス",
+    "Thunderbolt -> Charybdis x2 -> Thunderbolt -> Trounce from South Wall.": "サンダーボルト→カリュブディス2回→サンダーボルト→南壁からトラウンス",
+    "Thunderbolt -> Trounce from East Wall": "サンダーボルト→東壁からトラウンス",
+    "Thunderbolt -> Trounce from South Wall!": "サンダーボルト→南壁からトラウンス！",
+    "Time until enrage": "時間切れまで",
+    "To unlock path 12, pull the ghosts to the marked spots\nand kill them one at a time while they face a lantern.": "ルート12解放：幽霊をマーカー位置へ誘導。\nランタンを向かせて1体ずつ倒す。",
+    "Toad breath melts a cage, leave one for curtain call": "カエルの息で檻を溶かす。カーテンコール用に1つ残す",
+    "Toad: kite Enkidu until it wears off!": "カエル化：解除までエンキドゥを引きながら逃げる！",
+    "Too close to other players!": "他のプレイヤーに近すぎる！",
+    "Too close to partner!": "ペアの相手に近すぎる！",
+    "Too close!": "近すぎる！",
+    "Too far from bat!": "コウモリから遠すぎる！",
+    "Too far from boss!": "ボスから遠すぎる！",
+    "Too far from other players!": "他のプレイヤーから遠すぎる！",
+    "Too few soakers in the tower!": "塔に入っている人数が少ない！",
+    "Too many in stack!": "頭割りの人数が多すぎる！",
+    "Too many soakers in the tower!": "塔に入っている人数が多い！",
+    "Too many targets, mechanic potentially unsolveable!": "対象が多すぎるため、ギミック処理ができない可能性あり！",
+    "Touch a luminescence to see the boss!": "光るものに触れてボスを見えるようにする！",
+    "Touch a potion chest to cure the poison, avoid the bomb chests!": "薬の宝箱に触れて毒を解除。爆弾の宝箱は避ける！",
+    "Touch bomb when ready to resolve stack!": "頭割りの準備ができたら爆弾に触れる！",
+    "Touch lightning orbs for Surge Protection before Shock Strike!": "ショックストライク前に雷の玉に触れて雷耐性を得る！",
+    "Touch lightning orbs to break the tether!": "雷の玉に触れて線を切る！",
+    "Trounce from East Wall": "東壁からトラウンス",
+    "Trounce from West Wall!": "西壁からトラウンス！",
+    "Tsunami: Donut — Bait Mid & STAY IN": "Tsunami：ドーナツ範囲、中央に誘導して中に留まる",
+    "Tsunami: FAKE (Puddle) — Bait Mid then MOVE OUT": "Tsunami：偽（床範囲）、中央に誘導して外へ",
+    "Tsunami: Puddle — Bait Mid then MOVE OUT": "Tsunami：床範囲、中央に誘導して外へ",
+    "Tsunami: REAL (Donut) — Bait Mid & STAY IN": "Tsunami：本物（ドーナツ範囲）、中央に誘導して中に留まる",
+    "Turn away from gaze!": "視線攻撃から目をそらす！",
+    "Turn into a ghost!": "幽霊に変身！",
+    "Turn into flesh!": "実体に戻る！",
+    "Use Diamondback outside of marked area!": "マーカー範囲外で超硬化！",
+    "Use Esuna on yourself.": "自分にエスナ。",
+    "Use Heavenly Sword on the traps and shields!": "ヘヴンリーソードを罠とシールドに使う！",
+    "Use Loom to dodge AOEs!": "ルームで範囲攻撃を回避！",
+    "Use a Pomander of Resolution to permanently destroy the fallen corse adds.": "Pomander of Resolutionで倒れたコースを完全に消滅させる。",
+    "Use an incubator to stun the boss!": "培養装置でボスをスタン！",
+    "Use safewalls for knockback!": "ノックバックは安全な壁で受ける！",
+    "Use the brush": "ブラシを使う",
+    "Use the field generator!": "フィールドジェネレーターを使う！",
+    "Use the turrets to stun the boss!": "砲塔でボスをスタン！",
+    "WTFDIG: alliance not detected, select it in the settings": "WTFDIG：アライアンスを検出できない。設定で選択",
+    "Wait at Fire crystal": "火のクリスタルで待機",
+    "Wait at Water crystal": "水のクリスタルで待機",
+    "Wait for a Thunderstorm to free you!": "サンダーストームで解放されるまで待つ！",
+    "Wait for someone to break your web": "誰かが糸を切るまで待つ",
+    "Wait in marked safespot for donut resolve!": "ドーナツ範囲発動までマーカーの安地で待機！",
+    "Wait in marked spot for knockback!": "ノックバックに備えてマーカー位置で待機！",
+    "Wait in safe area!": "安地で待機！",
+    "Wait inside safespot for knockback!": "ノックバックに備えて安地で待つ！",
+    "Wait mid -> dodge into 1st Trine (red preview)": "中央で待機→最初のTrine（赤い予告）へ回避",
+    "Walk into safespot for knockback!": "ノックバックに備え安地に入る！",
+    "Walk into the glowing circle!": "光る円に入る！",
+    "Walk into updraft!": "上昇気流に入る！",
+    "Walk onto green square!": "緑のマスに乗る！",
+    "Walk onto purple square!": "紫のマスに乗る！",
+    "Walk onto safe square!": "安全なマスに乗る！",
+    "Watch the tentacles": "触手に注意",
+    "Water debuff": "水デバフ",
+    "Water: kill the Vapor Bubbles!": "水：Vapor Bubbleを倒す！",
+    "Wild charges -> Tanks infront!": "突進頭割り：タンクが先頭！",
+    "Will of the Water: attack So'sanuwa (wind), not Ul'sanuwa!": "水の意志：風のソ・サヌワを攻撃。水のウル・サヌワは攻撃しない！",
+    "Will of the Wind: attack Ul'sanuwa (water), not So'sanuwa!": "風の意志：水のウル・サヌワを攻撃。風のソ・サヌワは攻撃しない！",
+    "Windburn on you! Cleanse it with Exuviation.": "風傷！イグジュビエーションで解除。",
+    "Window": "ウィンドウ",
+    "Window opacity": "ウィンドウの不透明度",
+    "Windslicer Loaded": "風切り装填",
+    "Word of Pain raidwide incoming!": "Word of Painの全体攻撃が来る！",
+    "Wrong star!": "星が違う！",
+    "Wrong tower!": "塔が違う！",
+    "Wroth recovery: check surviving stack partners!": "Wroth立て直し：生存している頭割り相手を確認！",
+    "You are baiting a tank orb!": "タンク用の球を誘導中！",
+    "You are risking to slide into danger!": "滑って危険地帯に入る恐れがある！",
+    "You were bound! Cleanse it with Exuviation.": "バインド！イグジュビエーションで解除。",
+    "You were doomed! Cleanse it with Exuviation or finish the act fast.": "死の宣告！イグジュビエーションで解除、または早くクリア！",
+    "You were doomed! Cleanse it with Exuviation.": "死の宣告！イグジュビエーションで解除。",
+    "You were doomed! Get healed to full fast.": "死の宣告！急いでHPを全回復！",
+    "You were {0}! Get cleansed fast.": "{0}状態！急いで解除してもらう。",
+    "You will be frozen into an ice cage!": "氷の檻に凍結される！",
+    "You will drop a puddle!": "足元に床範囲が発生する！",
+    "You will drop a tower!": "足元に塔が発生する！",
+    "You're Gaze": "自分が視線攻撃の対象",
+    "You're about to be bound": "もうすぐバインドされる",
+    "Your tower misses the platforms!": "自分の塔が足場に重なっていない！",
+    "bound": "バインド",
+    "cursed": "呪い",
+    "doomed": "死の宣告",
+    "paralyzed": "麻痺",
+    "petrified": "石化",
+    "poisoned": "毒",
+    "silenced": "沈黙",
+    "{0} {1:f1}s left": "{0}（残り{1:f1}秒）"
+  },
+  "dynamic": [
+    {
+      "pattern": "Heart enrage in: {0:n}s",
+      "text": "心核の時間切れまで {0} 秒"
+    },
+    {
+      "pattern": "Nail enrage in: {0:n}s",
+      "text": "楔の時間切れまで {0} 秒"
+    },
+    {
+      "pattern": "Activate the {0:name} or wipe!",
+      "text": "{0} を起動！失敗すると全滅"
+    },
+    {
+      "pattern": "Next death sentence in ~{0:n}s",
+      "text": "次のデスセンテンスまで約 {0} 秒"
+    },
+    {
+      "pattern": "Next fireball in ~{0:n}s",
+      "text": "次のファイアボールまで約 {0} 秒"
+    },
+    {
+      "pattern": "Next conflagrate in ~{0:n}s",
+      "text": "次のファイアストームまで約 {0} 秒"
+    },
+    {
+      "pattern": "Next cleave in ~{0:n}s",
+      "text": "次の薙ぎ払いまで約 {0} 秒"
+    },
+    {
+      "pattern": "Clone HP: {0:n}%, distance: {1:n}, check in {2:n}s",
+      "text": "分身HP差：{0}%　距離：{1}　判定まで{2}秒"
+    },
+    {
+      "pattern": "Rot: {0:n}s",
+      "text": "アラガンロット：{0}秒"
+    },
+    {
+      "pattern": "Leave unsafe area! {0:n}s until activation.",
+      "text": "危険範囲から離れる！発動まで{0}秒"
+    },
+    {
+      "pattern": "Enrage in {0:n}s",
+      "text": "時間切れまで{0}秒"
+    },
+    {
+      "pattern": "Wicked wheel in ~{0:n}s",
+      "text": "次のウィケッドホイールまで約{0}秒"
+    },
+    {
+      "pattern": "Safe count ({0:n}) - stay",
+      "text": "安全な数（{0}）：その場に留まる"
+    },
+    {
+      "pattern": "{0:n} is even - GTFO!",
+      "text": "{0} は偶数：範囲から離れる！"
+    },
+    {
+      "pattern": "{0:n} is a multiple of 3 - GTFO!",
+      "text": "{0} は3の倍数：範囲から離れる！"
+    },
+    {
+      "pattern": "Roulette: kill hourglasses ({0:n} left)!",
+      "text": "ルーレット：砂時計を倒す！（残り{0}）"
+    },
+    {
+      "pattern": "Charge #{0:n}: go to the edge, away from the raid!",
+      "text": "突進 #{0}：味方から離れて端へ！"
+    },
+    {
+      "pattern": "Raidwide x{0:n}",
+      "text": "全体攻撃 {0} 回"
+    },
+    {
+      "pattern": "Raidwide x{0:n}!",
+      "text": "全体攻撃 {0} 回！"
+    },
+    {
+      "pattern": "Tankbuster x{0:n}",
+      "text": "タンク強攻撃 {0} 回"
+    },
+    {
+      "pattern": "Tankbuster x{0:n}!",
+      "text": "タンク強攻撃 {0} 回！"
+    },
+    {
+      "pattern": "{0:n}x raidwide",
+      "text": "全体攻撃 {0} 回"
+    },
+    {
+      "pattern": "{0:n}x Raidwide",
+      "text": "全体攻撃 {0} 回"
+    },
+    {
+      "pattern": "{0:n}x raidwide!",
+      "text": "全体攻撃 {0} 回！"
+    },
+    {
+      "pattern": "{0:n}x Raidwide!",
+      "text": "全体攻撃 {0} 回！"
+    },
+    {
+      "pattern": "Carry {0:n} totem(s) out of the purple circle!",
+      "text": "トーテム{0}個を紫の円から運び出す！"
+    },
+    {
+      "pattern": "Destroy fetters on {0:name}!",
+      "text": "{0} の拘束具を壊す！"
+    },
+    {
+      "pattern": "{0:name} is about to be fettered!",
+      "text": "{0} がもうすぐ拘束される！"
+    },
+    {
+      "pattern": "Barrier gaps: {0:s} - get knocked into an intact barrier!",
+      "text": "バリアの隙間：{0}　壊れていないバリアでノックバックを受ける！"
+    },
+    {
+      "pattern": "Rose of Hate: aim it through a gap ({0:s})",
+      "text": "Rose of Hate：隙間（{0}）を通るように向ける"
+    },
+    {
+      "pattern": "Focus on {0:name}!",
+      "text": "{0} を集中攻撃！"
+    },
+    {
+      "pattern": "Bitter Hate x{0:n}: pass aggro to co-tank!",
+      "text": "Bitter Hate {0}：相方タンクへヘイトを渡す！"
+    },
+    {
+      "pattern": "Vedrfolnir HP: {0:n}% (minimum 20)",
+      "text": "ヴェズルフェルニルHP：{0}%（最低20%）"
+    },
+    {
+      "pattern": "Bait the boss away from the middle of the arena. \n{0:name} will cast x2 Fire Puddles & x2 Ice Puddles. \nAfter the 4th puddle is dropped, run to the middle.",
+      "text": "ボスを中央から離して誘導。\n{0} が炎2回、氷2回の床範囲を設置する。\n4回目の設置後、中央へ走る。"
+    },
+    {
+      "pattern": "Run to the middle of the arena! \n{0:name} is about to cast a donut AOE!",
+      "text": "中央へ走る！\n{0} がドーナツ範囲攻撃を詠唱する！"
+    },
+    {
+      "pattern": "{0:name} will spawn 4 zombies, you can either kite them or kill them. The BloodRain raidwide will also kill them if they're still alive. \nThe boss will also life-steal however much HP is left of the Succubus, you're choice if you want to kill it or not.",
+      "text": "{0} がゾンビを4体召喚する。引きながら逃げるか倒す。生き残ったゾンビはBloodRainの全体攻撃でも倒れる。\nボスはサキュバスの残HPを吸収する。倒すかどうかは選択できる。"
+    },
+    {
+      "pattern": "{0:name} will cast Trounce (Cone AOE) from the East and West wall. \nMake sure to stay near him to dodge the AOE. \n{1:name} will also cast Ecliptic Meteor at 10% HP, plan accordingly!",
+      "text": "{0} が東・西壁から扇範囲のトラウンスを使用。近くで回避する。\n{1} はHP10%でエクリプスメテオも使うため注意！"
+    },
+    {
+      "pattern": "{0:name} will cast Trounce (Cone AOE) from the South and North wall. \nMake sure to stay near him to dodge the AOE. \n{1:name} will also cast Ecliptic Meteor at 15% HP, plan accordingly!",
+      "text": "{0} が南・北壁から扇範囲のトラウンスを使用。近くで回避する。\n{1} はHP15%でエクリプスメテオも使うため注意！"
+    },
+    {
+      "pattern": "A {0:name} spawned, destroy it asap.",
+      "text": "{0} が出現！すぐに倒す。"
+    },
+    {
+      "pattern": "Aim the cone at your {0:spot} away!",
+      "text": "扇範囲を自分の{0:spot}側、外へ向ける！"
+    },
+    {
+      "pattern": "Allies in radius: {0:n}",
+      "text": "範囲内の味方：{0}人"
+    },
+    {
+      "pattern": "Arrows for: {0:s}",
+      "text": "矢印の対象：{0}"
+    },
+    {
+      "pattern": "Assignment: {0:s}",
+      "text": "担当：{0}"
+    },
+    {
+      "pattern": "Bait CLOSE ({0:s})!",
+      "text": "近くに誘導（{0}）！"
+    },
+    {
+      "pattern": "Bait a {0:name}",
+      "text": "{0} を誘導"
+    },
+    {
+      "pattern": "Bait order: {0:n}",
+      "text": "誘導順：{0}"
+    },
+    {
+      "pattern": "Bait {0:n}",
+      "text": "誘導 {0}番"
+    },
+    {
+      "pattern": "Big hit on {0:name}!",
+      "text": "{0} に強攻撃！"
+    },
+    {
+      "pattern": "Boiling on you in {0:n}s. (Pyretic!)",
+      "text": "自分に熱傷まで{0}秒（ヒート！）"
+    },
+    {
+      "pattern": "Break order: {0:n}",
+      "text": "破壊順：{0}"
+    },
+    {
+      "pattern": "Cat stacks: {0:n}",
+      "text": "猫スタック：{0}"
+    },
+    {
+      "pattern": "Cell breaks in {0:n}s",
+      "text": "檻が壊れるまで{0}秒"
+    },
+    {
+      "pattern": "Cleanse yourself! ({0:s}).",
+      "text": "自分のデバフ（{0}）を解除！"
+    },
+    {
+      "pattern": "Cleanse {0:name}! ({1:s})",
+      "text": "{0} のデバフ（{1}）を解除！"
+    },
+    {
+      "pattern": "Cleanse {0:name}!",
+      "text": "{0} のデバフを解除！"
+    },
+    {
+      "pattern": "Cold Sweats on you in {0:n}s. (Freezing!)",
+      "text": "自分に凍結まで{0}秒（凍結！）"
+    },
+    {
+      "pattern": "Color: {0:s}",
+      "text": "色：{0}"
+    },
+    {
+      "pattern": "Crystal pulse in {0:n}s",
+      "text": "クリスタルの波動まで{0}秒"
+    },
+    {
+      "pattern": "Dark order: {0:s}",
+      "text": "闇の順序：{0}"
+    },
+    {
+      "pattern": "Debuff order: {0:s}",
+      "text": "デバフの順序：{0}"
+    },
+    {
+      "pattern": "Defamation color: {0:s}",
+      "text": "大範囲攻撃の色：{0}"
+    },
+    {
+      "pattern": "Destroy the {0:name}s, tanks infront!",
+      "text": "{0} を倒す！タンクは前へ！"
+    },
+    {
+      "pattern": "Dispel {0:name} with Eerie Soundwave!",
+      "text": "怪音波で {0} の強化を解除！"
+    },
+    {
+      "pattern": "Dispel {0:name}!",
+      "text": "{0} の強化を解除！"
+    },
+    {
+      "pattern": "Dodge backward in {0:n}s",
+      "text": "{0}秒後に後方へ回避"
+    },
+    {
+      "pattern": "Dodge forward in {0:n}s",
+      "text": "{0}秒後に前方へ回避"
+    },
+    {
+      "pattern": "Don't let the {0:s} orb catch the {1:s} wolf",
+      "text": "{0} の球を {1} の狼に当てない"
+    },
+    {
+      "pattern": "Doom {0:n}",
+      "text": "死の宣告 {0}番"
+    },
+    {
+      "pattern": "Eater HP: {0:n}%",
+      "text": "Eater HP：{0}%"
+    },
+    {
+      "pattern": "Element: {0:s}",
+      "text": "属性：{0}"
+    },
+    {
+      "pattern": "Enter more aoes ({0:n}/{1:n})!",
+      "text": "さらに範囲攻撃を受ける！（{0}/{1}）"
+    },
+    {
+      "pattern": "Exacasts[{0:n}]",
+      "text": "エクサ発動数[{0}]"
+    },
+    {
+      "pattern": "Expansion[{0:n}]",
+      "text": "拡張[{0}]"
+    },
+    {
+      "pattern": "Explosion in ca.: {0:n}s",
+      "text": "爆発まで約{0}秒"
+    },
+    {
+      "pattern": "Fetch {0:n} more coin!",
+      "text": "コインをあと{0}枚集める！"
+    },
+    {
+      "pattern": "Fetch {0:n} more coins!",
+      "text": "コインをあと{0}枚集める！"
+    },
+    {
+      "pattern": "Fire #{0:n}: get darkened fires into your circle!",
+      "text": "炎#{0}：黒い炎を自分の円に入れる！"
+    },
+    {
+      "pattern": "Fire #{0:n}: stand between two darkened fires!",
+      "text": "炎#{0}：黒い炎2つの間に立つ！"
+    },
+    {
+      "pattern": "GTFO from eyes ({0:n}/{1:n})!",
+      "text": "目の範囲から離れる！（{0}/{1}）"
+    },
+    {
+      "pattern": "GTFO from {0:name}!",
+      "text": "{0} から離れる！"
+    },
+    {
+      "pattern": "Get closer to {0:name}!!",
+      "text": "{0} に近づく！！"
+    },
+    {
+      "pattern": "Get hit by {0:n} Duel or Die Taste Of Blood",
+      "text": "Duel or Die Taste Of Blood を{0}回分受ける"
+    },
+    {
+      "pattern": "Get to correct position {0:n}!",
+      "text": "指定位置 {0} に移動！"
+    },
+    {
+      "pattern": "Glitch: {0:s}",
+      "text": "グリッチ：{0}"
+    },
+    {
+      "pattern": "Go to {0:s} tower!",
+      "text": "{0} の塔に入る！"
+    },
+    {
+      "pattern": "Go {0:dir}!",
+      "text": "{0:dir}へ！"
+    },
+    {
+      "pattern": "Grab {0:s} orb!",
+      "text": "{0} の球を取る！"
+    },
+    {
+      "pattern": "Grab {0:s} orbs!",
+      "text": "{0} の球を取る！"
+    },
+    {
+      "pattern": "Group: {0:n}",
+      "text": "グループ：{0}"
+    },
+    {
+      "pattern": "Hand HP: {0:n}%",
+      "text": "Hand HP：{0}%"
+    },
+    {
+      "pattern": "Heal to full {0:name}! (Doom)",
+      "text": "{0} のHPを全回復！（死の宣告）"
+    },
+    {
+      "pattern": "Heatstroke on you in {0:n}s. (Pyretic!)",
+      "text": "自分に熱傷まで{0}秒（ヒート！）"
+    },
+    {
+      "pattern": "Help group {0:n}",
+      "text": "グループ{0}を援護"
+    },
+    {
+      "pattern": "Hit by {0:n} monitors!",
+      "text": "モニター攻撃 {0} 回被弾！"
+    },
+    {
+      "pattern": "Imbued: {0:s}",
+      "text": "付与：{0}"
+    },
+    {
+      "pattern": "Interact with {0:name} and solve a QTE!",
+      "text": "{0} を調べてQTEを成功させる！"
+    },
+    {
+      "pattern": "Intercept: {0:role}",
+      "text": "受ける役割：{0:role}"
+    },
+    {
+      "pattern": "Keep using duty action on the {0:name}s to stay out of the AOE!",
+      "text": "範囲を避けるため {0} にコンテンツアクションを使い続ける！"
+    },
+    {
+      "pattern": "Kill all adds before Flaming Sword enrage in {0:n}s",
+      "text": "残り{0}秒、Flaming Sword の時間切れまでに雑魚を全て倒す"
+    },
+    {
+      "pattern": "Kill {0:name}! Use physical attacks except fire aspected.",
+      "text": "{0} を倒す！火属性以外の物理攻撃を使う。"
+    },
+    {
+      "pattern": "Kill {0:name} fast or wipe!\nUse ranged physical attacks.",
+      "text": "{0} をすぐに倒す！失敗すると全滅。\n遠隔物理攻撃を使う。"
+    },
+    {
+      "pattern": "Limit Cut #{0:n}: Stand on green spot",
+      "text": "リミットカット #{0}：緑の地点に立つ"
+    },
+    {
+      "pattern": "Matching patterns: {0:s}",
+      "text": "一致するパターン：{0}"
+    },
+    {
+      "pattern": "Minimize movement! {0:n}/8 stacks",
+      "text": "移動を最小限に！（{0}/8スタック）"
+    },
+    {
+      "pattern": "Moonlit x{0:n}: move to the dark side!",
+      "text": "Moonlit x{0}：暗い側へ！"
+    },
+    {
+      "pattern": "Moonshadowed x{0:n}: move to the light side!",
+      "text": "Moonshadowed x{0}：明るい側へ！"
+    },
+    {
+      "pattern": "Move {0:cw}",
+      "text": "{0:cw}に移動"
+    },
+    {
+      "pattern": "Move: {0:cw} early",
+      "text": "早めに{0:cw}へ移動"
+    },
+    {
+      "pattern": "Move: {0:cw} late",
+      "text": "遅めに{0:cw}へ移動"
+    },
+    {
+      "pattern": "Movement: {0:s} -> {1:s}",
+      "text": "移動：{0} → {1}"
+    },
+    {
+      "pattern": "Next NA: {0:s}",
+      "text": "次のNA：{0}"
+    },
+    {
+      "pattern": "Next bait: {0:s}",
+      "text": "次の誘導：{0}"
+    },
+    {
+      "pattern": "Next role: {0:s}",
+      "text": "次の担当：{0}"
+    },
+    {
+      "pattern": "Next: {0:s}",
+      "text": "次：{0}"
+    },
+    {
+      "pattern": "Nidhogg HP: {0:n}%",
+      "text": "ニーズヘッグHP：{0}%"
+    },
+    {
+      "pattern": "Order: {0:action} -> ???",
+      "text": "順序：{0:action} → ？？？"
+    },
+    {
+      "pattern": "Order: {0:action} -> {1:s} -> {2:action}",
+      "text": "順序：{0:action} → {1} → {2:action}"
+    },
+    {
+      "pattern": "Order: {0:n}, position: {1:n}",
+      "text": "順序：{0}　位置：{1}"
+    },
+    {
+      "pattern": "Order: {0:n}, group: {1:n}",
+      "text": "順序：{0}　グループ：{1}"
+    },
+    {
+      "pattern": "Order: {0:n}, side: {1:s}",
+      "text": "順序：{0}　側：{1}"
+    },
+    {
+      "pattern": "Order: {0:s}, pattern: {1:s}.",
+      "text": "順序：{0}　パターン：{1}"
+    },
+    {
+      "pattern": "Order: {0:n} - wind",
+      "text": "順序：{0}　風"
+    },
+    {
+      "pattern": "Order: {0:n} - earth",
+      "text": "順序：{0}　土"
+    },
+    {
+      "pattern": "Order: {0:n} -",
+      "text": "順序：{0} -"
+    },
+    {
+      "pattern": "Order: {0:n}",
+      "text": "順序：{0}"
+    },
+    {
+      "pattern": "Partner: {0:name} in {1:n}s",
+      "text": "ペア：{0}（{1}秒後）"
+    },
+    {
+      "pattern": "Pattern: {0:s}",
+      "text": "パターン：{0}"
+    },
+    {
+      "pattern": "Petrify order: {0:n}, hide behind snake",
+      "text": "石化順：{0}、蛇の後ろに隠れる"
+    },
+    {
+      "pattern": "Petrify order: {0:n}, stack between snakes",
+      "text": "石化順：{0}、蛇の間に集合"
+    },
+    {
+      "pattern": "Pinax order: {0:s}",
+      "text": "ピナクス順序：{0}"
+    },
+    {
+      "pattern": "Pop next orb {0:n}/2!",
+      "text": "次の球を割る！（{0}/2）"
+    },
+    {
+      "pattern": "Prey distance: {0:n}deg",
+      "text": "マーカーとの角度：{0}°"
+    },
+    {
+      "pattern": "Pull {0:name} & {1:name} further apart!",
+      "text": "{0} と {1} をさらに引き離す！"
+    },
+    {
+      "pattern": "Push to 45% for Dark Matter (now {0:n}%)",
+      "text": "Dark Matter のためHP45%まで削る（現在{0}%）"
+    },
+    {
+      "pattern": "Reload: {0:s} (X = safe)",
+      "text": "装填：{0}（X = 安全）"
+    },
+    {
+      "pattern": "Remaining stacks: {0:n}",
+      "text": "残りスタック：{0}"
+    },
+    {
+      "pattern": "Rotation: {0:cw}",
+      "text": "回転：{0:cw}"
+    },
+    {
+      "pattern": "Run through the web to free {0:name}",
+      "text": "蜘蛛の巣を通って {0} を解放する"
+    },
+    {
+      "pattern": "Safe square: {0:s}",
+      "text": "安全マス：{0}"
+    },
+    {
+      "pattern": "Safespot for third: {0:s}",
+      "text": "3番目の安置：{0}"
+    },
+    {
+      "pattern": "Safespot: {0:s}",
+      "text": "安置：{0}"
+    },
+    {
+      "pattern": "Safespots: {0:s}",
+      "text": "安置：{0}"
+    },
+    {
+      "pattern": "SealedNumCast[{0:n}] SealedVisual[{1:n}]",
+      "text": "封印発動[{0}] 封印表示[{1}]"
+    },
+    {
+      "pattern": "Second safespots: {0:s}",
+      "text": "次の安置：{0}"
+    },
+    {
+      "pattern": "Soak assigned tower ({0:side})!",
+      "text": "担当の塔（{0:side}）に入る！"
+    },
+    {
+      "pattern": "Soak order: {0:n}",
+      "text": "塔の処理順：{0}"
+    },
+    {
+      "pattern": "Soak {0:s} tower (1st CW if doubled)",
+      "text": "{0} の塔に入る（2つなら時計回り1番目）"
+    },
+    {
+      "pattern": "Spotlight order: {0:n}",
+      "text": "スポットライト順：{0}"
+    },
+    {
+      "pattern": "Stack by: {0:s}",
+      "text": "頭割り：{0}"
+    },
+    {
+      "pattern": "Stack with {0:name}!",
+      "text": "{0} と頭割り！"
+    },
+    {
+      "pattern": "Stack: {0:role}",
+      "text": "頭割り：{0:role}"
+    },
+    {
+      "pattern": "Stored: {0:action} stack",
+      "text": "記憶：{0:action}頭割り"
+    },
+    {
+      "pattern": "Stored: {0:action}",
+      "text": "記憶：{0:action}"
+    },
+    {
+      "pattern": "Suggestion: Move {0:dir} (Total weight west: {1:n}, total weight east: {2:n})",
+      "text": "推奨：{0:dir}へ移動（西の合計重量：{1}、東：{2}）"
+    },
+    {
+      "pattern": "Suggestion: Stay! (Total weight west: {0:n}, total weight east: {1:n})",
+      "text": "推奨：その場に留まる！（西の合計重量：{0}、東：{1}）"
+    },
+    {
+      "pattern": "Swap: {0:s}",
+      "text": "入れ替え：{0}"
+    },
+    {
+      "pattern": "Swaps: {0:s}",
+      "text": "入れ替え：{0}"
+    },
+    {
+      "pattern": "TAIL MARKER: drop at {0:s} ({1:n}s)",
+      "text": "尻尾マーカー：{0} に捨てる（{1}秒）"
+    },
+    {
+      "pattern": "Tail on {0:name}: stay off {1:s} tile",
+      "text": "{0} の尻尾：{1} の床を避ける"
+    },
+    {
+      "pattern": "Tankbuster on {0:s}",
+      "text": "{0} にタンク強攻撃"
+    },
+    {
+      "pattern": "Target {0:name}!",
+      "text": "{0} をターゲット！"
+    },
+    {
+      "pattern": "Target: {0:s} wolf",
+      "text": "対象：{0} の狼"
+    },
+    {
+      "pattern": "Targets two {0:s} players per square!",
+      "text": "各マスのプレイヤー2人（{0}）が対象！"
+    },
+    {
+      "pattern": "Tether break order: {0:n}",
+      "text": "線を切る順番：{0}"
+    },
+    {
+      "pattern": "The next {0:n} interments will be mirrored!",
+      "text": "次の {0} 回のIntermentは反転！"
+    },
+    {
+      "pattern": "Top: {0:n}%, Bottom: {1:n}%",
+      "text": "上：{0}%　下：{1}%"
+    },
+    {
+      "pattern": "Trinity: {0:s}",
+      "text": "Trinity：{0}"
+    },
+    {
+      "pattern": "Untethered bait: {0:s}",
+      "text": "線なしの誘導：{0}"
+    },
+    {
+      "pattern": "Use Esuna on {0:name}!",
+      "text": "{0} にエスナ！"
+    },
+    {
+      "pattern": "Use duty action to teleport to the {0:name} at the opposite side of Garuda!",
+      "text": "コンテンツアクションでガルーダの反対側の {0} に移動！"
+    },
+    {
+      "pattern": "Usurper HP: {0:n}%",
+      "text": "Usurper HP：{0}%"
+    },
+    {
+      "pattern": "Water in {0:dir} tower",
+      "text": "{0:dir}の塔に水"
+    },
+    {
+      "pattern": "Wave Cannon conga spot #{0:n} (W->E)",
+      "text": "波動砲の整列位置 #{0}（西→東）"
+    },
+    {
+      "pattern": "You were {0:s}! Get cleansed fast.",
+      "text": "{0} を受けた！すぐに解除してもらう。"
+    },
+    {
+      "pattern": "Younger Tablitaur HP difference: {0:n}%",
+      "text": "Younger Tablitaur のHP差：{0}%"
+    },
+    {
+      "pattern": "Your order: {0:n}, current order: {1:n}",
+      "text": "自分の順番：{0}　現在：{1}"
+    },
+    {
+      "pattern": "Your tower flies {0:dir}",
+      "text": "自分の塔は{0:dir}へ飛ぶ"
+    },
+    {
+      "pattern": "Knockback in {0:n}s",
+      "text": "ノックバックまで{0}秒"
+    },
+    {
+      "pattern": "Hit in {0:n}s",
+      "text": "着弾まで{0}秒"
+    },
+    {
+      "pattern": "{0:name} is immune to magic damage! (Destroy crystal to remove buff)",
+      "text": "{0} に魔法攻撃は無効！（クリスタルを壊して強化を解除）"
+    },
+    {
+      "pattern": "{0:name} will reflect all magic damage!",
+      "text": "{0} はすべての魔法攻撃を反射する！"
+    },
+    {
+      "pattern": "{0:name} will reflect all physical damage!",
+      "text": "{0} はすべての物理攻撃を反射する！"
+    },
+    {
+      "pattern": "{0:name} counters magical damage!",
+      "text": "{0} は魔法攻撃に反撃する！"
+    },
+    {
+      "pattern": "{0:name} counters physical damage!",
+      "text": "{0} は物理攻撃に反撃する！"
+    },
+    {
+      "pattern": "{0:name} will drain all your MP, kill it fast!",
+      "text": "{0} はMPを全て吸収する！すぐに倒す！"
+    },
+    {
+      "pattern": "{0:name} is immune to magical damage!",
+      "text": "{0} に魔法攻撃は無効！"
+    },
+    {
+      "pattern": "{0:name} is immune to physical damage!",
+      "text": "{0} に物理攻撃は無効！"
+    },
+    {
+      "pattern": "{0:name} will do multiple raidwides, kill it fast!",
+      "text": "{0} が全体攻撃を連発する！すぐに倒す！"
+    },
+    {
+      "pattern": "SPREAD {0:side} (Max Melee)!",
+      "text": "{0:side}側に散開（最大近接距離）！"
+    },
+    {
+      "pattern": "Next: SPREAD {0:side} (Max Melee)",
+      "text": "次：{0:side}側に散開（最大近接距離）"
+    },
+    {
+      "pattern": "STACK {0:side}!",
+      "text": "{0:side}側に頭割り！"
+    },
+    {
+      "pattern": "Next: STACK {0:side}",
+      "text": "次：{0:side}側に頭割り"
+    },
+    {
+      "pattern": "Arm's length at 2s ({0:n}s)",
+      "text": "残り2秒でアームズレングス（現在{0}秒）"
+    },
+    {
+      "pattern": "Jump order: {0:n}",
+      "text": "ジャンプ順：{0}"
+    },
+    {
+      "pattern": "Bait {0:s}",
+      "text": "誘導：{0}"
+    },
+    {
+      "pattern": "Chain {0:n} outside, blob tower {1:n}",
+      "text": "鎖 {0}番：外側、blobの塔 {1}番"
+    },
+    {
+      "pattern": "Chain {0:n} inside, blob tower {1:n}",
+      "text": "鎖 {0}番：内側、blobの塔 {1}番"
+    },
+    {
+      "pattern": "Chain {0:n} outside, chain tower {1:n}",
+      "text": "鎖 {0}番：外側、鎖の塔 {1}番"
+    },
+    {
+      "pattern": "Chain {0:n} inside, chain tower {1:n}",
+      "text": "鎖 {0}番：内側、鎖の塔 {1}番"
+    },
+    {
+      "pattern": "Debuff: {0:s}",
+      "text": "デバフ：{0}"
+    },
+    {
+      "pattern": "Drag the purple soul into a drain spot! ({0:n}s)",
+      "text": "紫の魂を排水地点に誘導！（{0}秒）"
+    },
+    {
+      "pattern": "HOLD {0:name}, aim {1:s}!",
+      "text": "{0} を保持、{1}へ向ける！"
+    },
+    {
+      "pattern": "NAUR: bait cone {0:loc}, then {1:action} {2:cw}",
+      "text": "NAUR：{0:loc}に扇範囲を誘導し、{2:cw}に{1:action}"
+    },
+    {
+      "pattern": "NAUR: bait protean {0:s} close to boss, water goes {1:dir}",
+      "text": "NAUR：ボス近くの{0}で扇範囲を誘導、水は{1:dir}へ"
+    },
+    {
+      "pattern": "NAUR: bait protean {0:s} close to boss",
+      "text": "NAUR：ボス近くの{0}で扇範囲を誘導"
+    },
+    {
+      "pattern": "NAUR: bait {0:s}, {1:side} {2:s} spot (facing out)",
+      "text": "NAUR：{0} を誘導、{1:side}の {2} 地点（外を向く）"
+    },
+    {
+      "pattern": "NAUR: dodge {0:cw} into partner",
+      "text": "NAUR：{0:cw}に回避して相方と合流"
+    },
+    {
+      "pattern": "NAUR: dodge {0:cw}",
+      "text": "NAUR：{0:cw}に回避"
+    },
+    {
+      "pattern": "NAUR: eruption spread {0:loc}, in front",
+      "text": "NAUR：エラプション散開、{0:loc}の前"
+    },
+    {
+      "pattern": "NAUR: eruption spread {0:loc}, behind, near the wall",
+      "text": "NAUR：エラプション散開、{0:loc}の後ろ（壁近く）"
+    },
+    {
+      "pattern": "NAUR: get knocked {0:loc} (where the first circles were), then rotate away from Shiva",
+      "text": "NAUR：{0:loc}（最初の円があった所）へノックバックで移動、シヴァから離れるように回る"
+    },
+    {
+      "pattern": "NAUR: hug the sides of the first tower, then soak the {0:side} tower",
+      "text": "NAUR：最初の塔の横に寄り、次に{0:side}の塔に入る"
+    },
+    {
+      "pattern": "NAUR: in at {0:loc} dark crystal, bait cone; then hit the light crystal CW of you",
+      "text": "NAUR：{0:loc}の闇クリスタルで内側に入り扇を誘導、次に自分の時計回り側の光クリスタルを攻撃"
+    },
+    {
+      "pattern": "NAUR: knockback, {0:side} side facing Gaia, don't get knocked into the wall",
+      "text": "NAUR：ノックバック、ガイアに向かって{0:side}側、壁に吹き飛ばされない位置へ"
+    },
+    {
+      "pattern": "NAUR: light party stack {0:dir}",
+      "text": "NAUR：{0:dir}で4人組頭割り"
+    },
+    {
+      "pattern": "NAUR: make the star, soak {0:loc} tower",
+      "text": "NAUR：星形を作り、{0:loc}の塔に入る"
+    },
+    {
+      "pattern": "NAUR: meet up {0:dir} in 4-stacks",
+      "text": "NAUR：{0:dir}で4人ずつ頭割り"
+    },
+    {
+      "pattern": "NAUR: out at {0:loc} light crystal, bait puddles; kill light crystals only",
+      "text": "NAUR：{0:loc}の光クリスタルで外へ出て床範囲を誘導、光クリスタルだけ倒す"
+    },
+    {
+      "pattern": "NAUR: puddles, drop {0:n} at {1:loc}, then meet your {2:dir} group",
+      "text": "NAUR：床範囲、{0}回目を{1:loc}に捨て、{2:dir}の自グループへ合流"
+    },
+    {
+      "pattern": "NAUR: puddles, drop {0:n} at {1:loc}: walk out from the middle, then turn left (facing the middle) after the 3rd drop",
+      "text": "NAUR：床範囲、{0}回目を{1:loc}に捨てる。中央から外へ歩き、3回目の床を捨てた後は中央を向いて左へ"
+    },
+    {
+      "pattern": "NAUR: rewind at {0:loc} corner, {1:side} group, tank in front",
+      "text": "NAUR：{0:loc}の角で巻き戻し、{1:side}のグループ（タンクが前）"
+    },
+    {
+      "pattern": "NAUR: rewind at {0:loc} corner, {1:side} group",
+      "text": "NAUR：{0:loc}の角で巻き戻し、{1:side}のグループ"
+    },
+    {
+      "pattern": "NAUR: swap to the {0:side} flank, stay behind",
+      "text": "NAUR：{0:side}側面へ入れ替わり、後ろに留まる"
+    },
+    {
+      "pattern": "NAUR: take the tether from the add first {0:cw} from north, drag it clockwise along the wall",
+      "text": "NAUR：北から{0:cw}で最初の雑魚の線を取り、壁沿いに時計回りへ引く"
+    },
+    {
+      "pattern": "NAUR: tank {0:dir}, away from towers",
+      "text": "NAUR：タンクは{0:dir}へ、塔から離れる"
+    },
+    {
+      "pattern": "NAUR: tethered, take the {0:side} stack",
+      "text": "NAUR：線あり、{0:side}の頭割りを受ける"
+    },
+    {
+      "pattern": "NAUR: your spot is relative {0:s} (top of the yellow Y is north)",
+      "text": "NAUR：相対位置 {0}（黄色いYの上が北）"
+    },
+    {
+      "pattern": "NAUR: your turn, front of the {0:side} group",
+      "text": "NAUR：自分の番、{0:side}グループの前へ"
+    },
+    {
+      "pattern": "NAUR: {0:action} at {1:loc}",
+      "text": "NAUR：{1:loc}で{0:action}"
+    },
+    {
+      "pattern": "NAUR: {0:action} on your {1:side} side at the ranged group",
+      "text": "NAUR：遠隔グループ、自分の{1:side}側で{0:action}"
+    },
+    {
+      "pattern": "NAUR: {0:action} on your {1:side} side at the melee group",
+      "text": "NAUR：近接グループ、自分の{1:side}側で{0:action}"
+    },
+    {
+      "pattern": "NAUR: bait cone {0:loc}, {1:s}",
+      "text": "NAUR：{0:loc}に扇範囲を誘導、{1}"
+    },
+    {
+      "pattern": "NAUR: drop ice {0:loc}, {1:s}",
+      "text": "NAUR：{0:loc}に氷を捨てる、{1}"
+    },
+    {
+      "pattern": "NAUR: fixed {0:spot} tower, get knocked into it",
+      "text": "NAUR：固定担当の{0:spot}の塔へ、ノックバックで入る"
+    },
+    {
+      "pattern": "NAUR: fixed {0:spot} tower",
+      "text": "NAUR：固定担当の{0:spot}の塔"
+    },
+    {
+      "pattern": "NAUR: fill {0:spot} tower, get knocked into it",
+      "text": "NAUR：{0:spot}の塔を補充、ノックバックで入る"
+    },
+    {
+      "pattern": "NAUR: fill {0:spot} tower",
+      "text": "NAUR：{0:spot}の塔を補充"
+    },
+    {
+      "pattern": "NAUR: {0:dir} box (swapped); eruption spreads stay static",
+      "text": "NAUR：{0:dir}の枠へ（入替済み）、エラプション散開は固定位置のまま"
+    },
+    {
+      "pattern": "NAUR: {0:dir} box; eruption spreads stay static",
+      "text": "NAUR：{0:dir}の枠へ、エラプション散開は固定位置のまま"
+    },
+    {
+      "pattern": "NAUR: {0:loc} edge; move in if your clone or the opposite player moves in, stay near other tank for buster",
+      "text": "NAUR：{0:loc}側の端へ、自分の分身か対面のプレイヤーが内側に移動したら中へ。強攻撃に備え相方タンクの近くに留まる"
+    },
+    {
+      "pattern": "NAUR: {0:loc} edge; move in if your clone or the opposite player moves in",
+      "text": "NAUR：{0:loc}側の端へ、自分の分身か対面のプレイヤーが内側に移動したら中へ"
+    },
+    {
+      "pattern": "NAUR: {0:s} baits Darkest Dance, stay in",
+      "text": "NAUR：{0} が Darkest Dance を誘導、中に留まる"
+    },
+    {
+      "pattern": "NAUR: {0:side} flank behind the front player, you bait #{1:n} (T > M > R > H)",
+      "text": "NAUR：{0:side}側面で先頭の人の後ろ、自分は#{1}を誘導（T > M > R > H）"
+    },
+    {
+      "pattern": "NAUR: {0:side} stack",
+      "text": "NAUR：{0:side}の頭割り"
+    },
+    {
+      "pattern": "Order: M{0:n}",
+      "text": "順序：M{0}"
+    },
+    {
+      "pattern": "Order: N{0:n}",
+      "text": "順序：N{0}"
+    },
+    {
+      "pattern": "Order: explode {0:n}",
+      "text": "順序：爆発 {0}番"
+    },
+    {
+      "pattern": "Order: petrify {0:n}",
+      "text": "順序：石化 {0}番"
+    },
+    {
+      "pattern": "Order: {0:s}",
+      "text": "順序：{0}"
+    },
+    {
+      "pattern": "Party: Outside hitbox ({0:s}) — {1:s}",
+      "text": "パーティー：ターゲットサークル外（{0}）— {1}"
+    },
+    {
+      "pattern": "Prey: {0:role}, swap {1:s}, prey towers {2:s}",
+      "text": "マーカー：{0:role}、入替 {1}、対象の塔 {2}"
+    },
+    {
+      "pattern": "Spot: {0:dir}",
+      "text": "位置：{0:dir}"
+    },
+    {
+      "pattern": "TAKE {0:s}!",
+      "text": "{0} を取る！"
+    },
+    {
+      "pattern": "WTFDIG: {0:s} with {1:s}",
+      "text": "WTFDIG：{1} と {0}"
+    },
+    {
+      "pattern": "YOU ARE GAZE: Inside hitbox ({0:s}) — {1:s}",
+      "text": "自分が視線対象：ターゲットサークル内（{0}）— {1}"
+    },
+    {
+      "pattern": "Next: {0:s}, {1:s}",
+      "text": "次：{0}、{1}"
+    },
+    {
+      "pattern": "Then: {0:s}, {1:s}",
+      "text": "その次：{0}、{1}"
+    },
+    {
+      "pattern": "{0:s} L->R",
+      "text": "{0} 左→右"
+    },
+    {
+      "pattern": "{0:s} R->L",
+      "text": "{0} 右→左"
+    },
+    {
+      "pattern": "{0:s} after jumps",
+      "text": "ジャンプの後：{0}"
+    },
+    {
+      "pattern": "Tower {0:n}/8: HELPER ({1:s})",
+      "text": "塔 {0}/8：補助役（{1}）"
+    },
+    {
+      "pattern": "NAUR: tether {0:n}, {1:side}; middle bait for the other tether on your side",
+      "text": "NAUR：線{0}番、{1:side}側。同じ側のもう一本の線のため中央で誘導"
+    },
+    {
+      "pattern": "NAUR: tethered, {0:s} corner, soak {1:dir} tower on the {2:dir} side",
+      "text": "NAUR：線あり、{0}の角へ。{2:dir}側の{1:dir}の塔に入る"
+    },
+    {
+      "pattern": "NAUR: fill {0:dir}; lightning: {1:dir} bait, fire: stack behind tether",
+      "text": "NAUR：{0:dir}側を補充、雷は{1:dir}へ誘導、火は線の後ろで頭割り"
+    },
+    {
+      "pattern": "Spreads in {0:n}s",
+      "text": "散開まで{0}秒"
+    },
+    {
+      "pattern": "Directional parry in {0:n}s",
+      "text": "方向指定の受け流しまで{0}秒"
+    },
+    {
+      "pattern": "SWAP! Tower {0:n}/8: HELPER ({1:s})",
+      "text": "入れ替え！塔 {0}/8：補助役（{1}）"
+    },
+    {
+      "pattern": "SWAP! Tower {0:n}/8: TAKER ({1:dir}, {2:s}) [FLEX]",
+      "text": "入れ替え！塔 {0}/8：受ける役（{1:dir}、{2}）[調整役]"
+    },
+    {
+      "pattern": "SWAP! Tower {0:n}/8: TAKER ({1:dir}, {2:s})",
+      "text": "入れ替え！塔 {0}/8：受ける役（{1:dir}、{2}）"
+    },
+    {
+      "pattern": "Tower {0:n}/8: TAKER ({1:dir}, {2:s}) [FLEX]",
+      "text": "塔 {0}/8：受ける役（{1:dir}、{2}）[調整役]"
+    },
+    {
+      "pattern": "Tower {0:n}/8: TAKER ({1:dir}, {2:s})",
+      "text": "塔 {0}/8：受ける役（{1:dir}、{2}）"
+    }
+  ]
+}

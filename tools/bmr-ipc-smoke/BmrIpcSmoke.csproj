@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.Numerics"/>
+    <Compile Include="../hud-smoke/Fakes.cs" Link="HudFakes.cs"/>
+    <Compile Include="../../FantasiaStandalone/FantasiaHud.cs" Link="FantasiaHud.cs"/>
+    <Compile Include="../../FantasiaStandalone/BmrExternalHints.cs" Link="BmrExternalHints.cs"/>
+    <Compile Include="../../FantasiaStandalone/BmrHintSession.cs" Link="BmrHintSession.cs"/>
+    <Compile Include="../../FantasiaStandalone/BmrHintLocalization.cs" Link="BmrHintLocalization.cs"/>
+    <EmbeddedResource Include="../../FantasiaStandalone/GuideData/bmr-hints-ja.json" LogicalName="Fantasia.BmrHintsJa"/>
+  </ItemGroup>
+</Project>

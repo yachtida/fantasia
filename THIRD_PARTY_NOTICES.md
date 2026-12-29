@@ -56,9 +56,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## cactbot (optional user-downloaded guide data)
+## Historical cactbot support (0.12.39–0.12.41 only; no longer distributed)
  
-The optional importer reads a source archive directly downloaded by the user from https://github.com/OverlayPlugin/cactbot (Apache-2.0). The archive is kept unmodified, including its upstream LICENSE and attribution, in the player's configuration directory. Fantasia 0.12.39 also offers an optional, separately downloaded, reproducibly built cactbot Raidboss JavaScript archive from https://github.com/OverlayPlugin/cactbot/tree/3b179f895b994fdd7c40fb3643b0b7dd1778b68d. The Apache-2.0 LICENSE is included with that archive. The headless adapter is Fantasia code; upstream trigger and timeline sources are not rewritten. The plugin ships Jint (BSD-2-Clause) and Acornima (BSD-3-Clause); no ACT, browser engine, Node runtime or Electron is distributed. The optional archive includes the JSON5 and esbuild licenses. Static imported Japanese messages are attributed to cactbot.
+The former optional importer read a source archive directly downloaded by the user from https://github.com/OverlayPlugin/cactbot (Apache-2.0). The archive is kept unmodified, including its upstream LICENSE and attribution, in the player's configuration directory. Fantasia 0.12.39 also offered an optional, separately downloaded, reproducibly built cactbot Raidboss JavaScript archive from https://github.com/OverlayPlugin/cactbot/tree/3b179f895b994fdd7c40fb3643b0b7dd1778b68d. The Apache-2.0 LICENSE is included with that archive. The headless adapter is Fantasia code; upstream trigger and timeline sources are not rewritten. Those older releases shipped Jint (BSD-2-Clause) and Acornima (BSD-3-Clause); no ACT, browser engine, Node runtime or Electron is distributed. The optional archive includes the JSON5 and esbuild licenses. Static imported Japanese messages are attributed to cactbot.
 
 ## Historical notices (versions before 0.12.0)
 # Third-party notices
@@ -108,7 +108,7 @@ https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux/blob/main/docs/DINPUT_PRO
 The project does not modify controller firmware or configuration.
 
 
-## Jint 4.19.0
+## Historical dependency: Jint 4.19.0 (not distributed in the BMR IPC wrapper)
 
 BSD 2-Clause License
 
@@ -122,7 +122,7 @@ Redistribution and use in source and binary forms, with or without modification,
 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-## Acornima 1.9.3
+## Historical dependency: Acornima 1.9.3 (not distributed in the BMR IPC wrapper)
 
 Copyright (c) Adam Simon. All rights reserved.
 BSD 3-Clause License - https://opensource.org/licenses/BSD-3-Clause

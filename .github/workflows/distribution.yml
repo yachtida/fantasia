@@ -1,5 +1,5 @@
 name: Fantasia Release
-# Pinned payload, native UI and validated cactbot event rules.
+# Pinned payload, native UI and read-only BMR hint IPC.
 on:
   push:
     branches: [main]
@@ -10,7 +10,7 @@ on:
       version:
         description: 'Assembly version (four numbers)'
         required: true
-        default: '0.12.41.0'
+        default: '0.12.42.0'
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.12.41.0' }}
+      VERSION: ${{ inputs.version || '0.12.42.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -66,41 +66,19 @@ jobs:
           mapfile -t libs < <(find "$PWD/_kami-pinned/bin/Release" -type f -name KamiToolKit.dll)
           [[ ${#libs[@]} -eq 1 ]]
           echo "KAMI_TOOLKIT_PATH=${libs[0]}" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/checkout@v4
-        with:
-          repository: OverlayPlugin/cactbot
-          ref: 3b179f895b994fdd7c40fb3643b0b7dd1778b68d
-          path: _cactbot-pinned
-      - name: Build verified upstream JavaScript bundles (separate download)
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm ci --prefix tools/cactbot-runtime
-          node tools/cactbot-runtime/build.mjs _cactbot-pinned "$RUNNER_TEMP/cactbot-runtime"
-          dotnet run -c Release --project tools/cactbot-runtime-smoke -p:CactbotRuntimeManifest="$RUNNER_TEMP/cactbot-runtime/manifest.json" -- "$RUNNER_TEMP/cactbot-runtime/448.js" "$RUNNER_TEMP/cactbot-runtime/1266.js"
-          cp tools/cactbot-runtime/node_modules/json5/LICENSE.md "$RUNNER_TEMP/cactbot-runtime/JSON5-LICENSE.txt"
-          cp tools/cactbot-runtime/node_modules/esbuild/LICENSE.md "$RUNNER_TEMP/cactbot-runtime/ESBUILD-LICENSE.txt"
-          echo "CACTBOT_MANIFEST=$RUNNER_TEMP/cactbot-runtime/manifest.json" >> "$GITHUB_ENV"
       - name: Build and test
         shell: bash
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          dotnet build FantasiaStandalone/Fantasia.csproj -c Release -p:EnableWindowsTargeting=true -p:Version="$VERSION" -p:NavPatchPayload="$NAV_PATCH_PAYLOAD" -p:NavPatchHelper="$NAV_PATCH_HELPER" -p:KamiToolKitPath="$KAMI_TOOLKIT_PATH" -p:CactbotRuntimeManifest="$CACTBOT_MANIFEST"
+          dotnet build FantasiaStandalone/Fantasia.csproj -c Release -p:EnableWindowsTargeting=true -p:Version="$VERSION" -p:NavPatchPayload="$NAV_PATCH_PAYLOAD" -p:NavPatchHelper="$NAV_PATCH_HELPER" -p:KamiToolKitPath="$KAMI_TOOLKIT_PATH"
           dotnet run --project tools/current-move-smoke/CurrentMoveSmoke.csproj
           dotnet run --project tools/questionable-smoke/QuestionableSmoke.csproj
           dotnet run --project tools/quest-guide-smoke/QuestGuideSmoke.csproj
           dotnet run --project tools/gear-smoke/GearSmoke.csproj
           dotnet run --project tools/duty-guide/Smoke/DutyGuideSmoke.csproj
-          if [[ "$VERSION" == "0.12.34.0" || "$VERSION" == "0.12.39.0" ]]; then
-            curl --retry 2 --max-time 180 -fsSL https://codeload.github.com/OverlayPlugin/cactbot/zip/3b179f895b994fdd7c40fb3643b0b7dd1778b68d -o "$RUNNER_TEMP/cactbot-source.zip"
-            dotnet run --project tools/cactbot-smoke/CactbotSmoke.csproj -- "$RUNNER_TEMP/cactbot-source.zip"
-          else
-            dotnet run --project tools/cactbot-smoke/CactbotSmoke.csproj
-          fi
+          dotnet run -c Release --project tools/bmr-ipc-smoke -- tools/bmr-ipc-smoke/bmr-v7.5.8.39-aery.jsonl
+          dotnet run -c Release --project tools/bmr-ja-smoke
           python tools/duty-guide/generate_catalog.py --check
           python tools/duty-guide/check_catalog.py
           python tools/ja-hints/check_hints.py
@@ -114,7 +92,6 @@ jobs:
       - name: Package Dalamud distribution
         run: |
           python tools/distribution/package.py --build-dir FantasiaStandalone/bin/Release --output dist --version "$VERSION" --repo "$GITHUB_REPOSITORY"
-          python -c 'from pathlib import Path; from zipfile import ZipFile, ZIP_DEFLATED; import os; p=Path(os.environ["RUNNER_TEMP"])/"cactbot-runtime"; z=ZipFile("dist/cactbot-runtime.zip","w",ZIP_DEFLATED,compresslevel=6); [z.write(f,f.name) for f in sorted(p.iterdir())]; z.close()'
       - name: Publish a versioned GitHub release
         shell: bash
         env:
@@ -126,7 +103,7 @@ jobs:
             echo "This version already exists; increment the version instead of replacing it."
             exit 1
           fi
-          gh release create "$tag" dist/latest.zip dist/pluginmaster.json dist/icon.png dist/cactbot-runtime.zip --target "$GITHUB_SHA" --title "Fantasia $VERSION" --notes "Dalamud API 15. Build and automated tests passed; in-game verification pending." --latest
+          gh release create "$tag" dist/latest.zip dist/pluginmaster.json dist/icon.png --target "$GITHUB_SHA" --title "Fantasia $VERSION" --notes "Dalamud API 15. Build and automated tests passed; in-game verification pending." --latest
 
 
 # Retry MTR integration build after syntax correction.

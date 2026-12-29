@@ -262,7 +262,6 @@ internal sealed class FantasiaSuite : IDisposable
                 if (ImGui.BeginTabItem("攻略"))
                 {
                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
-                    dirty |= ImGui.Checkbox("取得済みcactbot補足を使用",ref _config.CactbotEnabled);
                     dirty |= ImGui.Checkbox("突入時の攻略メモ（CF選択時は手動）",ref _config.FinderGuide);
                     dirty |= ImGui.Checkbox("CF攻略メモをネイティブUIで表示",ref _config.FinderNativeWindow);
                     if(ImGui.SmallButton(_nativeFinder.IsOpen?"ネイティブ攻略メモを閉じる":"ネイティブ攻略メモを開く"))_nativeFinder.Toggle();
@@ -402,7 +401,7 @@ internal sealed class FantasiaSuite : IDisposable
     {
         if (!Service.PlayerState.IsLoaded || Service.ClientState.IsPvP || Service.GameGui.GameUiHidden ||
             Service.Condition[ConditionFlag.WatchingCutscene] || Service.Condition[ConditionFlag.OccupiedInCutSceneEvent] ||
-            Service.Condition[ConditionFlag.WatchingCutscene78] || Service.Condition[ConditionFlag.BetweenAreas])
+            Service.Condition[ConditionFlag.WatchingCutscene78] || Service.Condition[ConditionFlag.BetweenAreas] || Service.Condition[ConditionFlag.BetweenAreas51])
         {
             _previous.Clear();
             return;
@@ -420,32 +419,15 @@ internal sealed class FantasiaSuite : IDisposable
                 return;
             }
             if (!_config.Hints) { _previous.Clear(); return; }
-            List<FantasiaHudLine> rows = [];
-            HashSet<string> seen = [];
+            var rows=_dutyGuide.CombatRows;
             _present.Clear();
-            foreach(var cue in _dutyGuide.CombatCues)
-            {
-                bool raidwide=cue.Type=="raidwide";
-                if(raidwide&&!_config.ShowGlobalHints || !raidwide&&!_config.ShowMechanicHints)continue;
-                var text=_dutyGuide.CueText(cue);
-                string category=cue.Type switch {"raidwide"=>"全体攻撃","stack"=>"集合","spread"=>"散開","gaze"=>"背を向ける","interrupt"=>"中断","tank"=>"強攻撃","special"=>"ギミック","kill"=>"優先撃破","tether"=>"線処理","shelter"=>"隠れる",_=>"回避"};
-                Add(text,raidwide?FantasiaHudTone.Title:FantasiaHudTone.Warning,category);
-            }
-            _hud.Combat(rows);
-            _previous.Clear();
-            _previous.UnionWith(_present);
-
-            void Add(string text, FantasiaHudTone tone,string cue)
-            {
-                if (rows.Count >= 7 || string.IsNullOrWhiteSpace(text)) return;
-                if (!seen.Add(text)) return;
-                rows.Add(new(text,tone,cue));
-                if (cue.Length > 0 && _present.Add(cue) && !_previous.Contains(cue) && _config.Sound && Environment.TickCount64-_lastSound > 900)
+            foreach(var row in rows)
+                if(row.Cue.Length>0 && _present.Add(row.Cue) && !_previous.Contains(row.Cue) && _config.Sound && Environment.TickCount64-_lastSound>900)
                 {
-                    _lastSound=Environment.TickCount64;
-                    PlayCue(cue);
+                    _lastSound=Environment.TickCount64;PlayCue(row.Cue);
                 }
-            }
+            _hud.Combat(rows);
+            _previous.Clear();_previous.UnionWith(_present);
         }
         catch (Exception e)
         {

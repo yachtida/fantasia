@@ -4,8 +4,8 @@ using Dalamud.Plugin.Services;
 
 namespace Fantasia;
 
-// Standalone Fantasia entry point. No BMR types, hooks, resolver setup, graphics,
-// action automation, or background worker. The user's existing configuration path
+// Independent plugin entry point; BMR battle hints are received through IPC only.
+// No BMR assembly, resolver, AI or renderer. The user's existing configuration path
 // remains the same because the internal plugin and assembly names are unchanged.
 public sealed class Plugin : IAsyncDalamudPlugin
 {
