@@ -288,22 +288,89 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         }
         return FantasiaQuestGuideLogic.ResolveNpc(point,candidates);
     }
+    private static unsafe byte[]? SurveyQuestVariables(uint questId,byte sequence)
+    {
+        var manager=QuestManager.Instance();
+        if(manager==null||questId==0||!manager->IsQuestAccepted(questId))return null;
+        foreach(var work in manager->NormalQuests)
+            if(work.QuestId==(ushort)(questId&0xffff)&&work.Sequence==sequence)
+                return work.Variables.ToArray();
+        return null;
+    }
+
+    private List<QuestSurveyResolution> SurveyResolutions(uint questId,byte sequence,IReadOnlyList<QuestGuidePoint> points)
+    {
+        List<QuestGuidePoint> geometry=[..points];
+        // Retain authored centers of already-hidden/completed sites for the
+        // spatial assignment, but never add them to the navigable point list.
+        if(points.Any(p=>p.IsArea||p.EventObjectBaseId!=0)&&Sheet<Quest>()?.GetRowOrDefault(questId) is {} quest)
+            foreach(var marker in StaticQuestPoints(quest,sequence))
+                if(!geometry.Any(p=>p.Territory==marker.Territory&&p.Map==marker.Map&&p.EventObjectBaseId==marker.EventObjectBaseId&&
+                    MathF.Abs(p.Position.X-marker.Position.X)<.1f&&MathF.Abs(p.Position.Z-marker.Position.Z)<.1f))
+                    geometry.Add(marker);
+        return coordinates.ResolveSurveys(questId,sequence,points,SurveyQuestVariables(questId,sequence),
+            id=>Sheet<EObj>()?.GetRowOrDefault(id)?.Data.RowId==questId,geometry);
+    }
+
+    private QuestSurveyResolution SelectedSurvey(uint questId,byte sequence,QuestGuidePoint point)
+    {
+        // Re-read all current markers when a user clicks a specific point; the
+        // optional archive never chooses another quest step or a cached objective.
+        List<QuestGuidePoint> context=[point];
+        if((point.IsArea||point.EventObjectBaseId!=0)&&Sheet<Quest>()?.GetRowOrDefault(questId) is {} quest)
+        {
+            var native=TrackedQuestPoints(questId,sequence);
+            var points=native.Found?native.Points:StaticQuestPoints(quest,sequence);
+            foreach(var other in points)
+                if(other.Territory!=point.Territory||other.Map!=point.Map||
+                    MathF.Abs(other.Position.X-point.Position.X)>=.1f||MathF.Abs(other.Position.Z-point.Position.Z)>=.1f||
+                    other.EventObjectBaseId!=point.EventObjectBaseId)context.Add(other);
+        }
+        return SurveyResolutions(questId,sequence,context)[0];
+    }
+
+    private List<QuestGuidePoint> EligibleQuestMovePoints(uint questId,byte sequence,IReadOnlyList<QuestGuidePoint> points)
+    {
+        var surveyed=SurveyResolutions(questId,sequence,points);
+        // Retain the original marker for the final fresh quest/work validation.
+        // Remove confirmed complete survey sites before nearest selection.
+        return points.Where((_,index)=>surveyed[index].CanMove).ToList();
+    }
+
+    private static unsafe bool QuestMoveStageCurrent(uint questId,byte sequence)
+    {
+        if(questId==0)return true;
+        var manager=QuestManager.Instance();
+        return manager!=null&&!Complete(questId)&&
+            (manager->IsQuestAccepted(questId)?QuestManager.GetQuestSequence(questId)==sequence:sequence==0);
+    }
+
     private void MoveQuestPoint(QuestGuidePoint point,uint questId=0,byte sequence=0,uint windId=0)
     {
+        if(!QuestMoveStageCurrent(questId,sequence))
+        {_questMoveStatus="クエストが更新されました。再度選択してください。";return;}
         if(questionable.Running||currentMove.WaitingTeleport||currentMove.PlanningTeleport)
         {_questMoveStatus="別の移動処理中です。";return;}
         if(currentMove.Busy&&!currentMove.Cancel("移動先を変更しました。"))
         {_questMoveStatus="現在の移動を停止できません。";return;}
-        var refined=coordinates.Refine(questId,sequence,point);
-        var resolved=ResolveNpc(refined);
+        var survey=SelectedSurvey(questId,sequence,point);
+        if(survey.State==QuestSurveyState.Completed)
+        {_questMoveStatus="この指定地点は確認済みです。残りの地点を選んでください。";return;}
+        var refined=survey.State==QuestSurveyState.Pending?survey.Point:
+            survey.State==QuestSurveyState.Unverified?point with{AutoInteractBlocked=true}:coordinates.Refine(questId,sequence,point);
+        // Use the exact upstream placement for a verified quest EObj. Do not
+        // substitute another same-name or even same-ID object from a loose scan.
+        var resolved=survey.State==QuestSurveyState.None?ResolveNpc(refined):refined;
         Func<ArrivalInteractionResult>? interaction=null;
         string reason="";
         try{(interaction,reason)=CreateArrivalInteraction(point,VerifiedArrivalPoint(refined,resolved),questId,sequence,windId);}
         catch(Exception e){reason="自動インタラクトの対象情報を確認できませんでした。";Service.Logger.Debug(e,"Fantasia interaction metadata");}
-        currentMove.QuestMove(interaction,()=>StartQuestRoute(point,resolved));
+        currentMove.QuestMove(interaction,()=>StartQuestRoute(point,resolved,survey.State!=QuestSurveyState.None));
+        if(survey.State==QuestSurveyState.Unverified)
+            reason=point.IsArea?"指定地点を確実に識別できないため、赤範囲までの移動です。範囲内で手動で探してください。":"指定地点の進捗を確認できないため、到着後の操作は手動になります。";
         if(reason.Length>0)_questMoveStatus=(_questMoveStatus.Length>0?_questMoveStatus+" ":"")+reason;
     }
-    private void StartQuestRoute(QuestGuidePoint point,QuestGuidePoint resolved)
+    private void StartQuestRoute(QuestGuidePoint point,QuestGuidePoint resolved,bool preserveExact=false)
     {
         // An unresolved range marker is not an exact location. Preserve its
         // intentionally approximate center on the map, and send MTR the real radius.
@@ -324,7 +391,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
             ()=>currentMove.StartFlag(false,flag=>
             {
                 if(flag.Territory!=point.Territory||flag.Map!=point.Map)return null;
-                var target=ResolveNpc(resolved);
+                var target=preserveExact?resolved:ResolveNpc(resolved);
                 return target.PreciseElevation?target.Position:null;
             }));
         _questMoveStatus=started?"":"新しい旗を確認できなかったため、移動を開始しませんでした。";
@@ -334,7 +401,15 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         if(ImGui.SmallButton(issuer?"受注地点をマーク":"目的地をマーク"))
         {
             if(issuer)NoteQuestIntent(questId);
-            _questMoveStatus=FlagQuestPoint(ResolveNpc(point),true)?"":"旗を設定できませんでした。ゲームの状態を確認してください。";
+            if(!QuestMoveStageCurrent(questId,sequence))
+            {_questMoveStatus="クエストが更新されました。再度選択してください。";}
+            else
+            {
+                var surveyed=SelectedSurvey(questId,sequence,point);
+                var marker=surveyed.State==QuestSurveyState.Pending?surveyed.Point:
+                    surveyed.State==QuestSurveyState.None?ResolveNpc(point):point;
+                _questMoveStatus=!surveyed.CanMove?"この指定地点は確認済みです。":FlagQuestPoint(marker,true)?"":"旗を設定できませんでした。ゲームの状態を確認してください。";
+            }
         }
         ImGui.SameLine();
         ImGui.BeginDisabled(questionable.Running||currentMove.WaitingTeleport||currentMove.PlanningTeleport);
@@ -355,7 +430,7 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         }
         byte seq=QuestManager.GetQuestSequence(id);
         var native=TrackedQuestPoints(id,seq);
-        var points=native.Found?native.Points:StaticQuestPoints(q,seq);
+        var points=EligibleQuestMovePoints(id,seq,native.Found?native.Points:StaticQuestPoints(q,seq));
         var map=AgentMap.Instance();
         if(FantasiaQuestGuideLogic.PickDestination(points,Service.ClientState.TerritoryType,map==null?0:map->CurrentMapId,Service.ObjectTable.LocalPlayer?.Position) is not {} target)
         {_questMoveStatus="現在のクエスト目的地を取得できません。ジャーナルを確認してください。";return;}
@@ -620,12 +695,18 @@ internal sealed partial class FantasiaGuide(FantasiaCurrentMove currentMove, Fan
         if(action==NativeQuestAction.Start){if(questionable.Connected)questionable.Start(shown.Id);return;}
         // Never trust a cached destination from the UI: resolve the actual current stage again.
         var native=TrackedQuestPoints(shown.Id,shown.Sequence);
-        var points=native.Found?native.Points:StaticQuestPoints(q,shown.Sequence);
+        var points=EligibleQuestMovePoints(shown.Id,shown.Sequence,native.Found?native.Points:StaticQuestPoints(q,shown.Sequence));
         var map=AgentMap.Instance();
         if(FantasiaQuestGuideLogic.PickDestination(points,Service.ClientState.TerritoryType,map==null?0:map->CurrentMapId,Service.ObjectTable.LocalPlayer?.Position) is not {} point)
         {_questMoveStatus="現在の目的地を取得できません。";return;}
         if(action==NativeQuestAction.Mark)
-            _questMoveStatus=FlagQuestPoint(ResolveNpc(point),true)?"旗を設定しました。":"旗を設定できませんでした。";
+        {
+            var surveyed=SelectedSurvey(shown.Id,shown.Sequence,point);
+            if(!surveyed.CanMove){_questMoveStatus="指定地点を確認できません。";return;}
+            var marker=surveyed.State==QuestSurveyState.Pending?surveyed.Point:
+                surveyed.State==QuestSurveyState.None?ResolveNpc(point):point;
+            _questMoveStatus=FlagQuestPoint(marker,true)?"旗を設定しました。":"旗を設定できませんでした。";
+        }
         else if(action==NativeQuestAction.Move)MoveQuestPoint(point,shown.Id,shown.Sequence);
     }
     internal void NativeFlagMove(){if(options.Navigation&&!questionable.Running){_questMoveStatus="";currentMove.StartFlag();}}

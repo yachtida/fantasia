@@ -25,7 +25,7 @@ namespace Fantasia
     internal class FakePlayerState { public bool IsLoaded=true; public ulong ContentId=123; }
     internal class FakeObjectTable {public FakePlayer? LocalPlayer = new();}
     internal class FakePlayer {public Vector3 Position;}
-    internal class FakeClientState {public bool IsPvP;public uint TerritoryType=10;}
+    internal class FakeClientState {public bool IsPvP;public uint TerritoryType=10,MapId=50;}
     internal class FakeLogger { public void Debug(Exception _,string __){} }
     internal class FakePI
     {

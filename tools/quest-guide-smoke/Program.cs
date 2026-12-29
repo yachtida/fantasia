@@ -142,4 +142,48 @@ arrival.Cancel();Check(!arrival.Pending);
 var stable=new ArrivalGroundStability();
 Check(!stable.Ready(0,false)&&!stable.Ready(100,true)&&!stable.Ready(399,true)&&stable.Ready(400,true));
 Check(!stable.Ready(401,false)&&!stable.Ready(402,true)&&!stable.Ready(701,true)&&stable.Ready(702,true));
+// Independently cross-checked factual Level/EObj and selected upstream step
+// coordinates; fixtures are minimized records, not a bundled quest archive.
+// Quest 67771 "ただいま警備強化中！" (397/211): two distinct survey points.
+var wolf1=new QuestGuidePoint(397,211,new(334.802f,180.305f,442.239f),PreciseElevation:false,Radius:203);
+var wolf2=new QuestGuidePoint(397,211,new(440.012f,160.916f,342.067f),PreciseElevation:false,Radius:203);
+QuestGuidePoint[] wolfMarkers=[wolf1,wolf2];
+const string wolvesSurvey="""{"QuestSequence":[{"Sequence":1,"TerritoryId":397,"Steps":[{"DataId":2006869,"Position":[334.7981,186.11426,442.22168],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction","CompletionQuestVariablesFlags":[null,null,null,null,null,128]},{"DataId":2006870,"Position":[439.9939,165.45349,344.74695],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction","CompletionQuestVariablesFlags":[null,null,null,null,null,64]}]}]}""";
+byte[] Work(byte last)=>[0,0,0,0,0,last];
+bool WolfObject(uint id)=>id is 2006869 or 2006870;
+QuestSurveyResolution Wolf(QuestGuidePoint p,byte value)=>FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey,1,p,Work(value),WolfObject,wolfMarkers);
+var firstSurvey=Wolf(wolf1,0);var secondSurvey=Wolf(wolf2,0);
+Check(firstSurvey.State==QuestSurveyState.Pending&&firstSurvey.Point.EventObjectBaseId==2006869&&firstSurvey.Point.PreciseElevation&&firstSurvey.Point.Position.Y==186.11426f&&!firstSurvey.Point.IsArea&&firstSurvey.Point.AutoInteractBlocked);
+Check(secondSurvey.State==QuestSurveyState.Pending&&secondSurvey.Point.EventObjectBaseId==2006870&&secondSurvey.Point.Position.X==439.9939f&&secondSurvey.Point.AutoInteractBlocked);
+Check(Wolf(wolf1,128).State==QuestSurveyState.Completed&&!Wolf(wolf1,128).CanMove&&Wolf(wolf2,128).CanMove);
+Check(Wolf(wolf2,64).State==QuestSurveyState.Completed&&!Wolf(wolf2,64).CanMove&&Wolf(wolf1,64).CanMove);
+Check(!Wolf(wolf1,192).CanMove&&!Wolf(wolf2,192).CanMove);
+var nextWolf=FantasiaQuestGuideLogic.PickDestination(wolfMarkers.Where(p=>Wolf(p,128).CanMove).ToArray(),397,211,wolf1.Position);
+Check(nextWolf==wolf2); // even standing beside the completed site
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey,2,wolf1,Work(0),WolfObject,wolfMarkers).State==QuestSurveyState.None);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey,1,wolf1,Work(0),_=>false,wolfMarkers).State==QuestSurveyState.Unverified);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey,1,wolf1,null,WolfObject,wolfMarkers).State==QuestSurveyState.Unverified);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey.Replace("AfterInteraction","AutoOnEnterArea"),1,wolf1,Work(0),WolfObject,wolfMarkers).State==QuestSurveyState.None);
+var nearSameFloor=wolf1 with{Position=wolf1.Position+new Vector3(.5f,0,0),Map=999};
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey,1,wolf1,Work(0),WolfObject,[wolf1,nearSameFloor,wolf2]).State==QuestSurveyState.Unverified);
+
+// Quest 66764 "焼かれし者どもの浄化": 15-26y offsets, overlapping broad
+// markers and two sites tied to one marker. Nibble flags distinguish progress.
+var temper1=new QuestGuidePoint(146,23,new(-75.126f,-10.55f,-105.268f),PreciseElevation:false,Radius:203);
+var temper2=new QuestGuidePoint(146,23,new(-175.726f,-2.574f,-146.808f),PreciseElevation:false,Radius:204);
+QuestGuidePoint[] temperMarkers=[temper1,temper2,new(146,23,new(-160.083f,-2.961f,-50.128f),PreciseElevation:false,Radius:202),new(146,23,new(-36.578f,-7.079f,-2.388f),PreciseElevation:false,Radius:204)];
+const string temperedSurvey="""{"QuestSequence":[{"Sequence":1,"TerritoryId":146,"Steps":[{"DataId":2003167,"Position":[-88.06805,-2.7869687,-96.64889],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction","CompletionQuestVariablesFlags":[null,null,null,null,null,{"High":4}]},{"DataId":2003169,"Position":[-191.18036,3.6774292,-162.00513],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction","CompletionQuestVariablesFlags":[null,null,null,null,null,{"High":1}]},{"DataId":2003168,"Position":[-155.44366,3.8604736,-132.21948],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction","CompletionQuestVariablesFlags":[null,null,null,null,null,{"High":2}]}]}]}""";
+QuestSurveyResolution Temper(QuestGuidePoint p,byte value)=>FantasiaQuestCoordinates.ResolveSurveyJson(temperedSurvey,1,p,Work(value),id=>id is 2003167 or 2003168 or 2003169,temperMarkers);
+Check(Temper(temper1,0).Point.EventObjectBaseId==2003167); // >10y
+Check(Temper(temper1,64).State==QuestSurveyState.Completed);
+Check(Temper(temper2,0).State==QuestSurveyState.Unverified&&Temper(temper2,0).CanMove); // two incomplete sites, preserve area
+Check(Temper(temper2,16).State==QuestSurveyState.Pending&&Temper(temper2,16).Point.EventObjectBaseId==2003168&&Temper(temper2,16).Point.AutoInteractBlocked);
+Check(Temper(temper2,48).State==QuestSurveyState.Completed);
+// Quest 66754 "灰燼を成す者": exact single-step event object, no mask.
+var singleSurvey=new QuestGuidePoint(146,23,new(-268.526f,4.757f,-77.143f),EventObjectBaseId:2002931);
+const string singleJson="""{"QuestSequence":[{"Sequence":1,"TerritoryId":146,"Steps":[{"DataId":2002931,"Position":[-268.54352,4.7455444,-77.16492],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction"}]}]}""";
+var singleResolved=FantasiaQuestCoordinates.ResolveSurveyJson(singleJson,1,singleSurvey,Work(0),i=>i==2002931);
+Check(singleResolved.State==QuestSurveyState.Pending&&singleResolved.Point.AutoInteractBlocked);
+const string multiSurvey="""{"QuestSequence":[{"Sequence":1,"TerritoryId":146,"Steps":[{"DataId":2002931,"Position":[-268.54,4.74,-77.16],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction"},{"InteractionType":"WalkTo"}]}]}""";
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(multiSurvey,1,singleSurvey,Work(0),i=>i==2002931).State==QuestSurveyState.Unverified);
 Console.WriteLine($"PASS {n}/{n} quest, wind object identity, and single arrival interaction rules");

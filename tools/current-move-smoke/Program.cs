@@ -274,6 +274,25 @@ areaNav.StartFlag(areaRadius:42f);
 Check(areaNav.RealmActive&&!areaRealm.Precise&&areaRealm.Target==new Vector3(44,12,55)&&areaRealm.Policy?.AreaRadius==42f);
 areaNav.Cancel();
 areaNav.StartFlag();Check(areaRealm.Precise&&areaRealm.Policy?.AreaRadius==3f);areaNav.Cancel();
+// Preserve authored area XZ even if the backend floor snapped near the flag.
+areaRealm.Floor=new(44.5f,12,55.5f);
+var savedPosition=Service.ObjectTable.LocalPlayer!.Position;
+int areaArrivals=0;areaNav.Arrived+=()=>areaArrivals++;
+Service.ClientState.MapId=50;
+areaNav.StartFlag(areaRadius:42f);
+Check(areaRealm.Target==new Vector3(44,12,55));
+Service.ObjectTable.LocalPlayer.Position=new(85.9f,99,55); // horizontal edge inside; height is intentionally ignored
+areaRealm.Next.SetResult();areaNav.Update();
+Check(areaArrivals==1&&areaNav.Status.Contains("赤範囲内")&&!areaNav.Busy);
+areaNav.StartFlag(areaRadius:42f);
+Service.ObjectTable.LocalPlayer.Position=new(86.1f,12,55); // outside original (even if within snapped circle)
+areaRealm.Next.SetResult();areaNav.Update();
+Check(areaArrivals==1&&areaNav.Status.Contains("確認できません")&&!areaNav.Busy);
+areaNav.StartFlag(areaRadius:42f);
+Service.ClientState.MapId=51;Service.ObjectTable.LocalPlayer.Position=new(44,12,55);
+areaRealm.Next.SetResult();areaNav.Update();
+Check(areaArrivals==1&&areaNav.Status.Contains("確認できません"));
+Service.ClientState.MapId=50;Service.ObjectTable.LocalPlayer.Position=savedPosition;
 AgentMap.Markers[0]=new(){TerritoryId=11,MapId=51,XFloat=24,YFloat=52};
 int fallbackCalls=0;FantasiaFlag fallbackFlag=default;
 areaNav.RealmFailureFallback=flag=>{fallbackCalls++;fallbackFlag=flag;return "入口候補";};

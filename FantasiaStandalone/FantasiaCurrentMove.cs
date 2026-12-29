@@ -44,6 +44,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private bool _storyRealmStop,_storyPathStop,_realmStarting,_storySeen;
     private uint _storyGeneration;
     private uint _realmTerritory;
+    private (uint Map,Vector3 Center,float Radius)? _realmAreaArrival;
     private FantasiaFlag? _realmFailureFlag,_realmInitialFlag;
     internal Func<FantasiaFlag,string?>? RealmFailureFallback;
     internal Action? StopOtherMovement;
@@ -177,7 +178,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             catch(Exception e){Service.Logger.Debug(e,"Fantasia story route ownership");}
             if(_ownsPath){_storyPathStop=true;_ownsPath=false;}
             _interaction.Cancel();ClearSprint();
-            _realmFailureFlag=null;_realmInitialFlag=null;_questTarget=null;
+            _realmFailureFlag=null;_realmInitialFlag=null;_realmAreaArrival=null;_questTarget=null;
             _dismountUntil=0;_dismountGraceUntil=0;_realmDismount=false;_teleport=null;
             ForgetPlan();ForgetPending();_waitingMount=false;
             try{StopOtherMovement?.Invoke();}catch(Exception e){Service.Logger.Debug(e,"Fantasia story follow stop");}
@@ -580,13 +581,15 @@ internal sealed class FantasiaCurrentMove : IDisposable
             Vector3? resolved=null;
             try{if(IsCurrentMap(flag))resolved=_realm!.FlagFloor();}
             catch(Exception e){Service.Logger.Debug(e,"Fantasia MTR flag floor unavailable");}
-            var point=resolved??new Vector3(flag.X,0,flag.Z);
-            StartRealm(flag.Territory,point,!isArea&&resolved.HasValue,0,force,allowPaid,isArea?areaRadius:3f,flag);
+            // A snapped mesh floor can shift XZ by up to 0.75y. For a true
+            // horizontal area preserve the authored circle center exactly.
+            var point=isArea?new Vector3(flag.X,resolved?.Y??0,flag.Z):resolved??new Vector3(flag.X,0,flag.Z);
+            StartRealm(flag.Territory,point,!isArea&&resolved.HasValue,0,force,allowPaid,isArea?areaRadius:3f,flag,verifyArea:isArea);
         }
         catch(Exception e){Status="MTRの旗座標を取得できません。";Service.Logger.Debug(e,"Fantasia MTR flag");}
     }
 
-    private void StartRealm(uint territory,Vector3 point,bool precise,uint npc,bool force,bool allowPaid=true,float areaRadius=3f,FantasiaFlag? failureFlag=null)
+    private void StartRealm(uint territory,Vector3 point,bool precise,uint npc,bool force,bool allowPaid=true,float areaRadius=3f,FantasiaFlag? failureFlag=null,bool verifyArea=false)
     {
         if(RefuseStoryStart())return;
         if(!CanMove()||territory==0||!Finite(point)){Status="今の場所・状態では移動できません。";return;}
@@ -602,6 +605,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             var policy=new RealmMovePolicy(AutoMount||Mounted,PreferFlight,WantsDismount,allowPaid&&(AutoTeleport||force),Math.Clamp(TeleportMaxGil,0,99999),AutoSprint,float.IsFinite(areaRadius)&&areaRadius>0?areaRadius:3f,interactionRange);
             _realmPlayer=Service.PlayerState.ContentId;
             _realmTerritory=territory;
+            _realmAreaArrival=verifyArea&&failureFlag is {} areaFlag?(areaFlag.Map,point,areaRadius):null;
             _realmFailureFlag=failureFlag;
             _realmInitialFlag=GetFlag();
             uint generation=_storyGeneration;
@@ -614,7 +618,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         }
         catch(Exception e)
         {
-            _realmTask=null;_realmStarting=false;
+            _realmTask=null;_realmStarting=false;_realmAreaArrival=null;
             if(StoryBlocked()||_storyRealmStop){ProtectStory(true);return;}
             Status="MTRで移動を開始できません。MTR 2.0の有効化・状態を確認してください。";ApplyRealmFallback();_realmFailureFlag=null;Service.Logger.Debug(e,"Fantasia MTR start");
         }
@@ -631,6 +635,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         {Cancel("移動できない状態またはキャラクター変更のため中止しました。");return;}
         if(!route.IsCompleted)return;
         _realmTask=null;
+        var area=_realmAreaArrival;_realmAreaArrival=null;
         if(!route.IsCompletedSuccessfully)
         {
             var error=route.Exception?.GetBaseException();
@@ -643,7 +648,20 @@ internal sealed class FantasiaCurrentMove : IDisposable
         if(!Service.PlayerState.IsLoaded||Service.PlayerState.ContentId!=_realmPlayer||Service.ClientState.TerritoryType!=_realmTerritory)
         {Status="移動終了。目的地を確認してください。";ApplyRealmFallback();_realmFailureFlag=null;_interaction.Cancel();return;}
         _realmFailureFlag=null;
-        Status="目的地に到着しました。必要な操作は手動で行ってください。";
+        if(area is {} request)
+        {
+            var here=Service.ObjectTable.LocalPlayer?.Position;
+            float distance=here.HasValue&&Finite(here.Value)?
+                Vector2.Distance(new(here.Value.X,here.Value.Z),new(request.Center.X,request.Center.Z)):float.PositiveInfinity;
+            if(Service.ClientState.MapId!=request.Map||Service.Condition[ConditionFlag.BetweenAreas]||
+                !float.IsFinite(distance)||distance>request.Radius)
+            {
+                Status="MTRが移動終了しましたが、指定の地図・赤範囲内の到着を確認できません。手動で範囲を確認してください。";
+                _interaction.Cancel();return;
+            }
+            Status=$"赤範囲内に到着しました（中心まで{distance:0.0}y / 半径{request.Radius:0.0}y）。範囲内を手動で探索してください。";
+        }
+        else Status="目的地に到着しました。必要な操作は手動で行ってください。";
         ReportArrival();
         if(ProtectStory())return;
         if(WantsDismount&&Mounted&&Service.ObjectTable.LocalPlayer is {} player)
@@ -681,7 +699,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         if(!arrived)_interaction.Cancel();
         StopOtherMovement?.Invoke();
         ClearSprint();
-        _realmFailureFlag=null;
+        _realmFailureFlag=null;_realmAreaArrival=null;
         if(_realmTask is {} route)
         {
             // MTR Stop is scoped to the IPC caller.
