@@ -66,7 +66,14 @@ g.fantasiaInit = (zone:number,name:string,player:string,job:number,party:string)
 };
 g.fantasiaParty = (party:string)=>popup.party(JSON.parse(party));
 g.fantasiaReset = ()=>reset();
-g.fantasiaCombat = (combat:boolean)=>{popup.SetInCombat(combat);if(!combat){timers.clear();notices=[];timeline.SetInCombat(false);}};
+g.fantasiaCombat = (combat:boolean)=>{
+  popup.SetInCombat(combat);
+  if(!combat){timers.clear();notices=[];timeline.SetInCombat(false);return;}
+  // Actual game combat-entry transition is the standard upstream timeline sync.
+  // There is no ACT process: ACT-related fields are explicitly false.
+  const raw=`260|${new Date().toISOString()}|0|1|0|1|`;
+  timeline.OnNetLog({type:'LogLine',rawLine:raw,line:raw.split('|')});
+};
 g.fantasiaSnapshot = (json:string)=>{combatants=JSON.parse(json);};
 g.fantasiaLog = (raw:string)=>{const line=raw.split('|');currentAction=(line[0]==='20'||line[0]==='21'||line[0]==='22')?line[4]??'':'';const e:any={type:'LogLine',rawLine:raw,line};try{popup.OnNetLog(e);timeline.OnNetLog(e);}finally{currentAction='';}};
 g.fantasiaTick = (ms:number)=>{

@@ -10,6 +10,13 @@ Console.WriteLine(engine.Invoke("fantasiaInit",448,"Thordan","Test Healer",24,pa
 Console.WriteLine($"Init {sw.ElapsedMilliseconds}ms; RSS {System.Diagnostics.Process.GetCurrentProcess().WorkingSet64/1024/1024} MiB");
 engine.Invoke("fantasiaCombat",true);
 engine.Invoke("fantasiaTick",0);
+var timelineWait=System.Diagnostics.Stopwatch.StartNew();string timelineText="";
+while(timelineWait.Elapsed.TotalSeconds<3&&!timelineText.Contains("ThordanEX Ascalons Might")){
+    await Task.Delay(100);engine.Invoke("fantasiaTick",timelineWait.ElapsedMilliseconds);engine.Advanced.ProcessTasks();timelineText+=engine.Invoke("fantasiaDrain").AsString();
+}
+if(!timelineText.Contains("タンク範囲攻撃を避ける"))throw new Exception("real upstream timeline combat sync not executed");
+Console.WriteLine("PASS actual upstream timeline sync at combat start");
+engine.Invoke("fantasiaCombat",false);engine.Invoke("fantasiaReset");engine.Invoke("fantasiaTick",0);engine.Invoke("fantasiaCombat",true);
 engine.Invoke("fantasiaLog","20|2026-12-29T00:00:00.0000000+00:00|40000001|King Thordan|1485|Ancient Quaga|10000002|Test Tank|5.0|100|100|0|0|deadbeef");
 var result=engine.Invoke("fantasiaDrain").AsString(); Console.WriteLine(result); if(!result.Contains("全体攻撃"))throw new Exception("raidwide missing");
 engine.Invoke("fantasiaLog","20|2026-12-29T00:00:00.0000000+00:00|40000001|King Thordan|1487|Heavenly Heel|10000002|Test Tank|5.0|100|100|0|0|deadbeef");
