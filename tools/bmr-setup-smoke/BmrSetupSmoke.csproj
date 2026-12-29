@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../FantasiaStandalone/BmrPackage.cs" Link="BmrPackage.cs"/>
+    <Compile Include="../../FantasiaStandalone/BmrSetup.cs" Link="BmrSetup.cs"/>
+    <Compile Include="../../FantasiaStandalone/BmrDalamudReader.cs" Link="BmrDalamudReader.cs"/>
+  </ItemGroup>
+</Project>

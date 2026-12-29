@@ -14,6 +14,20 @@ internal sealed class BmrDalamudReader : IBmrHintReader
     private readonly ICallGateSubscriber<float> raid=Service.PluginInterface.GetIpcSubscriber<float>(Prefix+"Hints.NextRaidwideDamageIn");
     private readonly ICallGateSubscriber<float> tank=Service.PluginInterface.GetIpcSubscriber<float>(Prefix+"Hints.NextTankbusterDamageIn");
     public bool Available => version.HasFunction && duty.HasFunction && active.HasFunction && kind.HasFunction && player.HasFunction && global.HasFunction && raid.HasFunction && tank.HasFunction;
+    // Settings diagnostics use the very same eight public gates as combat.
+    internal IReadOnlyList<string> MissingEndpoints()
+    {
+        List<string> result=[];
+        if(!version.HasFunction)result.Add("ApiVersion");
+        if(!duty.HasFunction)result.Add("Modules.GetForDuty");
+        if(!active.HasFunction)result.Add("HasActiveModule");
+        if(!kind.HasFunction)result.Add("ActiveModuleType");
+        if(!player.HasFunction)result.Add("Hints.GetPlayerHints");
+        if(!global.HasFunction)result.Add("Hints.GetGlobalHints");
+        if(!raid.HasFunction)result.Add("Hints.NextRaidwideDamageIn");
+        if(!tank.HasFunction)result.Add("Hints.NextTankbusterDamageIn");
+        return result;
+    }
     public (int,int) ApiVersion()=>version.InvokeFunc();
     public string GetForDuty(uint cfc)=>duty.InvokeFunc(cfc);
     public bool HasActiveModule()=>active.InvokeFunc();

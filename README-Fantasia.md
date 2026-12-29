@@ -1,4 +1,11 @@
-# Fantasia 0.12.44.0
+# Fantasia 0.12.45.0
+
+## 0.12.45.0 — BMR互換版の取得・登録案内
+- /fantasia → 攻略 → 「互換BMRをダウンロード・準備」で、Fantasia用の非公式BMR 7.5.8.39 IPC preview 1を固定GitHubリリースから取得。配布ZIPのサイズ・SHA-256、10ファイル全ての名前・サイズ・SHA-256を照合し、Fantasiaの専用フォルダーへ展開します（約19.1 MiB / 展開約110 MiB）。
+- 通常版を既にインストールしている場合は設定をバックアップし、通常版を無効化、必要に応じてアンインストールしてください。通常版と互換版は同じプラグインIDなので同時起動できません。
+- 「DLLパスをコピーしてDalamud設定を開く」→ 実験的機能 / Experimental → 開発者モード / Enable Developer Mode を自分で有効化 → Dev Plugin Locations の最下段へパス貼り付け → ＋ → 保存。インストール済み一覧で互換版を有効化。開発者モードは他のプラグインの動作にも影響することがあるため、設定変更は手動です。Dalamud API 15の公開APIには他プラグインのインストール・有効化機能がないため最終登録は手動です。Fantasiaは既存のファイル・登録・設定を上書き・解除しません。別途BMR側で自動戦闘・自動操作を無効化し、不要なHUD・レーダーを非表示にできます。
+- 取得済みの場合はネットワークを使わず再利用します。変更・破損したファイルは上書きせずエラーで停止し、登録への案内を止めます。登録を解除してゲームを終了し、専用フォルダーを別名で保管すれば再取得できます。
+- 接続の有無・API 1.x・必要な8つのAPIの不足を攻略タブの先頭に表示。BMR未導入・非互換でも探索と静的攻略メモ・通知プレビューは利用できます。実際のゲーム内登録操作は未検証です。
 
 ## 0.12.44.0 — 到着後の自動インタラクト修正
 - MTRが正常到着しても、NPCとの中心距離4.5yの固定判定で話しかけられない問題を修正。ゲーム本来のインタラクト可否を使い、同じ選択対象・同一階層・非戦闘・同一地図を確認して1回だけ実行します。
@@ -22,8 +29,8 @@
 
 ### 初回導入（BMR互換プレビュー）
 1. 本体は従来のFantasiaと同じプラグイン名・設定フォルダです。旧設定とBMRの設定をバックアップしてください。
-2. [互換BMRプレビュー](https://github.com/yachtida/bossmodreborn/releases/tag/fantasia-readonly-7_5_8_39-preview1)（CIで正常に公開された後に利用可能）から **BossModReborn-7.5.8.39-fantasia-readonly-preview.1.zip** をWindows上の専用フォルダに展開。
-3. 既存Boss Mod Rebornを無効化し、必要に応じて公式版をアンインストール。公式版と同一InternalNameのため、2つを同時にロードしたりDLLだけ上書きしたりしない。 /xlsettings → Experimental → Dev Plugin Locations に展開先の **BossModReborn.dll** を登録。
+2. [互換BMRプレビュー](https://github.com/yachtida/bossmodreborn/releases/tag/fantasia-readonly-7_5_8_39-preview1)（取得ボタンを利用しない手動手順の場合）から **BossModReborn-7.5.8.39-fantasia-readonly-preview.1.zip** をWindows上の専用フォルダに展開。
+3. 既存Boss Mod Rebornを無効化し、必要に応じて公式版をアンインストール。公式版と同一InternalNameのため、2つを同時にロードしたりDLLだけ上書きしたりしない。 /xlsettings → Experimental → Enable Developer Mode → Dev Plugin Locations に展開先の **BossModReborn.dll** を登録。
 4. /bmr で互換版を確認し、BMR側の自動戦闘・自動操作機能は自分で無効化。BMRのボス判定を有効にしたまま、レーダーや既存ヒントウィンドウだけ非表示に設定するとFantasia以外の重複表示を防げます。互換版の設定手順は[専用README](https://github.com/yachtida/bossmodreborn/blob/fantasia-readonly-ipc/7.5.8.39/README-Fantasia-IPC.md)を参照。
 5. 新しいFantasiaをインストールし、/fantasia の攻略タブで「BMR接続済み」を確認。コンテンツに入り、通知の出るボスで表示を確認してください。未対応戦闘は状態表示のみ、独自推測はありません。
 6. 問題があれば互換版のdev plugin登録を解除し、公式版を再インストールしてバックアップ設定を復元できます。Fantasiaを単独利用する場合は戦闘通知をOFFにしても、CF攻略メモなどは使用できます。
@@ -290,4 +297,4 @@ FF14がDInputで操作できない環境には、[OpenController](https://github
 
 
 ### 戦闘通知の接続状態
-攻略タブではBMRの接続状態を確認できます。BMRの導入は独立で、対応ヒントIPCがない古い安定版でも探索・CF攻略メモは従来どおり使用できます。
+攻略タブの先頭でBMRの接続状態と不足APIを確認・互換版ファイルの取得と登録案内ができます。BMRが接続されていなくても探索・CF攻略メモ・通知プレビューは従来どおり使用できます。

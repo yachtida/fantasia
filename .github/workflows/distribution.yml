@@ -10,7 +10,7 @@ on:
       version:
         description: 'Assembly version (four numbers)'
         required: true
-        default: '0.12.44.0'
+        default: '0.12.45.0'
 permissions:
   contents: write
 concurrency:
@@ -20,7 +20,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.12.44.0' }}
+      VERSION: ${{ inputs.version || '0.12.45.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -77,6 +77,7 @@ jobs:
           dotnet run --project tools/quest-guide-smoke/QuestGuideSmoke.csproj
           dotnet run --project tools/gear-smoke/GearSmoke.csproj
           dotnet run --project tools/duty-guide/Smoke/DutyGuideSmoke.csproj
+          dotnet run -c Release --project tools/bmr-setup-smoke
           dotnet run -c Release --project tools/bmr-ipc-smoke -- tools/bmr-ipc-smoke/bmr-v7.5.8.39-aery.jsonl
           dotnet run -c Release --project tools/battle-preview-smoke
           dotnet run -c Release --project tools/bmr-ja-smoke

@@ -30,6 +30,7 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly FantasiaNativeFinder _nativeFinder;
     private readonly FantasiaQuestionable _questionable;
     private readonly FantasiaDutyGuide _dutyGuide;
+    private readonly BmrSetup _bmrSetup;
     private bool _open;
     private string _settingsWarning="";
     private readonly FantasiaHud _hud;
@@ -51,6 +52,7 @@ internal sealed class FantasiaSuite : IDisposable
     {
         _pi = pi;
         _navPatch=new(pi);
+        _bmrSetup=new(pi);
         _path = Path.Combine(pi.ConfigDirectory.FullName, "fantasia-options.json");
         try { _config = FantasiaConfigStore.Load(_path); }
         catch(Exception e)
@@ -244,7 +246,7 @@ internal sealed class FantasiaSuite : IDisposable
     {
         // While loading only the explicitly enabled, confirmed-duty memo may bypass UI hiding.
         if(_dutyGuide.WantsLoadingMemo){_dutyGuide.Draw();return;}
-        if(!_open){_guidePreview=0;_dutyGuide.StopPreview(PreviewOrigin.Settings);}
+        if(!_open){_guidePreview=0;_dutyGuide.StopPreview(PreviewOrigin.Settings);_bmrSetup.CloseTab();}
         _dutyGuide.Draw(_guidePreview,_nativeFinder.SuppressOverlay,_nativeFinder.SuppressOverlay&&_nativeFinder.IsOpen);
         DrawCombatHud();
         _crossbars.Draw();
@@ -264,6 +266,7 @@ internal sealed class FantasiaSuite : IDisposable
                 {
                     guideTabDrawn=true;
                     var dirty = ImGui.Checkbox("日本語ギミック通知", ref _config.Hints);
+                    _bmrSetup.Draw();
                     dirty |= ImGui.Checkbox("突入時の攻略メモ（CF選択時は手動）",ref _config.FinderGuide);
                     dirty |= ImGui.Checkbox("CF攻略メモをネイティブUIで表示",ref _config.FinderNativeWindow);
                     if(ImGui.SmallButton(_nativeFinder.IsOpen?"ネイティブ攻略メモを閉じる":"ネイティブ攻略メモを開く"))_nativeFinder.Toggle();
@@ -397,7 +400,7 @@ internal sealed class FantasiaSuite : IDisposable
         }
         ImGui.End();
         if(!_open)_guidePreview=0;
-        if(!guideTabDrawn||!_open)_dutyGuide.StopPreview(PreviewOrigin.Settings);
+        if(!guideTabDrawn||!_open){_dutyGuide.StopPreview(PreviewOrigin.Settings);_bmrSetup.CloseTab();}
     }
     private static bool EditColor(string label,ref uint rgba)
     {
@@ -493,6 +496,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyCompleted -= DutyCompleted;
         Service.ClientState.TerritoryChanged -= TerritoryChanged;
         Service.CommandManager.RemoveHandler("/fantasia");
+        _bmrSetup.Dispose();
         _dutyGuide.Dispose();
         _hud.Dispose();
         _partyFollow.Dispose();

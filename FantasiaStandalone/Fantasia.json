@@ -3,7 +3,7 @@
   "Name": "Fantasia",
   "InternalName": "Fantasia",
   "RepoUrl": "",
-  "Description": "日本語対応の攻略・操作支援ツール。戦闘通知にはヒントIPC対応のBoss Mod Rebornが必要。探索・攻略メモは単独利用可。",
+  "Description": "日本語対応の攻略・操作支援ツール。戦闘通知にはヒントIPC対応のBoss Mod Rebornが必要（互換版の取得・登録案内を内蔵）。探索・攻略メモは単独利用可。",
   "ApplicableVersion": "any",
   "Tags": [
     "combat",
