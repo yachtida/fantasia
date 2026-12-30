@@ -47,6 +47,7 @@ internal sealed class FantasiaDutyGuide: IDisposable
     private readonly DutyGuideProgress _progress=new();
     private readonly DutyEntryMemo _entryMemo=new();
     private readonly EntryAttackObserver _entryAttack=new();
+    internal bool ObserveCombatLog(FantasiaCombatLog? log)=>_entryAttack.ObserveCombatLog(log);
     private uint _attackDuty;
     private DutyMemoView _memoView;
     private readonly Dictionary<uint,string> _dutyNames=[];

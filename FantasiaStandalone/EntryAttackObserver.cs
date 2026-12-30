@@ -6,13 +6,19 @@ using System.Threading;
 namespace Fantasia;
 
 // Read-only observation of server-confirmed action effects. Original processing is
-// always called with all arguments untouched. No hooks if the option is never used.
+// always called with all arguments untouched. One receiver shared by entry-memo detection and the optional local combat log.
 internal sealed unsafe class EntryAttackObserver:IDisposable
 {
     private Hook<ActionEffectHandler.Delegates.Receive>? _hook;
     private uint _armedEntity;
     private int _attack;
     private bool _failed;
+    private FantasiaCombatLog? _combatLog;
+    public bool ObserveCombatLog(FantasiaCombatLog? log)
+    {
+        _combatLog=log;
+        return log!=null&&EnsureHook();
+    }
     public void Arm(uint entity)
     {
         if(entity!=0&&EnsureHook())Volatile.Write(ref _armedEntity,entity);
@@ -38,6 +44,7 @@ internal sealed unsafe class EntryAttackObserver:IDisposable
     {
         try
         {
+            _combatLog?.ObserveAction(casterEntityId,header,effects,targetEntityIds);
             uint id=Volatile.Read(ref _armedEntity);
             if(id!=0&&casterEntityId==id&&header!=null&&effects!=null&&header->NumTargets<=32)
             {
@@ -52,5 +59,5 @@ internal sealed unsafe class EntryAttackObserver:IDisposable
     }
     public bool TakeAttack()=>Interlocked.Exchange(ref _attack,0)!=0;
     public void Disarm(){Volatile.Write(ref _armedEntity,0);Interlocked.Exchange(ref _attack,0);}
-    public void Dispose(){Disarm();_hook?.Dispose();_hook=null;}
+    public void Dispose(){_combatLog=null;Disarm();_hook?.Dispose();_hook=null;}
 }

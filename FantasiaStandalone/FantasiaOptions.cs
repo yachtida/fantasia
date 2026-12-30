@@ -8,6 +8,7 @@ public sealed class FantasiaOptions
     public int CrossbarX=50;
     public int CrossbarY=68;
     public int CrossbarBackground=45;
+    public bool CombatLog = true;
     public bool Hints = true;
     public bool ShowGlobalHints=true;
     public bool ShowMechanicHints=true;
