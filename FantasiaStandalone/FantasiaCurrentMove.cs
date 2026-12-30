@@ -14,6 +14,7 @@ internal interface IFantasiaRealm
     bool Busy { get; }
     bool Owned { get; }
     bool Moving { get; }
+    string? NavigationStatus { get; }
     Vector3? FlagFloor();
     Task Start(uint territory,Vector3 point,bool precise,uint npc,RealmMovePolicy policy);
     void Stop();
@@ -69,6 +70,8 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private CancellationTokenSource? _planCancellation;
     internal const int ComparisonBudgetMs=5000;
     private readonly Func<long> _planClock;
+    private readonly Func<StoryEventEvidence>? _readStoryEvent;
+    private StoryEventKind _confirmedTransport;
     private FantasiaFlag _planFlag;
     private Vector3 _planOrigin,_planTarget;
     private bool _planFly,_planExplicit;
@@ -81,8 +84,8 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private readonly List<(FantasiaCrystal Crystal,float Distance)> _planMeasured=[];
     public string TeleportDecision {get;private set;}="";
     public bool PlanningTeleport=>_planTask!=null;
-    public FantasiaCurrentMove(IFantasiaTeleportService? teleportService=null,Func<long>? planClock=null,IFantasiaRealm? realm=null)
-    {_teleportService=teleportService;_planClock=planClock??(()=>Environment.TickCount64);_realm=realm;}
+    public FantasiaCurrentMove(IFantasiaTeleportService? teleportService=null,Func<long>? planClock=null,IFantasiaRealm? realm=null,Func<StoryEventEvidence>? readStoryEvent=null)
+    {_teleportService=teleportService;_planClock=planClock??(()=>Environment.TickCount64);_realm=realm;_readStoryEvent=readStoryEvent;}
     private Task<List<Vector3>>? _pending;
     private bool _waitingMount, _mountAttempted, _fly;
     private const uint MountRoulette = 9, DismountAction = 23;
@@ -136,15 +139,59 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private bool MovementBusy => RealmActive || _dismountUntil!=0 || PlanningTeleport || WaitingTeleport || _waitingMount || _pending != null || _ownsPath;
     public bool Busy => MovementBusy||_interaction.Pending||_storyRealmStop||_storyPathStop;
 
-    // BetweenAreas alone is normal for MTR travel and must not cancel a route.
-    // A real story/cutscene/quest event wins even when loading overlaps it.
+    // BetweenAreas alone is normal for both backends. Only an ambiguous
+    // OccupiedInQuestEvent with independently verified MTR transport evidence
+    // may be exempted. A true movie/cutscene always wins.
     internal static bool StoryCondition(ConditionFlag flag)=>flag is
         ConditionFlag.WatchingCutscene or ConditionFlag.WatchingCutscene78 or
         ConditionFlag.OccupiedInCutSceneEvent or ConditionFlag.OccupiedInQuestEvent;
-    private static bool StoryBlocked()=>Service.Condition[ConditionFlag.WatchingCutscene]||
+    private static bool RawStoryBlocked()=>Service.Condition[ConditionFlag.WatchingCutscene]||
         Service.Condition[ConditionFlag.WatchingCutscene78]||
         Service.Condition[ConditionFlag.OccupiedInCutSceneEvent]||
         Service.Condition[ConditionFlag.OccupiedInQuestEvent];
+
+    private bool StoryBlocked()=>StoryDecision(null,out _);
+
+    private bool StoryDecision(ConditionFlag? rising,out string reason)
+    {
+        bool Set(ConditionFlag flag)=>rising==flag||Service.Condition[flag];
+        ConditionFlag? hard=Set(ConditionFlag.WatchingCutscene)?ConditionFlag.WatchingCutscene:
+            Set(ConditionFlag.WatchingCutscene78)?ConditionFlag.WatchingCutscene78:
+            Set(ConditionFlag.OccupiedInCutSceneEvent)?ConditionFlag.OccupiedInCutSceneEvent:null;
+        if(hard.HasValue){_confirmedTransport=StoryEventKind.Unknown;reason=hard.Value.ToString();return true;}
+        if(!Set(ConditionFlag.OccupiedInQuestEvent))
+        {_confirmedTransport=StoryEventKind.Unknown;reason="";return false;}
+        string? phase=null;StoryEventEvidence evidence=default;
+        try
+        {
+            bool owns=(_realmTask!=null||_realmStarting)&&_realm?.Available==true&&_realm.Owned;
+            if(owns)
+            {
+                phase=_realm!.NavigationStatus;
+                evidence=_readStoryEvent?.Invoke()??default;
+                if(FantasiaTravelStoryPolicy.TryTransport(true,phase,evidence,
+                    Service.Condition[ConditionFlag.BetweenAreas]||Service.Condition[ConditionFlag.BetweenAreas51],
+                    Service.Condition[ConditionFlag.UsingChocoboTaxi],_confirmedTransport,out var transport))
+                {_confirmedTransport=transport;reason=phase??"";return false;}
+            }
+        }
+        catch(Exception e){Service.Logger.Debug(e,"Fantasia transport event evidence unavailable");}
+        _confirmedTransport=StoryEventKind.Unknown;
+        reason=$"OccupiedInQuestEvent / MTR:{phase??"未確認"} / {evidence.Describe}";
+        return true;
+    }
+
+    // Called at the actual condition edge (including a transient that may
+    // disappear before the next frame). Do not force-stop a verified menu.
+    internal void OnStoryConditionChanged(ConditionFlag flag,bool value)
+    {
+        if(!value)
+        {if(flag==ConditionFlag.OccupiedInQuestEvent)_confirmedTransport=StoryEventKind.Unknown;return;}
+        if(!StoryCondition(flag))return;
+        if(StoryDecision(flag,out var reason))ProtectStory(true,reason);
+        else if(flag==ConditionFlag.OccupiedInQuestEvent)
+            Status=$"MTRの通常交通イベントを確認。移動を継続しています（{reason}）。";
+    }
 
     internal bool StoryProtected=>_storySeen||_storyRealmStop||_storyPathStop||StoryBlocked();
 
@@ -158,12 +205,14 @@ internal sealed class FantasiaCurrentMove : IDisposable
     // Called from ConditionChange at the rising edge AND before every navigation
     // update. All local continuations are invalidated before asking any backend
     // to stop, so a stop failure or late successful task cannot resume a route.
-    internal bool ProtectStory(bool immediate=false)
+    internal bool ProtectStory(bool immediate=false,string? immediateReason=null)
     {
-        bool blocking=immediate||StoryBlocked();
+        bool blocking=StoryDecision(null,out var reason)||immediate;
+        if(immediateReason!=null)reason=immediateReason;
         bool wasPending=_storyRealmStop||_storyPathStop;
         if(blocking)
         {
+            _confirmedTransport=StoryEventKind.Unknown;
             if(!_storySeen){_storySeen=true;_storyGeneration++;}
             bool affected=MovementBusy||_interaction.Armed||_realmStarting||wasPending;
             if(_realmTask is {} route)
@@ -183,7 +232,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             _dismountUntil=0;_dismountGraceUntil=0;_realmDismount=false;_teleport=null;
             ForgetPlan();ForgetPending();_waitingMount=false;
             try{StopOtherMovement?.Invoke();}catch(Exception e){Service.Logger.Debug(e,"Fantasia story follow stop");}
-            if(affected)Status="ムービー・クエストイベントを検出したため、移動と自動インタラクトを中止しました。";
+            if(affected)Status="ムービー・クエストイベントを検出したため、移動と自動インタラクトを中止しました。"+(reason.Length>0?$"（{reason}）":"");
         }
         else _storySeen=false;
 
@@ -213,7 +262,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private static bool CanMove(bool continueCombat=false) => Service.PlayerState.IsLoaded && Service.ObjectTable.LocalPlayer != null &&
         !Service.ClientState.IsPvP && !Service.Condition[ConditionFlag.Unconscious] && (continueCombat || !Service.Condition[ConditionFlag.InCombat]) &&
         !Service.Condition[ConditionFlag.BoundByDuty] && !Service.Condition[ConditionFlag.BetweenAreas] &&
-        !StoryBlocked() && !Service.Condition[ConditionFlag.Diving];
+        !RawStoryBlocked() && !Service.Condition[ConditionFlag.Diving];
     private bool SameContext() => CanMove(ContinueInCombat) && _territory == Service.ClientState.TerritoryType &&
         _player == Service.PlayerState.ContentId;
     private static bool Finite(Vector3 p) => float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z);
@@ -642,7 +691,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         {
             var error=route.Exception?.GetBaseException();
             if(error!=null)Service.Logger.Debug(error,"Fantasia MTR route");
-            Status=route.IsCanceled?"MTRの移動を中止しました。":"MTRで到達できませんでした。MTR側の経路詳細を確認してください。";
+            Status=route.IsCanceled?"MTRから経路キャンセルが返りました（Fantasiaのムービー保護による中止ではありません）。MTR側の経路詳細を確認してください。":"MTRで到達できませんでした。MTR側の経路詳細を確認してください。";
             if(!route.IsCanceled)ApplyRealmFallback();
             _realmFailureFlag=null;_interaction.Cancel();
             return;
@@ -715,7 +764,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         if(!arrived)_interaction.Cancel();
         StopOtherMovement?.Invoke();
         ClearSprint();
-        _realmFailureFlag=null;_realmAreaArrival=null;_realmExactGoal=null;
+        _realmFailureFlag=null;_realmAreaArrival=null;_realmExactGoal=null;_confirmedTransport=StoryEventKind.Unknown;
         if(_realmTask is {} route)
         {
             // MTR Stop is scoped to the IPC caller.

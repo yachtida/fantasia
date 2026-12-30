@@ -471,6 +471,115 @@ Service.Condition[ConditionFlag.BetweenAreas]=false;
 cinema.Update();cinema.Update();
 Check(!cinema.Busy&&cinemaRealm.Starts==1&&movieArrivals==0&&!cinema.StoryProtected); // never resume
 
+// Reproduction of the user's 3-leg route (walking -> UseAethernet ->
+// walking): MTR itself waits for OccupiedInQuestEvent with a crystal
+// target. The real condition-edge entry and frame path must not stop it.
+var transportRealm=new FakeRealm(){NavigationStatus="Walking"};
+StoryEventEvidence travelEvidence=default;
+var transportNav=new FantasiaCurrentMove(realm:transportRealm,readStoryEvent:()=>travelEvidence){AutoInteract=true,AutoMount=false,AutoSprint=false};
+int transportArrival=0,transportInteraction=0;
+transportNav.Arrived+=()=>transportArrival++;
+transportNav.QuestMove(()=>{transportInteraction++;return new(ArrivalInteractionOutcome.Sent,"sent");},
+    ()=>transportNav.TryStartQuest(10,dest,true,1012251,50));
+transportRealm.NavigationStatus="UseAethernet";
+travelEvidence=new(Target:StoryEventKind.Aethernet); // actual source crystal, native event attaching
+Service.Condition[ConditionFlag.OccupiedInQuestEvent]=true;
+transportNav.OnStoryConditionChanged(ConditionFlag.OccupiedInQuestEvent,true);
+Check(transportNav.RealmActive&&transportRealm.Stopped==0&&!transportNav.StoryProtected&&transportNav.Status.Contains("通常交通"));
+transportNav.Update();
+Check(transportNav.RealmActive&&transportRealm.Stopped==0&&transportArrival==0&&transportInteraction==0);
+// Opening the real event, then changing area can unload the old target.
+travelEvidence=new(First:StoryEventKind.Aethernet,Target:StoryEventKind.Aethernet);
+transportNav.Update();Check(transportNav.RealmActive&&transportRealm.Stopped==0);
+transportRealm.NavigationStatus="WaitingForTerritory";travelEvidence=default;
+Service.Condition[ConditionFlag.BetweenAreas51]=true;
+transportNav.Update();Check(transportNav.RealmActive&&transportRealm.Stopped==0);
+Service.Condition[ConditionFlag.OccupiedInQuestEvent]=false;
+transportNav.OnStoryConditionChanged(ConditionFlag.OccupiedInQuestEvent,false);
+Service.Condition[ConditionFlag.BetweenAreas51]=false;transportRealm.NavigationStatus="Walking";
+transportRealm.Next.SetResult();transportNav.Update();Thread.Sleep(220);transportNav.Update();
+Check(transportArrival==1&&transportInteraction==1&&transportRealm.Starts==1&&transportRealm.Stopped==0);
+
+// Hard movie flags are unconditional even if the current route command
+// and native event are indisputably transport, including overlapping load.
+// They are processed synchronously through the same production edge method.
+foreach(var hard in new[]{ConditionFlag.WatchingCutscene,ConditionFlag.WatchingCutscene78,ConditionFlag.OccupiedInCutSceneEvent})
+{
+    transportRealm.NavigationStatus="Walking";travelEvidence=default;
+    transportNav.QuestMove(()=>{transportInteraction++;return new(ArrivalInteractionOutcome.Sent,"sent");},
+        ()=>transportNav.TryStartQuest(10,dest,true,1012251,50));
+    transportRealm.NavigationStatus="UseAethernet";
+    travelEvidence=new(First:StoryEventKind.Aethernet,Target:StoryEventKind.Aethernet);
+    Service.Condition[ConditionFlag.OccupiedInQuestEvent]=true;
+    transportNav.OnStoryConditionChanged(ConditionFlag.OccupiedInQuestEvent,true);
+    Service.Condition[ConditionFlag.BetweenAreas]=true;
+    int previousStops=transportRealm.Stopped,previousStarts=transportRealm.Starts;
+    // An edge may be delivered just before the service's snapshot is updated.
+    transportNav.OnStoryConditionChanged(hard,true);
+    Check(transportRealm.Stopped==previousStops+1&&!transportNav.RealmActive&&transportNav.Status.Contains(hard.ToString())&&transportInteraction==1);
+    Service.Condition[hard]=true;transportNav.Update();
+    Service.Condition[hard]=false;Service.Condition[ConditionFlag.OccupiedInQuestEvent]=false;
+    transportNav.OnStoryConditionChanged(ConditionFlag.OccupiedInQuestEvent,false);
+    Service.Condition[ConditionFlag.BetweenAreas]=false;travelEvidence=default;
+    transportNav.Update();transportNav.Update();
+    Check(!transportNav.Busy&&transportRealm.Starts==previousStarts&&transportArrival==1&&transportInteraction==1);
+}
+
+// A story scene may replace the transport interaction while the quest flag
+// remains set: every frame must re-evaluate actual native event evidence.
+transportRealm.NavigationStatus="Walking";transportNav.TryStartQuest(10,dest,true,1012251);
+transportRealm.NavigationStatus="UseAethernet";
+Service.Condition[ConditionFlag.OccupiedInQuestEvent]=true;travelEvidence=new(Target:StoryEventKind.Aethernet);
+transportNav.OnStoryConditionChanged(ConditionFlag.OccupiedInQuestEvent,true);
+Check(transportNav.RealmActive);
+travelEvidence=new(First:StoryEventKind.Other,Target:StoryEventKind.Aethernet,TalkVisible:true);
+int priorStops=transportRealm.Stopped;transportNav.Update();
+Check(!transportNav.RealmActive&&transportRealm.Stopped==priorStops+1&&transportNav.Status.Contains("OccupiedInQuestEvent"));
+Service.Condition[ConditionFlag.OccupiedInQuestEvent]=false;
+transportNav.OnStoryConditionChanged(ConditionFlag.OccupiedInQuestEvent,false);transportNav.Update();
+
+// Normal physically confirmed Warp/Porter/Teleport menu contexts must
+// survive their own QuestEvent flag; an unverified Talk page never does.
+foreach(var (phase,kind) in new[]{("UseWarp",StoryEventKind.Warp),("UseChocoboPorter",StoryEventKind.ChocoboPorter),("Teleporting",StoryEventKind.Aethernet)})
+{
+    transportRealm.NavigationStatus="Walking";travelEvidence=default;transportNav.TryStartQuest(10,dest,true,1012251);
+    transportRealm.NavigationStatus=phase;travelEvidence=new(First:kind,Target:kind,TalkVisible:true);
+    Service.Condition[ConditionFlag.OccupiedInQuestEvent]=true;
+    int transportStops=transportRealm.Stopped;transportNav.OnStoryConditionChanged(ConditionFlag.OccupiedInQuestEvent,true);transportNav.Update();
+    Check(transportNav.RealmActive&&transportRealm.Stopped==transportStops);
+    Service.Condition[ConditionFlag.OccupiedInQuestEvent]=false;
+    transportNav.OnStoryConditionChanged(ConditionFlag.OccupiedInQuestEvent,false);transportNav.Cancel();
+}
+foreach(var (phase,evidence) in new (string?,StoryEventEvidence)[]{
+    ("Walking",new(Target:StoryEventKind.Aethernet)),
+    (null,new(Target:StoryEventKind.Aethernet)),
+    ("UseAethernet",new(Target:StoryEventKind.Aethernet,TalkVisible:true)),
+    ("UseWarp",new(First:StoryEventKind.Warp,TalkVisible:true)),
+    ("UseChocoboPorter",new(First:StoryEventKind.ChocoboPorter,Target:StoryEventKind.Other)),
+    ("UseAethernet",new(First:StoryEventKind.Other,Target:StoryEventKind.Aethernet)),
+    ("UseWarp",new(First:StoryEventKind.Other,Target:StoryEventKind.Warp)),
+    ("UseChocoboPorter",new(First:StoryEventKind.ChocoboPorter,Second:StoryEventKind.Other,Target:StoryEventKind.ChocoboPorter)),
+    ("UseAethernet",new(First:StoryEventKind.Warp,Target:StoryEventKind.Aethernet)),
+    ("UseAethernet",default)})
+{
+    transportRealm.NavigationStatus="Walking";travelEvidence=default;transportNav.TryStartQuest(10,dest,true,1012251);
+    int transportStops=transportRealm.Stopped;transportRealm.NavigationStatus=phase;travelEvidence=evidence;
+    Service.Condition[ConditionFlag.OccupiedInQuestEvent]=true;
+    transportNav.OnStoryConditionChanged(ConditionFlag.OccupiedInQuestEvent,true);
+    Check(!transportNav.RealmActive&&transportRealm.Stopped==transportStops+1&&transportNav.Status.Contains("OccupiedInQuestEvent"));
+    Service.Condition[ConditionFlag.OccupiedInQuestEvent]=false;
+    transportNav.OnStoryConditionChanged(ConditionFlag.OccupiedInQuestEvent,false);transportNav.Update();
+}
+// No matching method/ownership must not relax protection. A transport
+// exception belongs to this route and only this uninterrupted flag.
+Check(!FantasiaTravelStoryPolicy.TryTransport(false,"UseAethernet",new(Target:StoryEventKind.Aethernet),false,false,StoryEventKind.Unknown,out _));
+Check(!FantasiaTravelStoryPolicy.TryTransport(true,"WaitingForTerritory",default,true,false,StoryEventKind.Unknown,out _));
+Check(FantasiaTravelStoryPolicy.TryTransport(true,"UseChocoboPorter",default,false,true,StoryEventKind.ChocoboPorter,out _));
+transportRealm.NavigationStatus="Walking";travelEvidence=default;transportNav.TryStartQuest(10,dest,true,1012251);
+transportRealm.Next.SetCanceled();transportNav.Update();
+Check(!transportNav.Busy&&transportNav.Status.Contains("ムービー保護による中止ではありません"));
+transportNav.Dispose();
+
 // Another plugin's own MTR route must not be stopped just because IsPathing is true.
 var otherCinemaRealm=new FakeRealm(){ExternalBusy=true};
 var otherCinema=new FantasiaCurrentMove(realm:otherCinemaRealm);
@@ -603,6 +712,7 @@ sealed class FakeTeleport:IFantasiaTeleportService
 sealed class FakeRealm:IFantasiaRealm
 {
     public bool Available{get;set;}=true;
+    public string? NavigationStatus{get;set;}
     public bool ExternalBusy;
     public bool Busy=>ExternalBusy||Owned;
     public bool ResidualOwned,DeferOwnership,IgnoreStop,FailStop;

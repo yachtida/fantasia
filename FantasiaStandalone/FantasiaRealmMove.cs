@@ -26,6 +26,7 @@ internal sealed class FantasiaRealmMove : IFantasiaRealm
     private readonly ICallGateSubscriber<int> version=Service.PluginInterface.GetIpcSubscriber<int>("MappingTheRealm.ApiVersion");
     private readonly ICallGateSubscriber<bool> busy=Service.PluginInterface.GetIpcSubscriber<bool>("MappingTheRealm.IsPathing");
     private readonly ICallGateSubscriber<bool> moving=Service.PluginInterface.GetIpcSubscriber<bool>("MappingTheRealm.IsMoving");
+    private readonly ICallGateSubscriber<string> navigationStatus=Service.PluginInterface.GetIpcSubscriber<string>("MappingTheRealm.GetNavigationStatus");
     private readonly ICallGateSubscriber<bool> owned=Service.PluginInterface.GetIpcSubscriber<bool>("MappingTheRealm.IsPathingForCaller");
     private readonly ICallGateSubscriber<Vector3?> floor=Service.PluginInterface.GetIpcSubscriber<Vector3?>("MappingTheRealm.GetMapFlagPosition");
     private readonly ICallGateSubscriber<uint,Vector3,RouteOptions,Task> pointRoute=Service.PluginInterface.GetIpcSubscriber<uint,Vector3,RouteOptions,Task>("MappingTheRealm.PathTo");
@@ -37,6 +38,7 @@ internal sealed class FantasiaRealmMove : IFantasiaRealm
     public bool Busy=>busy.InvokeFunc();
     public bool Owned=>owned.InvokeFunc();
     public bool Moving=>moving.InvokeFunc();
+    public string? NavigationStatus=>navigationStatus.HasFunction?navigationStatus.InvokeFunc():null;
     public Vector3? FlagFloor()=>floor.InvokeFunc();
 
     // MTR treats reserve as an all-route gil budget, including multiple paid steps.

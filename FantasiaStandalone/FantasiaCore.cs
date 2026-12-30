@@ -72,7 +72,7 @@ internal sealed class FantasiaSuite : IDisposable
         }
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
-        _currentMove = new(new FantasiaGameTeleport(), realm:new FantasiaRealmMove()){PreferRealm=_config.PreferRealm,PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoSprint=_config.AutoSprint,AutoDismount=_config.AutoDismount,AutoInteract=_config.AutoInteract,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
+        _currentMove = new(new FantasiaGameTeleport(), realm:new FantasiaRealmMove(),readStoryEvent:FantasiaTravelStoryGame.Read){PreferRealm=_config.PreferRealm,PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoSprint=_config.AutoSprint,AutoDismount=_config.AutoDismount,AutoInteract=_config.AutoInteract,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
         _currentMove.Arrived += PlayArrival;
         _questionable = new(_currentMove);
         _partyFollow=new(()=>_currentMove.Busy||_questionable.Running,MovementInput);
@@ -127,7 +127,7 @@ internal sealed class FantasiaSuite : IDisposable
     }
     private void StoryConditionChanged(ConditionFlag flag,bool value)
     {
-        if(!_disposed&&value&&FantasiaCurrentMove.StoryCondition(flag))_currentMove.ProtectStory(true);
+        if(!_disposed)_currentMove.OnStoryConditionChanged(flag,value);
     }
     private void Update(IFramework _)
     {
