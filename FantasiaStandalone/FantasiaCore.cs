@@ -31,6 +31,7 @@ internal sealed class FantasiaSuite : IDisposable
     private readonly FantasiaQuestionable _questionable;
     private readonly FantasiaDutyGuide _dutyGuide;
     private readonly BmrSetup _bmrSetup;
+    private readonly FantasiaStoryRecap _storyRecap;
     private bool _open;
     private string _settingsWarning="";
     private readonly FantasiaHud _hud;
@@ -70,6 +71,8 @@ internal sealed class FantasiaSuite : IDisposable
             }
             catch(Exception backupError){Service.Logger.Error(backupError,"Fantasia settings backup failed");}
         }
+        _storyRecap=new(_config);
+        _config.StoryRecapSeconds=Math.Clamp(_config.StoryRecapSeconds,0,90);
         _config.Volume = Math.Clamp(_config.Volume, 0, 100);
         _config.ArrivalVolume = Math.Clamp(_config.ArrivalVolume,0,100);
         _currentMove = new(new FantasiaGameTeleport(), realm:new FantasiaRealmMove(),readStoryEvent:FantasiaTravelStoryGame.Read){PreferRealm=_config.PreferRealm,PreferFlight=_config.AutoFly,AutoMount=_config.AutoMount,AutoSprint=_config.AutoSprint,AutoDismount=_config.AutoDismount,AutoInteract=_config.AutoInteract,ContinueInCombat=_config.ContinueInCombat,AutoTeleport=_config.AutoTeleport,TeleportMaxGil=_config.TeleportMaxGil};
@@ -93,7 +96,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyStarted += DutyStarted;
         Service.DutyState.DutyCompleted += DutyCompleted;
         Service.ClientState.TerritoryChanged += TerritoryChanged;
-        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if((args.Trim().Equals("nativequests",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativenav",StringComparison.OrdinalIgnoreCase))){if(!_config.Navigation){_config.Navigation=true;Save();}_nativeQuests.Toggle();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("bookmark",StringComparison.OrdinalIgnoreCase)||args.Trim().StartsWith("bookmark ",StringComparison.OrdinalIgnoreCase))_guide.BookmarkCommand(args.Trim().Length==8?"":args.Trim()[9..]); else if(args.Trim().Equals("cf",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativememo",StringComparison.OrdinalIgnoreCase))_nativeFinder.Toggle(); else if(args.Trim().Equals("memo next",StringComparison.OrdinalIgnoreCase)){if(!_nativeFinder.Page(1))_hud.MoveFinderPage(1);} else if(args.Trim().Equals("memo prev",StringComparison.OrdinalIgnoreCase)){if(!_nativeFinder.Page(-1))_hud.MoveFinderPage(-1);} else if(args.Trim().Equals("follow",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation)_partyFollow.Toggle();} else if(args.Trim().Equals("crossbars",StringComparison.OrdinalIgnoreCase))_crossbars.Toggle(); else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)){_partyFollow.Stop("追従を解除しました。");_currentMove.Cancel();} else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia nativequests ネイティブクエスト /fantasia bookmark 名前で保存地点へ /fantasia cf ネイティブ攻略メモ /fantasia follow パーティメンバー追従 /fantasia crossbars 追加クロスホットバー /fantasia stop 移動中止" });
+        Service.CommandManager.AddHandler("/fantasia", new CommandInfo((_, args) => { if(args.Trim().Equals("moveflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag();} else if(args.Trim().Equals("moveflag tp",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlag(true);} else if(args.Trim().Equals("moveflag nearest",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_currentMove.StartFlagNearest();} else if(args.Trim().Equals("questflag",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation&&!_questionable.Running)_guide.MoveSelectedQuest();} else if((args.Trim().Equals("nativequests",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativenav",StringComparison.OrdinalIgnoreCase))){if(!_config.Navigation){_config.Navigation=true;Save();}_nativeQuests.Toggle();} else if(args.Trim().Equals("nav",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("quests",StringComparison.OrdinalIgnoreCase))ToggleNavigationWindow(); else if(args.Trim().Equals("bookmark",StringComparison.OrdinalIgnoreCase)||args.Trim().StartsWith("bookmark ",StringComparison.OrdinalIgnoreCase))_guide.BookmarkCommand(args.Trim().Length==8?"":args.Trim()[9..]); else if(args.Trim().Equals("cf",StringComparison.OrdinalIgnoreCase)||args.Trim().Equals("nativememo",StringComparison.OrdinalIgnoreCase))_nativeFinder.Toggle(); else if(args.Trim().Equals("memo next",StringComparison.OrdinalIgnoreCase)){if(!_nativeFinder.Page(1))_hud.MoveFinderPage(1);} else if(args.Trim().Equals("memo prev",StringComparison.OrdinalIgnoreCase)){if(!_nativeFinder.Page(-1))_hud.MoveFinderPage(-1);} else if(args.Trim().Equals("follow",StringComparison.OrdinalIgnoreCase)){if(_config.Navigation)_partyFollow.Toggle();} else if(args.Trim().Equals("crossbars",StringComparison.OrdinalIgnoreCase))_crossbars.Toggle(); else if(args.Trim().Equals("recap",StringComparison.OrdinalIgnoreCase))_storyRecap.Toggle(); else if(args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)){_partyFollow.Stop("追従を解除しました。");_currentMove.Cancel();} else Open(); }) { HelpMessage = "Fantasia 設定 /fantasia moveflag 旗へ移動 /fantasia questflag 設定クエストまたは旗へ移動 /fantasia nav 探索ウィンドウ /fantasia nativequests ネイティブクエスト /fantasia bookmark 名前で保存地点へ /fantasia cf ネイティブ攻略メモ /fantasia follow パーティメンバー追従 /fantasia crossbars 追加クロスホットバー /fantasia recap 直近のジャーナル更新 /fantasia stop 移動中止" });
     }
     public void Open() => _open = true;
     private void Save()
@@ -155,6 +158,7 @@ internal sealed class FantasiaSuite : IDisposable
                 if (HasHumanPartyMember() && GreetingDuty(_duty)!=null) SendCommand("/p " + msg);
             }
             ObserveDeathGreeting();
+            _storyRecap.Update();
         }
         catch (Exception e) { _pending = null; Service.Logger.Error(e, "Fantasia update"); }
     }
@@ -254,6 +258,7 @@ internal sealed class FantasiaSuite : IDisposable
         if(!_open){_guidePreview=0;_dutyGuide.StopPreview(PreviewOrigin.Settings);_bmrSetup.CloseTab();}
         _dutyGuide.Draw(_guidePreview,_nativeFinder.SuppressOverlay,_nativeFinder.SuppressOverlay&&_nativeFinder.IsOpen);
         DrawCombatHud();
+        _storyRecap.Draw();
         _crossbars.Draw();
         DrawNavigationWindow();
         _guide.DrawBookmarkEditor();
@@ -384,6 +389,11 @@ internal sealed class FantasiaSuite : IDisposable
                     _crossbars.DrawSettings();
                     ImGui.EndTabItem();
                 }
+                if (ImGui.BeginTabItem("物語"))
+                {
+                    if(_storyRecap.DrawSettings())Save();
+                    ImGui.EndTabItem();
+                }
                 if (ImGui.BeginTabItem("挨拶"))
                 {
                     var dirty = ImGui.Checkbox("パーティー挨拶を有効にする", ref _config.Greetings);
@@ -502,6 +512,7 @@ internal sealed class FantasiaSuite : IDisposable
         Service.DutyState.DutyCompleted -= DutyCompleted;
         Service.ClientState.TerritoryChanged -= TerritoryChanged;
         Service.CommandManager.RemoveHandler("/fantasia");
+        _storyRecap.Dispose();
         _bmrSetup.Dispose();
         _dutyGuide.Dispose();
         _hud.Dispose();

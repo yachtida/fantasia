@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.Numerics"/>
+    <Reference Include="Lumina"><HintPath>$(DALAMUD_HOME)/Lumina.dll</HintPath><Private>true</Private></Reference>
+    <Compile Include="../../FantasiaStandalone/QuestRecapModel.cs" Link="QuestRecapModel.cs"/>
+    <Compile Include="../../FantasiaStandalone/QuestJournalText.cs" Link="QuestJournalText.cs"/>
+    <Compile Include="../../FantasiaStandalone/QuestRecapWindow.cs" Link="QuestRecapWindow.cs"/>
+  </ItemGroup>
+</Project>

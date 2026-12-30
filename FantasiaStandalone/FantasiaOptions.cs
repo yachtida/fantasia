@@ -55,6 +55,9 @@ public sealed class FantasiaOptions
     public int TeleportMaxGil=2000;
     public bool ArrivalSound = true;
     public int ArrivalVolume = 60;
+    public bool StoryRecap=true;
+    public bool StoryRecapAllMovies;
+    public int StoryRecapSeconds=30;
     public bool Greetings;
     public string Start = "よろしくお願いします！";
     public string End = "お疲れ様でした！";
