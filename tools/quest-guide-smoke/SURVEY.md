@@ -54,3 +54,56 @@ These tests exercise resolver logic and movement through mock IPC,
 including stale/unknown progress, both orders of the two wolf survey
 flags, shared-area ambiguity, and center/edge/floor conditions.
 Real game traversal and interaction need in-game confirmation.
+
+## v0.12.48 general objective resolver
+
+The v0.12.47 bounded EObj-only implementation above is now superseded.
+A single uniquely containing red area can identify a quest-specific
+object anywhere inside the radius, not just within 32y of its center.
+Overlapping same-map circles require a clearly closest compatible real
+marker; different-map or near-tied assignments remain unresolved.
+An explicit game Level object ID takes precedence over a broad circle.
+
+Additional real cross-checked fixtures (Questionable same fixed source,
+game Quest/Level/ENpcBase/ENpcResident/EObj data):
+
+| Quest, stage | Marker | Authored goal |
+|---|---|---|
+| 67773 償うべきは, 2 | 6185577 r205; center (473.749,219.58,810.344) | NPC 1016581 オノロワ, (477.37842,223.92603,872.6787), 62.44y XZ offset, Interact |
+| 66856 人造硝石強奪犯を追え, 5 | 4629006 r203 | sole WalkTo, 3D position |
+| 66280 シルフ族と蛮神ラムウ, 1 | 4323366 r202 | position-only lookout |
+| 67033 風のごとく, 1 | 4891652 r203 | NPC1009633 Say, manual |
+| 68307 臆病な羊の捕獲, 1 | 6875124 r204 | EObj2008318 Snipe, manual |
+| 66323 怨念岩の謎, 1 | 4273290 EObj2001983 | GroundTarget use at known position, manual |
+| 67120 Work in Progress, 2 | three overlapping r204 markers | EObj2005403/4/5, AfterInteraction; third is 34.6y from center |
+| 68017 Alisaie's Stones, 2 | repeated Level6829460 r105 | EObj2007912/3, AfterItemUse, both ~59y from shared center |
+| 67123 Reconnaissance Lost, 4 | 5856623 r204 | no-ID AutoOnEnterArea, exact position |
+| 66764 焼かれし者どもの浄化, 1 | shared red centers | distinct target branch eligibility and completion masks |
+
+Rule classification:
+- explicit quest-bound Interact/CompleteQuest, and issuer AcceptQuest:
+  precise NPC or EObj, preserve the existing restricted interaction feature.
+- quest-bound Combat triggered by interaction/item/action/emote,
+  duty, item/action/emote/chat, snipe, verified rendezvous:
+  movement only, never operate the goal.
+- unique authored point trigger (WalkTo, AutoOnEnterArea, position-only
+  item/emote etc.) matched against current actual area and progress:
+  precise XYZ movement only. Intermediate route waypoints are not
+  treated as objectives.
+- ordinary OverworldEnemies/FateEnemies hunts, instruction/wait or
+  other unmatched/unsupported steps, invalid/unavailable archive:
+  leave existing area as such. No inferred hidden coordinates.
+- RequiredQuestVariables matches exact specified nibbles (OR alternatives
+  across slots), CompletionQuestVariablesFlags matches all specified
+  flags (Bitwise or Exact). Unknown conditional state stays unresolved.
+  Other SkipConditions, job requirements and unsupported contextual
+  predicates are deliberately not guessed.
+- Shared circle with several proved pending distinct IDs uses first
+  authored pending site; advance on next user request only. Unknown or
+  competing locations of the same ID remain unresolved. Exact goal
+  positions improve nearest-target selection without trusting stale UI.
+- Existing MTR PathToArea validates original map + horizontal circle.
+  Exact point-trigger success additionally requires same map and 3D
+  distance <=4y; known object route retains MTR's native interaction range
+  contract and verifies the map. No additional automatic item/action/
+  combat input; no actual FF14/Pad runtime test.

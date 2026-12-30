@@ -292,6 +292,27 @@ areaNav.StartFlag(areaRadius:42f);
 Service.ClientState.MapId=51;Service.ObjectTable.LocalPlayer.Position=new(44,12,55);
 areaRealm.Next.SetResult();areaNav.Update();
 Check(areaArrivals==1&&areaNav.Status.Contains("確認できません"));
+// Exact authored quest point routes are not broad area routes; task
+// completion on another map, wrong floor or distant XZ is not arrival.
+Service.ClientState.MapId=50;
+var authoredGoal=new Vector3(44,12,55);
+areaNav.TryStartQuest(10,authoredGoal,true,0,50,verifyExactGoal:true);
+Check(areaRealm.Precise&&areaRealm.Npc==0&&areaRealm.Target==authoredGoal);
+Service.ObjectTable.LocalPlayer.Position=new(44,30,55);
+areaRealm.Next.SetResult();areaNav.Update();
+Check(areaArrivals==1&&areaNav.Status.Contains("確認できません"));
+areaNav.TryStartQuest(10,authoredGoal,true,0,50,verifyExactGoal:true);
+Service.ObjectTable.LocalPlayer.Position=new(44,12,63);
+areaRealm.Next.SetResult();areaNav.Update();
+Check(areaArrivals==1&&areaNav.Status.Contains("確認できません"));
+areaNav.TryStartQuest(10,authoredGoal,true,0,50,verifyExactGoal:true);
+Service.ObjectTable.LocalPlayer.Position=authoredGoal+new Vector3(0,1,2);
+areaRealm.Next.SetResult();areaNav.Update();
+Check(areaArrivals==2&&areaNav.Status.Contains("指定地点に到着"));
+areaNav.TryStartQuest(10,authoredGoal,true,1016581,50,verifyExactGoal:true);
+Service.ClientState.MapId=51;Service.ObjectTable.LocalPlayer.Position=authoredGoal;
+areaRealm.Next.SetResult();areaNav.Update();
+Check(areaArrivals==2&&areaNav.Status.Contains("確認できません"));
 Service.ClientState.MapId=50;Service.ObjectTable.LocalPlayer.Position=savedPosition;
 AgentMap.Markers[0]=new(){TerritoryId=11,MapId=51,XFloat=24,YFloat=52};
 int fallbackCalls=0;FantasiaFlag fallbackFlag=default;

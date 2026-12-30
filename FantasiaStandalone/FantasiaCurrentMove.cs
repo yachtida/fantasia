@@ -45,6 +45,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
     private uint _storyGeneration;
     private uint _realmTerritory;
     private (uint Map,Vector3 Center,float Radius)? _realmAreaArrival;
+    private (uint Map,Vector3 Point,bool Positional)? _realmExactGoal;
     private FantasiaFlag? _realmFailureFlag,_realmInitialFlag;
     internal Func<FantasiaFlag,string?>? RealmFailureFallback;
     internal Action? StopOtherMovement;
@@ -178,7 +179,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             catch(Exception e){Service.Logger.Debug(e,"Fantasia story route ownership");}
             if(_ownsPath){_storyPathStop=true;_ownsPath=false;}
             _interaction.Cancel();ClearSprint();
-            _realmFailureFlag=null;_realmInitialFlag=null;_realmAreaArrival=null;_questTarget=null;
+            _realmFailureFlag=null;_realmInitialFlag=null;_realmAreaArrival=null;_realmExactGoal=null;_questTarget=null;
             _dismountUntil=0;_dismountGraceUntil=0;_realmDismount=false;_teleport=null;
             ForgetPlan();ForgetPending();_waitingMount=false;
             try{StopOtherMovement?.Invoke();}catch(Exception e){Service.Logger.Debug(e,"Fantasia story follow stop");}
@@ -558,13 +559,13 @@ internal sealed class FantasiaCurrentMove : IDisposable
 
 
     // The quest entry point does not write or read a map flag.
-    public bool TryStartQuest(uint territory,Vector3 point,bool precise,uint npc,uint map=0)
+    public bool TryStartQuest(uint territory,Vector3 point,bool precise,uint npc,uint map=0,bool verifyExactGoal=false)
     {
         if(RefuseStoryStart())return true; // handled: do not start a fallback backend
         NewMove();
         StopOtherMovement?.Invoke();
         if(!UsingRealm)return false;
-        StartRealm(territory,point,precise,npc,false,failureFlag:map==0?null:new(territory,map,point.X,point.Z));
+        StartRealm(territory,point,precise,npc,false,failureFlag:map==0?null:new(territory,map,point.X,point.Z),verifyExactGoal:verifyExactGoal);
         return true; // A failed MTR request must not silently start a second backend.
     }
 
@@ -589,7 +590,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         catch(Exception e){Status="MTRの旗座標を取得できません。";Service.Logger.Debug(e,"Fantasia MTR flag");}
     }
 
-    private void StartRealm(uint territory,Vector3 point,bool precise,uint npc,bool force,bool allowPaid=true,float areaRadius=3f,FantasiaFlag? failureFlag=null,bool verifyArea=false)
+    private void StartRealm(uint territory,Vector3 point,bool precise,uint npc,bool force,bool allowPaid=true,float areaRadius=3f,FantasiaFlag? failureFlag=null,bool verifyArea=false,bool verifyExactGoal=false)
     {
         if(RefuseStoryStart())return;
         if(!CanMove()||territory==0||!Finite(point)){Status="今の場所・状態では移動できません。";return;}
@@ -606,6 +607,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
             _realmPlayer=Service.PlayerState.ContentId;
             _realmTerritory=territory;
             _realmAreaArrival=verifyArea&&failureFlag is {} areaFlag?(areaFlag.Map,point,areaRadius):null;
+            _realmExactGoal=verifyExactGoal&&precise&&failureFlag is {} goalFlag?(goalFlag.Map,point,npc==0):null;
             _realmFailureFlag=failureFlag;
             _realmInitialFlag=GetFlag();
             uint generation=_storyGeneration;
@@ -618,7 +620,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         }
         catch(Exception e)
         {
-            _realmTask=null;_realmStarting=false;_realmAreaArrival=null;
+            _realmTask=null;_realmStarting=false;_realmAreaArrival=null;_realmExactGoal=null;
             if(StoryBlocked()||_storyRealmStop){ProtectStory(true);return;}
             Status="MTRで移動を開始できません。MTR 2.0の有効化・状態を確認してください。";ApplyRealmFallback();_realmFailureFlag=null;Service.Logger.Debug(e,"Fantasia MTR start");
         }
@@ -635,7 +637,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         {Cancel("移動できない状態またはキャラクター変更のため中止しました。");return;}
         if(!route.IsCompleted)return;
         _realmTask=null;
-        var area=_realmAreaArrival;_realmAreaArrival=null;
+        var area=_realmAreaArrival;var exactGoal=_realmExactGoal;_realmAreaArrival=null;_realmExactGoal=null;
         if(!route.IsCompletedSuccessfully)
         {
             var error=route.Exception?.GetBaseException();
@@ -660,6 +662,20 @@ internal sealed class FantasiaCurrentMove : IDisposable
                 _interaction.Cancel();return;
             }
             Status=$"赤範囲内に到着しました（中心まで{distance:0.0}y / 半径{request.Radius:0.0}y）。範囲内を手動で探索してください。";
+        }
+        else if(exactGoal is {} goal)
+        {
+            // MTR object routes already validate native interaction range;
+            // do not impose a second center-radius on large hitboxes. A
+            // point-trigger route, however, has an exact 3D endpoint.
+            var here=Service.ObjectTable.LocalPlayer?.Position;
+            if(Service.ClientState.MapId!=goal.Map||Service.Condition[ConditionFlag.BetweenAreas]||
+                !here.HasValue||!Finite(here.Value)||goal.Positional&&Vector3.Distance(here.Value,goal.Point)>4f)
+            {
+                Status="MTRが移動終了しましたが、指定の地図・目的地点への到着を確認できません。手動で確認してください。";
+                _interaction.Cancel();return;
+            }
+            Status="指定地点に到着しました。必要な操作は手動で行ってください。";
         }
         else Status="目的地に到着しました。必要な操作は手動で行ってください。";
         ReportArrival();
@@ -699,7 +715,7 @@ internal sealed class FantasiaCurrentMove : IDisposable
         if(!arrived)_interaction.Cancel();
         StopOtherMovement?.Invoke();
         ClearSprint();
-        _realmFailureFlag=null;_realmAreaArrival=null;
+        _realmFailureFlag=null;_realmAreaArrival=null;_realmExactGoal=null;
         if(_realmTask is {} route)
         {
             // MTR Stop is scoped to the IPC caller.

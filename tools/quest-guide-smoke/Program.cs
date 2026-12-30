@@ -73,7 +73,7 @@ Console.WriteLine($"PASS {n}/{n} NPC floor selection checks");
 var redCircle=new QuestGuidePoint(398,50,new(-122f,0,-615f),0,false,42f);
 Check(redCircle.IsArea&&redCircle.Radius==42f);
 Check(!new QuestGuidePoint(398,50,default,0,false,float.NaN).IsArea);
-Check(!FantasiaQuestCoordinates.RefineJson(stepJson,4,redCircle).IsArea);
+Check(FantasiaQuestCoordinates.RefineJson(stepJson,4,redCircle).IsArea);
 Check(FantasiaQuestCoordinates.RefineJson(stepJson,3,redCircle).IsArea);
 var localGate=new QuestGatewayCandidate(new(1,2,new(5,0,3),0,false),true,30,0);
 var crystalGate=new QuestGatewayCandidate(new(9,10,new(2,0,2),0,false),false,10,200);
@@ -163,7 +163,7 @@ Check(nextWolf==wolf2); // even standing beside the completed site
 Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey,2,wolf1,Work(0),WolfObject,wolfMarkers).State==QuestSurveyState.None);
 Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey,1,wolf1,Work(0),_=>false,wolfMarkers).State==QuestSurveyState.Unverified);
 Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey,1,wolf1,null,WolfObject,wolfMarkers).State==QuestSurveyState.Unverified);
-Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey.Replace("AfterInteraction","AutoOnEnterArea"),1,wolf1,Work(0),WolfObject,wolfMarkers).State==QuestSurveyState.None);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey.Replace("AfterInteraction","OverworldEnemies"),1,wolf1,Work(0),WolfObject,wolfMarkers).State==QuestSurveyState.None);
 var nearSameFloor=wolf1 with{Position=wolf1.Position+new Vector3(.5f,0,0),Map=999};
 Check(FantasiaQuestCoordinates.ResolveSurveyJson(wolvesSurvey,1,wolf1,Work(0),WolfObject,[wolf1,nearSameFloor,wolf2]).State==QuestSurveyState.Unverified);
 
@@ -176,7 +176,7 @@ const string temperedSurvey="""{"QuestSequence":[{"Sequence":1,"TerritoryId":146
 QuestSurveyResolution Temper(QuestGuidePoint p,byte value)=>FantasiaQuestCoordinates.ResolveSurveyJson(temperedSurvey,1,p,Work(value),id=>id is 2003167 or 2003168 or 2003169,temperMarkers);
 Check(Temper(temper1,0).Point.EventObjectBaseId==2003167); // >10y
 Check(Temper(temper1,64).State==QuestSurveyState.Completed);
-Check(Temper(temper2,0).State==QuestSurveyState.Unverified&&Temper(temper2,0).CanMove); // two incomplete sites, preserve area
+Check(Temper(temper2,0).State==QuestSurveyState.Pending&&Temper(temper2,0).Point.EventObjectBaseId==2003169&&Temper(temper2,0).Point.AutoInteractBlocked); // two verified pending distinct sites, authored order
 Check(Temper(temper2,16).State==QuestSurveyState.Pending&&Temper(temper2,16).Point.EventObjectBaseId==2003168&&Temper(temper2,16).Point.AutoInteractBlocked);
 Check(Temper(temper2,48).State==QuestSurveyState.Completed);
 // Quest 66754 "灰燼を成す者": exact single-step event object, no mask.
@@ -185,5 +185,126 @@ const string singleJson="""{"QuestSequence":[{"Sequence":1,"TerritoryId":146,"St
 var singleResolved=FantasiaQuestCoordinates.ResolveSurveyJson(singleJson,1,singleSurvey,Work(0),i=>i==2002931);
 Check(singleResolved.State==QuestSurveyState.Pending&&singleResolved.Point.AutoInteractBlocked);
 const string multiSurvey="""{"QuestSequence":[{"Sequence":1,"TerritoryId":146,"Steps":[{"DataId":2002931,"Position":[-268.54,4.74,-77.16],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction"},{"InteractionType":"WalkTo"}]}]}""";
-Check(FantasiaQuestCoordinates.ResolveSurveyJson(multiSurvey,1,singleSurvey,Work(0),i=>i==2002931).State==QuestSurveyState.Unverified);
+var multiDirect=FantasiaQuestCoordinates.ResolveSurveyJson(multiSurvey,1,singleSurvey,Work(0),i=>i==2002931);
+Check(multiDirect.State==QuestSurveyState.Pending&&multiDirect.Point.AutoInteractBlocked);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(multiSurvey,1,singleSurvey with{EventObjectBaseId=0,PreciseElevation=false,Radius=50},Work(0),i=>i==2002931).State==QuestSurveyState.Unverified);
+// Live report "償うべきは" 67773: source and game sheet confirm an
+// NPC 62.44y from the red Level center. ENpcBase links it to this quest.
+var honoroitCircle=new QuestGuidePoint(397,211,new(473.749f,219.58f,810.344f),PreciseElevation:false,Radius:205);
+const string honoroitJson="""{"QuestSequence":[{"Sequence":2,"TerritoryId":397,"Steps":[{"DataId":1016581,"Position":[477.37842,223.92603,872.6787],"InteractionType":"Interact"}]}]}""";
+QuestSurveyResolution Honoroit(Func<uint,QuestGoalObject> identity,IReadOnlyList<QuestGuidePoint>? markers=null)=>
+    FantasiaQuestCoordinates.ResolveSurveyJson(honoroitJson,2,honoroitCircle,Work(0),identity,markers);
+QuestGoalObject HonoroitNpc(uint id)=>id==1016581?QuestGoalObject.Npc:QuestGoalObject.Unknown;
+var honoroit=Honoroit(HonoroitNpc);
+Check(honoroit.State==QuestSurveyState.Pending&&honoroit.Point.PreciseElevation&&!honoroit.Point.IsArea&&honoroit.Point.Radius==0&&honoroit.Point.NpcBaseId==1016581&&honoroit.Point.EventObjectBaseId==0&&honoroit.Point.Position.Y==223.92603f);
+Check(Honoroit(_=>QuestGoalObject.Unknown).State==QuestSurveyState.Unverified);
+Check(Honoroit(HonoroitNpc,[honoroitCircle,honoroitCircle with{Map=333}]).State==QuestSurveyState.Unverified);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(honoroitJson,1,honoroitCircle,Work(0),HonoroitNpc).State==QuestSurveyState.None);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(honoroitJson,2,honoroitCircle,null,HonoroitNpc).State==QuestSurveyState.Unverified);
+Check(!FantasiaQuestCoordinates.ResolveSurveyJson(honoroitJson,2,honoroitCircle,Work(0),HonoroitNpc).Point.AutoInteractBlocked);
+// A concrete ID marker for the NPC supersedes a neighboring red area.
+var honoroitExact=honoroit.Point;
+Check(Honoroit(HonoroitNpc,[honoroitCircle,honoroitExact]).State==QuestSurveyState.None);
+
+// 66856 人造硝石強奪犯を追え seq5, actual Level4629006.
+// A sole authored WalkTo is a precise story trigger location, no object ID.
+var walkCircle=new QuestGuidePoint(180,30,new(18.4517f,8.44693f,-194.786f),PreciseElevation:false,Radius:203);
+const string walkJson="""{"QuestSequence":[{"Sequence":5,"TerritoryId":180,"Steps":[{"Position":[19.274828,16.260347,-199.21056],"InteractionType":"WalkTo"}]}]}""";
+var walk=FantasiaQuestCoordinates.ResolveSurveyJson(walkJson,5,walkCircle,Work(0),_=>QuestGoalObject.Unknown);
+Check(walk.State==QuestSurveyState.Pending&&walk.Point.InteractionId==0&&walk.Point.PreciseElevation&&walk.Point.Position.Y==16.260347f&&walk.Point.AutoInteractBlocked);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(walkJson.Replace("WalkTo","WaitForManualProgress"),5,walkCircle,Work(0),_=>QuestGoalObject.Unknown).State==QuestSurveyState.None);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(walkJson.Replace("\"WalkTo\"","\"Combat\",\"EnemySpawnType\":\"OverworldEnemies\""),5,walkCircle,Work(0),_=>QuestGoalObject.Unknown).State==QuestSurveyState.None);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(walkJson.Replace("\"WalkTo\"","\"Combat\",\"EnemySpawnType\":\"AutoOnEnterArea\""),5,walkCircle,Work(0),_=>QuestGoalObject.Unknown).State==QuestSurveyState.Pending);
+const string transitJson="""{"QuestSequence":[{"Sequence":5,"TerritoryId":180,"Steps":[{"Position":[19.274828,16.260347,-199.21056],"InteractionType":"WalkTo","TargetTerritoryId":181}]}]}""";
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(transitJson,5,walkCircle,Work(0),_=>QuestGoalObject.Unknown).State==QuestSurveyState.Unverified);
+
+// 66280 シルフ族と蛮神ラムウ: exact lookout position; action stays manual.
+var lookoutCircle=new QuestGuidePoint(152,5,new(190.541f,-2.6767f,187.766f),PreciseElevation:false,Radius:202);
+const string lookoutJson="""{"QuestSequence":[{"Sequence":1,"TerritoryId":152,"Steps":[{"Position":[190.6642,8.673417,187.67012],"InteractionType":"Emote","Emote":"lookout"}]}]}""";
+var lookout=FantasiaQuestCoordinates.ResolveSurveyJson(lookoutJson,1,lookoutCircle,Work(0),_=>QuestGoalObject.Unknown);
+Check(lookout.State==QuestSurveyState.Pending&&lookout.Point.AutoInteractBlocked&&lookout.Point.InteractionId==0&&lookout.Point.Position.Y==8.673417f);
+
+// 67033 風のごとく: verified NPC for /say, never auto-interact/chat.
+var sayCircle=new QuestGuidePoint(154,7,new(241.713f,-30.2672f,359.957f),PreciseElevation:false,Radius:203);
+const string sayJson="""{"QuestSequence":[{"Sequence":1,"TerritoryId":154,"Steps":[{"DataId":1009633,"Position":[254.77979,-20.989405,351.76624],"InteractionType":"Say"}]}]}""";
+var say=FantasiaQuestCoordinates.ResolveSurveyJson(sayJson,1,sayCircle,Work(0),id=>id==1009633?QuestGoalObject.Npc:QuestGoalObject.Unknown);
+Check(say.State==QuestSurveyState.Pending&&say.Point.NpcBaseId==1009633&&say.Point.AutoInteractBlocked);
+
+// 68307 臆病な羊の捕獲: Snipe EObj; move only.
+var snipeCircle=new QuestGuidePoint(622,372,new(-91.0612f,24.008f,-176.515f),PreciseElevation:false,Radius:204);
+const string snipeJson="""{"QuestSequence":[{"Sequence":1,"TerritoryId":622,"Steps":[{"DataId":2008318,"Position":[-83.48212,33.21875,-210.22363],"InteractionType":"Snipe"}]}]}""";
+var snipe=FantasiaQuestCoordinates.ResolveSurveyJson(snipeJson,1,snipeCircle,Work(0),id=>id==2008318?QuestGoalObject.EventObject:QuestGoalObject.Unknown);
+Check(snipe.State==QuestSurveyState.Pending&&snipe.Point.EventObjectBaseId==2008318&&snipe.Point.AutoInteractBlocked);
+
+// 66323 怨念岩の謎: even a concrete EObj Level marker must not be
+// auto-interacted when the authored objective is a position-only item use.
+var groundItemMarker=new QuestGuidePoint(154,7,new(-222.713f,-65.8987f,396.869f),EventObjectBaseId:2001983);
+const string groundUse="""{"QuestSequence":[{"Sequence":1,"TerritoryId":154,"Steps":[{"Position":[-222.67735,-66.345436,396.86935],"InteractionType":"UseItem","ItemId":2000616,"GroundTarget":true}]}]}""";
+var groundGoal=FantasiaQuestCoordinates.ResolveSurveyJson(groundUse,1,groundItemMarker,Work(0),_=>QuestGoalObject.Unknown);
+Check(groundGoal.State==QuestSurveyState.Pending&&groundGoal.Point.InteractionId==0&&groundGoal.Point.AutoInteractBlocked);
+
+// Required flags are exact-nibble OR across the six slots; completion
+// flags are bitwise AND by default, including explicit Exact zero.
+const string conditionJson="""{"QuestSequence":[{"Sequence":2,"TerritoryId":397,"Steps":[{"DataId":1016581,"Position":[477.37842,223.92603,872.6787],"InteractionType":"Interact","RequiredQuestVariables":[null,[{"Low":2}],null,null,[{"High":3}],null],"CompletionQuestVariablesFlags":[null,null,null,null,null,{"High":0,"Mode":"Exact"}]}]}]}""";
+QuestSurveyResolution Condition(byte[] values)=>FantasiaQuestCoordinates.ResolveSurveyJson(conditionJson,2,honoroitCircle,values,HonoroitNpc);
+Check(Condition([0,2,0,0,0,16]).State==QuestSurveyState.Pending);
+Check(Condition([0,0,0,0,48,16]).State==QuestSurveyState.Pending);
+Check(Condition([0,3,0,0,16,16]).State==QuestSurveyState.Inactive&&!Condition([0,3,0,0,16,16]).CanMove);
+Check(Condition([0,2,0,0,0,0]).State==QuestSurveyState.Completed);
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(conditionJson.Replace("Exact","Unknown"),2,honoroitCircle,Work(0),HonoroitNpc).State==QuestSurveyState.Unverified);
+const string mixedJson="""{"QuestSequence":[{"Sequence":2,"TerritoryId":397,"Steps":[{"DataId":1016581,"Position":[477.37842,223.92603,872.6787],"InteractionType":"Interact"},{"DataId":1016581,"Position":[477.37842,223.92603,872.6787],"InteractionType":"UseItem"}]}]}""";
+var mixed=FantasiaQuestCoordinates.ResolveSurveyJson(mixedJson,2,honoroitExact,Work(0),HonoroitNpc);
+Check(mixed.State is QuestSurveyState.Unverified or QuestSurveyState.Pending&&mixed.Point.AutoInteractBlocked);
+const string neverGuess="""{"QuestSequence":[{"Sequence":2,"TerritoryId":397,"Steps":[{"DataId":1016581,"Position":[477.37842,223.92603,872.6787],"InteractionType":"Interact","SkipConditions":{"StepIf":{"InTerritory":[397]}}}]}]}""";
+Check(FantasiaQuestCoordinates.ResolveSurveyJson(neverGuess,2,honoroitCircle,Work(0),HonoroitNpc).State==QuestSurveyState.Unverified);
+// Work in Progress (67120) seq2: overlapping 204y circles with true
+// quest-specific EObjs. Third is 34.6y from its own marker.
+QuestGuidePoint[] workMarkers=[new(397,211,new(453.698f,218.263f,803.694f),PreciseElevation:false,Radius:204),
+    new(397,211,new(541.659f,221.019f,756.313f),PreciseElevation:false,Radius:204),
+    new(397,211,new(455.845f,204.556f,703.299f),PreciseElevation:false,Radius:204)];
+const string workSurvey="""{"QuestSequence":[{"Sequence":2,"TerritoryId":397,"Steps":[{"DataId":2005403,"Position":[430.5067,225.0027,800.9321],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction","CompletionQuestVariablesFlags":[null,null,null,null,null,128]},{"DataId":2005404,"Position":[552.39185,228.3512,725.9784],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction","CompletionQuestVariablesFlags":[null,null,null,null,null,64]},{"DataId":2005405,"Position":[421.59143,212.69543,708.1559],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction","CompletionQuestVariablesFlags":[null,null,null,null,null,32]}]}]}""";
+QuestSurveyResolution WorkSite(int i,byte bits)=>FantasiaQuestCoordinates.ResolveSurveyJson(workSurvey,2,workMarkers[i],Work(bits),id=>id is 2005403 or 2005404 or 2005405,workMarkers);
+Check(WorkSite(0,0).Point.EventObjectBaseId==2005403&&WorkSite(1,0).Point.EventObjectBaseId==2005404&&WorkSite(2,0).Point.EventObjectBaseId==2005405);
+Check(!WorkSite(0,192).CanMove&&!WorkSite(1,192).CanMove&&WorkSite(2,192).CanMove);
+Check(FantasiaQuestGuideLogic.PickDestination(workMarkers.Where((p,i)=>WorkSite(i,192).CanMove).ToArray(),397,211,workMarkers[0].Position)==workMarkers[2]);
+
+// Alisaie's Stones (68017) seq2: the same actual Level marker is repeated
+// for two distinct quest-specific EObjs, both 59y away. Both require item
+// use before combat, which Fantasia must never perform.
+var stonesCircle=new QuestGuidePoint(613,371,new(197.242f,-1.49283f,-683.212f),PreciseElevation:false,Radius:105);
+const string stonesJson="""{"QuestSequence":[{"Sequence":2,"TerritoryId":613,"Steps":[{"DataId":2007912,"Position":[138.10938,0.9613037,-688.1666],"InteractionType":"Combat","EnemySpawnType":"AfterItemUse","ItemId":2002093,"CompletionQuestVariablesFlags":[null,null,null,null,null,128]},{"DataId":2007913,"Position":[256.21423,-0.015319824,-673.4874],"InteractionType":"Combat","EnemySpawnType":"AfterItemUse","ItemId":2002093,"CompletionQuestVariablesFlags":[null,null,null,null,null,64]}]}]}""";
+QuestSurveyResolution Stones(byte bits)=>FantasiaQuestCoordinates.ResolveSurveyJson(stonesJson,2,stonesCircle,Work(bits),id=>id is 2007912 or 2007913,[stonesCircle,stonesCircle]);
+Check(Stones(0).State==QuestSurveyState.Pending&&Stones(0).Point.EventObjectBaseId==2007912&&Stones(0).Point.AutoInteractBlocked);
+Check(Stones(128).State==QuestSurveyState.Pending&&Stones(128).Point.EventObjectBaseId==2007913&&Stones(128).Point.AutoInteractBlocked);
+Check(Stones(64).Point.EventObjectBaseId==2007912&&!Stones(192).CanMove);
+
+// Reconnaissance Lost (67123) seq4: authored automatic encounter trigger
+// (not combat automation); direct 3D point, 33.86y from red center.
+var reconCircle=new QuestGuidePoint(397,211,new(100.181f,107.976f,124.364f),PreciseElevation:false,Radius:204);
+const string reconJson="""{"QuestSequence":[{"Sequence":4,"TerritoryId":397,"Steps":[{"Position":[81.99244,117.19824,152.92575],"InteractionType":"Combat","EnemySpawnType":"AutoOnEnterArea"}]}]}""";
+var recon=FantasiaQuestCoordinates.ResolveSurveyJson(reconJson,4,reconCircle,Work(0),_=>QuestGoalObject.Unknown);
+Check(recon.State==QuestSurveyState.Pending&&recon.Point.InteractionId==0&&recon.Point.AutoInteractBlocked&&recon.Point.Position.Y==117.19824f);
+
+// Direct EXD ID is trustworthy even when an earlier/later helper step
+// has no flags. Mixed manual/ordinary actions at one location remain manual.
+const string directJson="""{"QuestSequence":[{"Sequence":2,"TerritoryId":397,"Steps":[{"Position":[400,220,800],"InteractionType":"WalkTo"},{"DataId":1016581,"Position":[477.37842,223.92603,872.6787],"InteractionType":"Interact"}]}]}""";
+var direct=FantasiaQuestCoordinates.ResolveSurveyJson(directJson,2,honoroitExact,Work(0),HonoroitNpc);
+Check(direct.State==QuestSurveyState.Pending&&!direct.Point.AutoInteractBlocked&&direct.Point.NpcBaseId==1016581);
+// The macro/native selection must rank the resolved destination rather
+// than the circle's center, then return the original for fresh validation.
+Check(FantasiaQuestCoordinates.PickOriginalDestination(workMarkers,[WorkSite(0,0),WorkSite(1,0),WorkSite(2,0)],397,211,new(490,220,740))==workMarkers[1]);
+Check(FantasiaQuestCoordinates.PickOriginalDestination(workMarkers,[WorkSite(0,192),WorkSite(1,192),WorkSite(2,192)],397,211,new(490,220,740))==workMarkers[2]);
+// RequiredQuestVariables in the actual 66764 daily quest select valid
+// sites for the current low-nibble branch, not every authored alternative.
+const string actualDaily="""{"QuestSequence":[{"Sequence":1,"TerritoryId":146,"Steps":[{"DataId":2003167,"Position":[-88.06805,-2.7869687,-96.64889],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction","RequiredQuestVariables":[null,null,null,null,[{"Low":2},{"Low":5}],null],"CompletionQuestVariablesFlags":[null,null,null,null,null,{"High":4}]},{"DataId":2003166,"Position":[-69.44385,-1.3275757,-106.49274],"InteractionType":"Combat","EnemySpawnType":"AfterInteraction","RequiredQuestVariables":[null,null,null,null,[{"Low":1}],null],"CompletionQuestVariablesFlags":[null,null,null,null,null,{"High":8}]}]}]}""";
+QuestSurveyResolution Daily(byte branch,byte done)=>FantasiaQuestCoordinates.ResolveSurveyJson(actualDaily,1,temper1,[0,0,0,0,branch,done],id=>id is 2003166 or 2003167,temperMarkers);
+Check(Daily(2,0).Point.EventObjectBaseId==2003167&&Daily(1,0).Point.EventObjectBaseId==2003166);
+Check(Daily(3,0).State==QuestSurveyState.Inactive&&!Daily(3,0).CanMove);
+Check(!Daily(2,64).CanMove);
+// 68009 A Good Samurai Is Hard to Find: targetless item use, no
+// GroundTarget field, but a real red circle and authored use location.
+var samuraiCircle=new QuestGuidePoint(628,370,new(132.375f,14.6454f,92.327f),PreciseElevation:false,Radius:103);
+const string samuraiJson="""{"QuestSequence":[{"Sequence":2,"TerritoryId":628,"Steps":[{"Position":[142.47339,14.77572,90.4707],"InteractionType":"UseItem","ItemId":2002099}]}]}""";
+var samurai=FantasiaQuestCoordinates.ResolveSurveyJson(samuraiJson,2,samuraiCircle,Work(0),_=>QuestGoalObject.Unknown);
+Check(samurai.State==QuestSurveyState.Pending&&samurai.Point.InteractionId==0&&samurai.Point.AutoInteractBlocked);
 Console.WriteLine($"PASS {n}/{n} quest, wind object identity, and single arrival interaction rules");
