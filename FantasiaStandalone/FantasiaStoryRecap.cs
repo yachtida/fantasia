@@ -19,13 +19,14 @@ internal sealed class FantasiaStoryRecap:IDisposable
 {
     private readonly FantasiaOptions options;
     private readonly QuestRecapModel model=new();
-    private readonly QuestRecapPresentation view;
+    private readonly QuestRecapChatSession chat;
+    private string lastReadIssue="";
     private long nextPoll;
     private bool subscribed,disposed;
     private (nint Addon,nint Event,int Param)? pendingYes;
     internal FantasiaStoryRecap(FantasiaOptions options)
     {
-        this.options=options;view=new(ReadEntry);
+        this.options=options;chat=new(ReadEntry,CanEcho,line=>QuestRecapChat.Print(Service.ChatGui,line));
         try
         {
             Service.AddonLifecycle.RegisterListener(AddonEvent.PreReceiveEvent,"SelectYesno",OnSkipPre);
@@ -105,90 +106,102 @@ internal sealed class FantasiaStoryRecap:IDisposable
             if(QuestManager.IsQuestComplete(id))complete.Add(id);
         return new(who,watching,questEvent,true,SafeToDisplay,active,complete);
     }
+    private JournalEntry? Unavailable(string issue){lastReadIssue=issue;return null;}
     private unsafe JournalEntry? ReadEntry(JournalDelta delta)
     {
         try
         {
             // Recheck progress at the read boundary (no future row, no stale
             // login, no repeatable quest). The proof is from QuestManager.
-            if(!SafeToDisplay||RedoVisible()||Service.PlayerState.ContentId!=model.Character)return null;
-            var manager=QuestManager.Instance();if(manager==null)return null;
+            if(!SafeToDisplay||RedoVisible()||Service.PlayerState.ContentId!=model.Character)return Unavailable("安全な状態または同一キャラクターを確認できません。");
+            var manager=QuestManager.Instance();if(manager==null)return Unavailable("ゲームのクエスト情報を取得できません。");
             if(delta.Kind==JournalDeltaKind.Completed)
             {
-                if(manager->IsQuestAccepted(delta.QuestId)||!QuestManager.IsQuestComplete(delta.QuestId))return null;
+                if(manager->IsQuestAccepted(delta.QuestId)||!QuestManager.IsQuestComplete(delta.QuestId))return Unavailable("完了状態が変化しました。");
             }
             else
             {
-                if(delta.Sequence is <1 or >QuestJournalText.MaxStage||QuestManager.IsQuestComplete(delta.QuestId))return null;
+                if(delta.Sequence is <1 or >QuestJournalText.MaxStage||QuestManager.IsQuestComplete(delta.QuestId))return Unavailable("進行段階を確定できません。");
                 var current=manager->GetQuestById((ushort)(delta.QuestId&0xFFFF));
-                if(current==null||current->IsHidden||current->Sequence!=delta.Sequence)return null;
+                if(current==null||current->IsHidden||current->Sequence!=delta.Sequence)return Unavailable("受注・表示・段階が変化しました。");
             }
             var quest=Service.LuminaGameData.GetExcelSheet<Quest>(Language.Japanese)?.GetRowOrDefault(delta.QuestId);
-            if(quest is not {} q||q.IsRepeatable||q.JournalGenre.RowId==0)return null;
+            if(quest is not {} q||q.IsRepeatable||q.JournalGenre.RowId==0)return Unavailable("ジャーナル情報がない、または繰り返しクエストです。");
             var script=q.Id.ExtractText().Trim();
-            var path=QuestJournalText.SheetPath(script);if(path==null)return null;
+            var path=QuestJournalText.SheetPath(script);if(path==null)return Unavailable("対応するゲーム内ジャーナルを特定できません。");
             var sheet=Service.LuminaGameData.GetExcelSheet<RawRow>(Language.Japanese,path);
-            if(sheet==null||sheet.Language!=Language.Japanese||sheet.Columns.Count!=2)return null;
+            if(sheet==null||sheet.Language!=Language.Japanese||sheet.Columns.Count!=2)return Unavailable("対応する日本語シートを取得できません。");
             var result=QuestJournalText.Select(delta,stage=>
             {
                 if(!sheet.TryGetRow((uint)stage,out var row))return new(JournalTextState.Missing,"");
                 var key=row.ReadStringColumn(0).ExtractText();
                 return QuestJournalText.Decode(script,stage,key,()=>row.ReadStringColumn(1));
             });
-            if(result.State!=JournalTextState.Available)return null;
+            if(result.State!=JournalTextState.Available)return Unavailable(result.State switch
+            {
+                JournalTextState.Blank=>"対応する段階の本文が空です。",
+                JournalTextState.Unresolved=>"条件付き文章などを安全に表示できません。",
+                _=>"対応する段階のジャーナル行がありません。"
+            });
             var name=q.Name.ExtractText().Trim();
             return new(delta.QuestId,string.IsNullOrWhiteSpace(name)?"クエスト":name,delta.Kind,result.Text);
         }
-        catch{return null;}
+        catch{return Unavailable("ゲーム内本文の取得に失敗しました。");}
     }
     internal void Update()
     {
         if(disposed)return;
-        if(!options.StoryRecap){model.Reset();view.Reset();pendingYes=null;nextPoll=0;return;}
+        if(!options.StoryRecap){model.Reset();chat.Reset();pendingYes=null;nextPoll=0;return;}
         long now=Environment.TickCount64;
-        bool watching=Watching;view.Tick(now,watching);
         if(now<nextPoll)return;
         nextPoll=now+120;
         try
         {
             if(Service.ClientState.IsPvP||Service.ClientState.IsGPosing||Cond(ConditionFlag.DutyRecorderPlayback)||RedoVisible())
-            {model.Reset();view.Reset();pendingYes=null;return;}
+            {model.Reset();chat.Reset();pendingYes=null;return;}
             var frame=Snapshot();
-            if(frame.Character!=model.Character){view.Reset();pendingYes=null;}
+            if(frame.Character!=model.Character){chat.Reset();pendingYes=null;}
             var capture=model.Observe(now,frame);
             if(capture!=null)
             {
-                var recap=view.Accept(capture,now,options.StoryRecapAllMovies,options.StoryRecapSeconds);
-                model.SetResultStatus(recap==null?"新しいジャーナル本文を安全に取得できませんでした。":"直近のジャーナル更新を取得しました。");
+                lastReadIssue="";
+                var recap=chat.Accept(capture,options.StoryRecapSkipConfirmedOnly);
+                model.SetResultStatus(recap==null?"進行は確認しましたが、対応本文を取得できませんでした。"+lastReadIssue:
+                    chat.LastAutoPrinted?"新しいジャーナルを自分だけのエコー欄へ表示依頼済み。":
+                    options.StoryRecapSkipConfirmedOnly&&!capture.SkipConfirmation?
+                        "スキップ確認操作未検出のため自動表示しませんでした。再読できます。":
+                        "直近のジャーナル更新は再読できます。");
             }
         }
         catch
         {
             // No game text, character details or quest IDs in logs, no guesses.
-            model.Reset();view.Reset();pendingYes=null;
+            model.Reset();chat.Reset();pendingYes=null;
+            model.SetResultStatus("ジャーナルの確認・エコー表示処理に失敗しました。");
         }
     }
-    internal void Toggle(){if(options.StoryRecap&&SafeToDisplay)view.Toggle();}
+    private bool CanEcho()=>!disposed&&options.StoryRecap&&SafeToDisplay&&
+        Service.PlayerState.ContentId==model.Character&&!RedoVisible();
+    internal void Replay()
+    {
+        try{if(CanEcho())chat.Replay(model.Status);}
+        catch{model.SetResultStatus("エコーへの再読表示に失敗しました。");}
+    }
     internal bool DrawSettings()
     {
-        bool changed=ImGui.Checkbox("ムービー後のジャーナル更新を取得",ref options.StoryRecap);
-        ImGui.TextWrapped("ゲーム内の日本語ジャーナルの新しく確定した段階のみ表示します。ムービーの台詞や要約を推測する機能ではありません。");
+        bool changed=ImGui.Checkbox("ムービー後のジャーナル更新を自分だけのチャット欄へ表示",ref options.StoryRecap);
+        ImGui.TextWrapped("ゲーム内の日本語ジャーナルの新しく確定した段階のみ、エコーとして表示します（他人には送信されません）。");
         if(!options.StoryRecap)return changed;
-        changed|=ImGui.Checkbox("スキップ以外のムービー終了後も自動表示",ref options.StoryRecapAllMovies);
-        changed|=ImGui.SliderInt("自動表示秒数（0で手動のみ）",ref options.StoryRecapSeconds,0,90);
-        ImGui.TextWrapped(subscribed?"スキップ確認で「はい」のクリックが確認できた回は自動表示します。確認を取得できない場合も、次のボタンや /fantasia recap から再読できます。":"スキップ確認の検出は利用できません。すべてのムービー後の表示または手動表示を使用してください。");
+        changed|=ImGui.Checkbox("スキップ確認を検出できた回だけ自動表示（実験的）",ref options.StoryRecapSkipConfirmedOnly);
+        ImGui.TextWrapped("既定はすべてのムービー後のジャーナル更新です。パッドや自動スキップでは確認操作を検出できない場合があります。進行が変わらない場合は追加本文を表示しません。");
+        if(!subscribed)ImGui.TextWrapped("スキップ確認の検出は利用できません。上の限定設定をOFFにしてください。");
         ImGui.TextWrapped(model.Status);
-        ImGui.BeginDisabled(view.Latest==null||!SafeToDisplay);
-        if(ImGui.Button("直近のジャーナル更新を読む"))view.Show();
+        ImGui.BeginDisabled(!CanEcho());
+        if(ImGui.Button("直近のジャーナル更新をチャット欄に再表示"))Replay();
         ImGui.EndDisabled();
-        ImGui.TextDisabled("本文・クエスト履歴の保存や外部送信は行いません。");
+        ImGui.TextWrapped("/fantasia recap（エコーへ再表示）。見えないときはチャットログのフィルターでエコーを表示してください。");
+        ImGui.TextDisabled("本文の独自保存・外部送信・パーティーチャット送信は行いません。");
         return changed;
-    }
-    internal void Draw()
-    {
-        if(!options.StoryRecap||!view.Open||view.Latest is not {} recap||!SafeToDisplay||
-            Service.PlayerState.ContentId!=model.Character)return;
-        if(!QuestRecapWindow.Draw(recap))view.Close();
     }
     private void Unsubscribe()
     {
@@ -196,5 +209,5 @@ internal sealed class FantasiaStoryRecap:IDisposable
         try{Service.AddonLifecycle.UnregisterListener(AddonEvent.PostReceiveEvent,"SelectYesno",OnSkipPost);}catch{}
         subscribed=false;
     }
-    public void Dispose(){disposed=true;Unsubscribe();view.Reset();model.Reset();pendingYes=null;}
+    public void Dispose(){disposed=true;Unsubscribe();chat.Reset();model.Reset();pendingYes=null;}
 }

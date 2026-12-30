@@ -1,7 +1,9 @@
 using Fantasia;
 using Lumina.Text.ReadOnly;
 using Lumina.Text.Payloads;
-using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Text;
+using Dalamud.Plugin.Services;
+using System.Text;
 int tests=0;
 void Check(bool yes,string why){if(!yes)throw new Exception(why);tests++;}
 const uint q1=65537,q2=65538;
@@ -87,20 +89,62 @@ rows.Clear();QuestJournalText.Select(new(q1,255,JournalDeltaKind.Advanced),ReadR
 rows.Clear();Check(QuestJournalText.Select(new(q1,0,JournalDeltaKind.Completed),ReadRow).Text=="完了済み記録"&&rows.SequenceEqual(Enumerable.Range(3,21).Reverse()),"confirmed completion terminal row only after complete");
 rows.Clear();Check(QuestJournalText.Select(new(q1,0,JournalDeltaKind.Completed),s=>{rows.Add(s);return new(JournalTextState.Missing,"");}).State==JournalTextState.Missing&&rows.SequenceEqual([23]),"malformed completed sheet fail closed");
 
-// Actual presentation state and renderer, simulated frames and UI events.
+// Production Echo adapter and session, fake public IChatGui. The fake's
+// generic/configured-channel Print overload rejects use. Every actual emitted
+// line must specify Echo and no sender; no send/execute interface exists here.
+var gui=new FakeChatGui();
 List<JournalDelta> requested=[];
-var view=new QuestRecapPresentation(d=>{requested.Add(d);return new(d.QuestId,"テストクエスト",d.Kind,"安全なジャーナル原文");});
-view.Accept(cap!,2000,false,30);
-Check(view.Open&&view.Latest?.SkipConfirmation==true&&requested.Count==1,"skip-confirmed auto-display");
-ImGui.Text.Clear();Check(QuestRecapWindow.Draw(view.Latest!)&&ImGui.Text.Contains("スキップ確認操作後のジャーナル更新")&&ImGui.Text.Contains("安全なジャーナル原文"),"actual HUD renderer shows correct attribution");
-Check(ImGui.Flags.HasFlag(ImGuiWindowFlags.NoFocusOnAppearing),"auto popup does not steal focus");
-ImGui.Close=true;Check(!QuestRecapWindow.Draw(view.Latest!),"close button");ImGui.Close=false;
-view.Tick(32001,false);Check(!view.Open,"automatic expiry");
-view.Show();Check(view.Open,"manual view");
-view.Tick(33000,true);Check(!view.Open,"new movie hides previous");
-view.Accept(noSkip!,50000,false,30);Check(!view.Open&&view.Latest?.SkipConfirmation==false,"watched/unconfirmed movie captured but not automatically opened by default");
-view.Show();ImGui.Text.Clear();Check(QuestRecapWindow.Draw(view.Latest!)&&ImGui.Text.Contains("ムービー後のジャーナル更新")&&!ImGui.Text.Any(x=>x.StartsWith("スキップ確認操作後")),"unconfirmed label not falsely skipped");
-view.Accept(noSkip!,50000,true,30);Check(view.Open,"opt-in all movies");
-view.Accept(cap!,50000,true,0);Check(!view.Open,"0 seconds manual only");
-view.Reset();Check(view.Latest==null&&!view.Open,"logout clears local session");
-Console.WriteLine($"PASS {tests} assertions: current-stage/complete proof, strict confirmation evidence, actual Lumina markup, actual recap window with fake ImGui. No game or pad verified.");
+bool safe=true;
+string longText=string.Concat(Enumerable.Repeat("現在の記録です。📖",400))+"末尾";
+var session=new QuestRecapChatSession(d=>
+{
+    requested.Add(d);
+    return new(d.QuestId,"テストクエスト",d.Kind,longText);
+},()=>safe,line=>QuestRecapChat.Print(gui,line));
+
+model.Reset();
+void ObserveEcho(long now,JournalFrame f){if(model.Observe(now,f) is {} c)session.Accept(c,false);}
+ObserveEcho(0,F(quests:[Q(q1,2)]));ObserveEcho(100,F(movie:true,safe:false));
+ObserveEcho(300,F(quests:[Q(q1,5)]));
+Check(gui.Entries.Count==0,"no automatic echo before movie end and stable progress");
+ObserveEcho(1050,F(quests:[Q(q1,5)]));
+Check(session.LastAutoPrinted&&session.Latest?.SkipConfirmation==false&&requested.Count==1,"default emits confirmed journal change without Yes-event dependency");
+Check(gui.Entries.Count>3,"long Japanese split to local records");
+Check(gui.Entries.All(e=>e.Type==XivChatType.Echo&&e.Silent&&e.NameBytes.Length==0),"explicit local Echo, no sender or sound");
+Check(gui.Entries.All(e=>e.MessageBytes.Length<=QuestRecapChat.MaxUtf8Bytes),"UTF8 byte bound per actual Echo message");
+Check(gui.Texts[0].Contains("ムービー後のジャーナル更新")&&!gui.Texts[0].Contains("スキップ確認操作後"),"unconfirmed label is not false skip");
+Check(string.Concat(gui.Texts.Skip(2).Select(x=>x[QuestRecapChat.Prefix.Length..]))==longText,"every Japanese text rune retained, no duplicated chunk or broken surrogate");
+Check(!gui.Texts.Any(t=>t.Contains("�")),"no replacement rune from splitting");
+int previousEcho=gui.Entries.Count;
+for(int i=0;i<60;i++)ObserveEcho(1100+i*120,F(quests:[Q(q1,5)]));
+Check(gui.Entries.Count==previousEcho&&requested.Count==1,"ordinary subsequent frames cannot repeat capture");
+gui.Clear();
+session.Accept(noSkip!,true);
+Check(!session.LastAutoPrinted&&session.Latest!=null&&gui.Entries.Count==0,"confirmed-only suppresses unconfirmed automatic echo but retains data");
+Check(session.Replay("unused")&&gui.Texts[0].Contains("再読"),"explicit command/button recaps through same Echo path");
+gui.Clear();
+session.Accept(cap!,true);
+Check(session.LastAutoPrinted&&gui.Texts[0].Contains("スキップ確認操作後"),"observed confirmation emits even in confirmed-only mode");
+gui.Clear();safe=false;session.Accept(noSkip!,false);
+Check(!session.LastAutoPrinted&&gui.Entries.Count==0&&!session.Replay("unused"),"never print while blocked, including manual recap");
+safe=true;Check(session.Replay("unused")&&gui.Entries.Count>0,"safe later manual recap");
+gui.Clear();session.Reset();
+Check(session.Latest==null&&!session.LastAutoPrinted,"logout clears session");
+Check(session.Replay("ムービー後に進行段階が変わりませんでした。")&&gui.Texts.Single().Contains("再読できるジャーナル更新はありません"),"explicit no-data replay diagnostic");
+gui.Clear();
+var missing=new QuestRecapChatSession(_=>null,()=>true,line=>QuestRecapChat.Print(gui,line));
+Check(missing.Accept(cap!,false)==null&&gui.Entries.Count==0,"no actual text, no fabricated automatic echo");
+var sanitized=QuestRecapChat.Lines("あ\u0002い\u0003う\0え\tお\r\n次").ToArray();
+Check(sanitized.SequenceEqual([QuestRecapChat.Prefix+"あいうえ お",QuestRecapChat.Prefix+"次"]),"control/SeString injection eliminated and paragraphs separate");
+foreach(var line in sanitized)QuestRecapChat.Print(gui,line);
+Check(gui.Entries.All(e=>e.MessageBytes.All(b=>b!=0&&b!=2&&b!=3)),"no raw macro/control bytes through local adapter");
+bool rejected=false;try{QuestRecapChat.Print(gui,"unsafe\u0002payload");}catch(InvalidOperationException){rejected=true;}
+Check(rejected,"direct adapter rejects unformatted control message");
+
+model.Reset();model.Observe(0,F(quests:[Q(q1,1)]));model.Observe(100,F(movie:true,safe:false));
+model.Observe(200,F(quests:[Q(q1,255)]));model.Observe(8400,F(quests:[Q(q1,255)]));
+Check(model.Status.Contains("報告待ち（255）"),"specific diagnosis of unknown 255 progression");
+model.Reset();model.Observe(0,F(quests:[Q(q1,1)]));model.Observe(100,F(movie:true,safe:false));
+model.Observe(200,F(quests:[Q(q1,1)]));model.Observe(8400,F(quests:[Q(q1,1)]));
+Check(model.Status.Contains("進行段階が変わらなかった"),"specific diagnosis of no quest progression");
+Console.WriteLine($"PASS {tests} assertions: current-stage/complete proof, strict confirmation evidence, actual Lumina, same Echo adapter automatic/manual and UTF-8 chunks. No FF14 client, pad or real chat transport.");

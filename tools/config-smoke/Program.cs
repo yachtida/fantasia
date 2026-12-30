@@ -13,10 +13,11 @@ try
     Check(initial.Navigation&&initial.Hints&&!initial.AutoTeleport&&initial.FinderMemoLines==5);
     Check(!initial.ExtraCrossbars&&!initial.CrossbarVertical&&initial.CrossbarIconSize==32);
     Check(initial.FirstTimeGreeting&&!initial.DeathGreeting&&initial.AutoInteract);
+    Check(initial.StoryRecap&&!initial.StoryRecapSkipConfirmedOnly);
     var set=new FantasiaOptions {ExtraCrossbars=true,CrossbarVertical=true,CrossbarIconSize=44,CrossbarX=21,CrossbarY=44,CrossbarBackground=80,Navigation=false,Hints=false,ShowGlobalHints=false,ShowMechanicHints=false,FollowDutyGuide=false,FinderGuide=false,FinderLoadingMemo=false,FinderEntrySeconds=30,FinderCloseOnAttack=false,FinderNativeWindow=false,Bookmarks=[new(1,"宿屋",130,1,1.25f,12.5f,-24.75f,true),new(2,"旗",131,2,99,0,42,false)],
         NavigationWindowOpen=true,NativeExclusiveBumpers=false,AutoTrackNewQuest=false,ShowUnvisitedWindAreas=true,SelectedQuestId=67355,NotificationSize=40,NotificationWarningColor=0xFF1122FF,NotificationRaidwideColor=0xFF880033,NotificationNormalColor=0xFF123456,NotificationBackground=71,HintX=11,HintY=12,GuideX=22,GuideY=23,FinderX=34,FinderY=35,FinderBackground=44,GuideBackground=55,FinderMemoLines=7,GuideMemoLines=10,
         PreferRealm=false,AutoSprint=false,AutoTeleport=true,TeleportMaxGil=554,AutoFly=false,AutoMount=false,AutoDismount=true,AutoInteract=false,ContinueInCombat=false,ArrivalSound=false,ArrivalVolume=70,Volume=18,
-        Greetings=true,FirstTimeGreeting=false,FirstTimeStart="初見です",DeathGreeting=true,DeathMessage="ごめんね",Start="こんにちは！",End="またね！",StartDelay=6,EndDelay=8,Icons=false,Sound=true,Gear=false};
+        StoryRecap=false,StoryRecapSkipConfirmedOnly=true,Greetings=true,FirstTimeGreeting=false,FirstTimeStart="初見です",DeathGreeting=true,DeathMessage="ごめんね",Start="こんにちは！",End="またね！",StartDelay=6,EndDelay=8,Icons=false,Sound=true,Gear=false};
     FantasiaConfigStore.Save(path,set);
     using(var json=JsonDocument.Parse(File.ReadAllText(path)))
     {
@@ -37,6 +38,10 @@ try
     File.WriteAllText(path,"{}");Check(FantasiaConfigStore.Load(path).Navigation&&!FantasiaConfigStore.Load(path).AutoTeleport);
     File.WriteAllText(path,"{\"Controller\":true,\"AutoTeleport\":true,\"Start\":null,\"UnknownFuture\":7}");
     var legacy=FantasiaConfigStore.Load(path);Check(legacy.AutoTeleport&&legacy.Navigation&&legacy.Start=="よろしくお願いします！");
+    File.WriteAllText(path,"{\"StoryRecap\":true,\"StoryRecapAllMovies\":false,\"StoryRecapSeconds\":30}");
+    var oldRecap=FantasiaConfigStore.Load(path);Check(oldRecap.StoryRecap&&!oldRecap.StoryRecapSkipConfirmedOnly);
+    FantasiaConfigStore.Save(path,oldRecap);
+    using(var json=JsonDocument.Parse(File.ReadAllText(path))){Check(!json.RootElement.TryGetProperty("StoryRecapAllMovies",out _)&&!json.RootElement.TryGetProperty("StoryRecapSeconds",out _));}
     File.WriteAllText(path,"{broken");
     bool failed=false;try{FantasiaConfigStore.Load(path);}catch(JsonException){failed=true;}
     Check(failed&&File.ReadAllText(path)=="{broken");

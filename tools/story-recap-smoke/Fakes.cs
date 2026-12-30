@@ -1,18 +1,33 @@
-namespace Dalamud.Bindings.ImGui;
-[Flags]public enum ImGuiWindowFlags {NoFocusOnAppearing=1,NoSavedSettings=2}
-public enum ImGuiCond {FirstUseEver}
-public static class ImGui
+using System.Text;
+namespace Dalamud.Game.Text
 {
-    public static List<string> Text=[];
-    public static bool Close;
-    public static ImGuiWindowFlags Flags;
-    public static void SetNextWindowSize(Vector2 _,ImGuiCond __){}
-    public static bool Begin(string label,ref bool open,ImGuiWindowFlags flags){Flags=flags;Text.Add(label);return true;}
-    public static void End(){}
-    public static void TextUnformatted(string text)=>Text.Add(text);
-    public static void TextWrapped(string text)=>Text.Add(text);
-    public static void TextColored(Vector4 _,string text)=>Text.Add(text);
-    public static void Separator(){}
-    public static void Spacing(){}
-    public static bool Button(string label)=>Close&&label=="閉じる";
+    public enum XivChatType:ushort {Say=10,Party=14,Echo=56}
+    public sealed class XivChatEntry
+    {
+        public XivChatType? Type{get;set;}
+        public byte[] MessageBytes{get;set;}=[];
+        public byte[] NameBytes{get;set;}=[];
+        public bool Silent{get;set;}
+    }
+}
+namespace Dalamud.Plugin.Services
+{
+    using Dalamud.Game.Text;
+    public interface IChatGui
+    {
+        void Print(XivChatEntry chat);
+        void Print(string message,string? tag=null,ushort? tagColor=null);
+    }
+    public sealed class FakeChatGui:IChatGui
+    {
+        public List<XivChatEntry> Entries=[];
+        public List<string> Texts=>Entries.Select(e=>new UTF8Encoding(false,true).GetString(e.MessageBytes)).ToList();
+        public void Print(XivChatEntry chat)
+        {
+            if(chat.Type!=XivChatType.Echo)throw new Exception("Non-Echo local message");
+            Entries.Add(chat);
+        }
+        public void Print(string message,string? tag=null,ushort? tagColor=null)=>throw new Exception("Configured general channel used");
+        public void Clear()=>Entries.Clear();
+    }
 }

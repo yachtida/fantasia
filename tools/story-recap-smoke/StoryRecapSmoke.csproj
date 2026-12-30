@@ -5,6 +5,6 @@
     <Reference Include="Lumina"><HintPath>$(DALAMUD_HOME)/Lumina.dll</HintPath><Private>true</Private></Reference>
     <Compile Include="../../FantasiaStandalone/QuestRecapModel.cs" Link="QuestRecapModel.cs"/>
     <Compile Include="../../FantasiaStandalone/QuestJournalText.cs" Link="QuestJournalText.cs"/>
-    <Compile Include="../../FantasiaStandalone/QuestRecapWindow.cs" Link="QuestRecapWindow.cs"/>
+    <Compile Include="../../FantasiaStandalone/QuestRecapChat.cs" Link="QuestRecapChat.cs"/>
   </ItemGroup>
 </Project>

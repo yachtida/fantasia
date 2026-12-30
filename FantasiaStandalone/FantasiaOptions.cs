@@ -56,8 +56,7 @@ public sealed class FantasiaOptions
     public bool ArrivalSound = true;
     public int ArrivalVolume = 60;
     public bool StoryRecap=true;
-    public bool StoryRecapAllMovies;
-    public int StoryRecapSeconds=30;
+    public bool StoryRecapSkipConfirmedOnly;
     public bool Greetings;
     public string Start = "よろしくお願いします！";
     public string End = "お疲れ様でした！";

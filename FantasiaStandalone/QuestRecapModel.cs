@@ -103,10 +103,22 @@ internal sealed class QuestRecapModel
         }
         if(now-safeAt>=SafeWait)
         {
+            string reason=NoKnownUpdate(before,frame);
             ClearPending();baseline=frame;baselineAt=now;
-            Status="新しく解放されたジャーナルの段階を確認できませんでした。";
+            Status=reason;
         }
         return null;
+    }
+    private static string NoKnownUpdate(JournalFrame before,JournalFrame after)
+    {
+        // Explain an absence without reading any story text or guessing.
+        if(after.Active.Any(q=>q.Sequence==255&&!q.WasCompleted&&
+            !before.Active.Any(p=>p.Id==q.Id&&p.Sequence==255)))
+            return "報告待ち（255）の段階に進みましたが、公開済みの対応ジャーナル行を確定できないため表示しません。";
+        bool same=before.Active.OrderBy(q=>q.Id).SequenceEqual(after.Active.OrderBy(q=>q.Id))&&
+            before.Completed.SetEquals(after.Completed);
+        return same?"ムービー後にクエストの進行段階が変わらなかったため、追加のジャーナルはありません。":
+            "新しく解放されたジャーナルの段階を確認できませんでした（不明な段階・受注取消等）。";
     }
     private static bool KnownStage(byte sequence)=>sequence is >=1 and <=23;
     private static JournalDelta[] Compare(JournalFrame before,JournalFrame after)
@@ -148,41 +160,3 @@ internal readonly record struct SkipConfirmationEvidence(bool Watching,uint Agen
 internal sealed record JournalEntry(uint QuestId,string QuestName,JournalDeltaKind Kind,string Text);
 internal sealed record JournalRecap(bool SkipConfirmation,IReadOnlyList<JournalEntry> Entries,int Unavailable);
 
-// Rendering data is session-only. A second proof from the live snapshot is
-// required by the adapter before it supplies each entry.
-internal sealed class QuestRecapPresentation(Func<JournalDelta,JournalEntry?> read)
-{
-    public JournalRecap? Latest {get;private set;}
-    public bool Open {get;private set;}
-    private long closeAt;
-    public void Reset(){Latest=null;Open=false;closeAt=0;}
-    public void Close()=>Open=false;
-    public void Toggle()
-    {
-        if(Latest==null)return;
-        Open=!Open;closeAt=0;
-    }
-    public void Show(){if(Latest!=null){Open=true;closeAt=0;}}
-    public void Tick(long now,bool watching)
-    {
-        if(watching||closeAt!=0&&now>=closeAt)Open=false;
-    }
-    public JournalRecap? Accept(JournalCapture capture,long now,bool allMovies,int seconds)
-    {
-        List<JournalEntry> entries=[];
-        // Bound accidental CPU/UI work if a bizarre snapshot updates dozens of
-        // quests. No data from unproven or truncated entries is requested.
-        int unavailable=Math.Max(0,capture.Deltas.Count-4);
-        foreach(var delta in capture.Deltas.Take(4))
-        {
-            JournalEntry? entry=read(delta);
-            if(entry==null)unavailable++;
-            else entries.Add(entry);
-        }
-        if(entries.Count==0)return null;
-        Latest=new(capture.SkipConfirmation,entries,unavailable);
-        Open=seconds>0&&(capture.SkipConfirmation||allMovies);
-        closeAt=Open?now+Math.Clamp(seconds,0,90)*1000L:0;
-        return Latest;
-    }
-}
